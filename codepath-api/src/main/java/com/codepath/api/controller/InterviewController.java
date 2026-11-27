@@ -11,7 +11,9 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.Map;
@@ -31,7 +33,23 @@ public class InterviewController {
 
     @PostMapping("/{id}/answer")
     public ApiResponse<InterviewService.SessionView> answer(@PathVariable Long id, @RequestBody Map<String, String> body) {
-        return ApiResponse.ok(interviewService.answer(WebConfig.currentUserId(), id, body.getOrDefault("answer", "")));
+        return ApiResponse.ok(interviewService.answer(
+                WebConfig.currentUserId(),
+                id,
+                body.getOrDefault("answer", ""),
+                body.get("audioUri")));
+    }
+
+    @PostMapping(path = "/{id}/voice", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ApiResponse<InterviewService.VoiceUploadResult> voice(
+            @PathVariable Long id,
+            @RequestPart("file") MultipartFile file) throws Exception {
+        return ApiResponse.ok(interviewService.uploadVoice(
+                WebConfig.currentUserId(),
+                id,
+                file.getBytes(),
+                file.getContentType(),
+                file.getOriginalFilename()));
     }
 
     @PostMapping("/{id}/finish")

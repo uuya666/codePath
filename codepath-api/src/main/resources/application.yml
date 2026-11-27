@@ -4,6 +4,10 @@ server:
 spring:
   application:
     name: codepath-api
+  servlet:
+    multipart:
+      max-file-size: 12MB
+      max-request-size: 14MB
   datasource:
     url: jdbc:h2:file:./data/codepath;MODE=MySQL;DATABASE_TO_LOWER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE;AUTO_SERVER=TRUE
     driver-class-name: org.h2.Driver
@@ -97,6 +101,10 @@ codepath:
     link-check-cron: "0 0 4 * * *"
   ai:
     interview-token-budget: ${CODEPATH_INTERVIEW_TOKEN_BUDGET:8000}
+    speech:
+      # true=强制尝试转写；false=关闭；留空则有 api-key 时尝试（端点不支持会静默降级）
+      enabled: ${CODEPATH_SPEECH_ENABLED:}
+      model: ${CODEPATH_SPEECH_MODEL:whisper-1}
     openai:
       # true=强制启用；false=强制关闭；留空则「有 CODEPATH_OPENAI_API_KEY 时自动启用」
       enabled: ${CODEPATH_OPENAI_ENABLED:}

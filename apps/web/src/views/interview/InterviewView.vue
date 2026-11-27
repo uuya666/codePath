@@ -26,11 +26,17 @@
       <p v-if="liveQuestion || session.currentQuestion">
         <strong>面试官：</strong>{{ liveQuestion || session.currentQuestion }}
       </p>
-      <textarea v-if="session.status === 'ACTIVE'" class="textarea" v-model="answer" placeholder="输入你的回答" />
+      <textarea v-if="session.status === 'ACTIVE'" class="textarea" v-model="answer" placeholder="输入你的回答，或使用下方语音录入" />
       <div class="toolbar" v-if="session.status === 'ACTIVE'">
         <button class="btn" :disabled="sending" @click="send">提交回答</button>
+        <button
+          class="btn ghost"
+          :disabled="sending || voiceBusy"
+          @click="recording ? stopVoice() : startVoice()"
+        >{{ recording ? '停止录音' : '语音回答' }}</button>
         <button class="btn ghost" :disabled="finishing" @click="finish">结束并生成报告</button>
       </div>
+      <p v-if="voiceHint" class="muted">{{ voiceHint }}</p>
       <p v-if="error" class="err">{{ error }}</p>
 
       <div v-if="session.report" style="margin-top:1rem">
@@ -90,9 +96,16 @@ const finishing = ref(false)
 const error = ref('')
 const streamHint = ref('')
 const liveQuestion = ref('')
+const voiceHint = ref('')
+const voiceBusy = ref(false)
+const recording = ref(false)
+const pendingAudioUri = ref<string | null>(null)
 const chartEl = ref<HTMLElement | null>(null)
 let chart: ECharts | null = null
 let es: EventSource | null = null
+let mediaRecorder: MediaRecorder | null = null
+let mediaStream: MediaStream | null = null
+let audioChunks: BlobPart[] = []
 
 function closeSse() {
   if (es) {
@@ -189,16 +202,92 @@ async function send() {
   error.value = ''
   streamHint.value = '已提交，等待面试官…'
   try {
-    const { data } = await http.post(`/interviews/${session.value.sessionId}/answer`, { answer: answer.value })
+    const payload: Record<string, string> = { answer: answer.value }
+    if (pendingAudioUri.value) payload.audioUri = pendingAudioUri.value
+    const { data } = await http.post(`/interviews/${session.value.sessionId}/answer`, payload)
     session.value = data
     if (data.currentQuestion) liveQuestion.value = data.currentQuestion
     answer.value = ''
+    pendingAudioUri.value = null
+    voiceHint.value = ''
     streamHint.value = ''
   } catch (e: any) {
     error.value = e?.message || '提交失败，已保留输入，请重试'
   } finally {
     sending.value = false
   }
+}
+
+async function startVoice() {
+  error.value = ''
+  voiceHint.value = ''
+  if (!navigator.mediaDevices?.getUserMedia) {
+    error.value = '当前浏览器不支持录音'
+    return
+  }
+  try {
+    mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true })
+    audioChunks = []
+    const mime = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : undefined
+    mediaRecorder = mime ? new MediaRecorder(mediaStream, { mimeType: mime }) : new MediaRecorder(mediaStream)
+    mediaRecorder.ondataavailable = (ev) => {
+      if (ev.data.size > 0) audioChunks.push(ev.data)
+    }
+    mediaRecorder.onstop = () => { void uploadVoice() }
+    mediaRecorder.start()
+    recording.value = true
+    voiceHint.value = '录音中…再次点击停止'
+  } catch (e: any) {
+    error.value = e?.message || '无法打开麦克风'
+    cleanupMic()
+  }
+}
+
+function stopVoice() {
+  if (!mediaRecorder || mediaRecorder.state === 'inactive') {
+    recording.value = false
+    cleanupMic()
+    return
+  }
+  recording.value = false
+  voiceBusy.value = true
+  voiceHint.value = '正在上传录音…'
+  mediaRecorder.stop()
+}
+
+async function uploadVoice() {
+  try {
+    const blob = new Blob(audioChunks, { type: mediaRecorder?.mimeType || 'audio/webm' })
+    cleanupMic()
+    if (!blob.size) {
+      voiceHint.value = '未采集到有效音频'
+      return
+    }
+    const form = new FormData()
+    form.append('file', blob, 'answer.webm')
+    const { data } = await http.post(`/interviews/${session.value.sessionId}/voice`, form, {
+      timeout: 60000,
+    })
+    pendingAudioUri.value = data.audioUri || null
+    if (data.transcript) {
+      answer.value = answer.value ? `${answer.value.trim()}\n${data.transcript}` : data.transcript
+    }
+    voiceHint.value = data.note || (data.transcribed ? '已转写' : '录音已上传')
+  } catch (e: any) {
+    error.value = e?.message || '语音上传失败'
+    voiceHint.value = ''
+  } finally {
+    voiceBusy.value = false
+  }
+}
+
+function cleanupMic() {
+  try { mediaRecorder?.stop() } catch { /* ignore */ }
+  mediaRecorder = null
+  mediaStream?.getTracks().forEach((t) => t.stop())
+  mediaStream = null
+  audioChunks = []
+  recording.value = false
 }
 
 async function finish() {
@@ -217,7 +306,10 @@ async function finish() {
 }
 
 watch(() => session.value?.report, () => { void renderChart() })
-onUnmounted(closeSse)
+onUnmounted(() => {
+  closeSse()
+  cleanupMic()
+})
 </script>
 
 <style scoped>

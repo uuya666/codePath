@@ -10,6 +10,7 @@ import com.codepath.api.application.RetentionCleanupService;
 import com.codepath.api.application.SystemStatusService;
 import com.codepath.api.config.WebConfig;
 import com.codepath.common.api.ApiResponse;
+import com.codepath.community.application.GrowthService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -35,6 +36,7 @@ public class AdminController {
     private final RetentionCleanupService retentionCleanupService;
     private final SystemStatusService systemStatusService;
     private final ContentLinkCheckService contentLinkCheckService;
+    private final GrowthService growthService;
 
     @GetMapping("/dashboard")
     public ApiResponse<?> dashboard() {
@@ -184,5 +186,22 @@ public class AdminController {
     @GetMapping("/content/link-check")
     public ApiResponse<?> linkCheckRecent(@RequestParam(defaultValue = "50") int limit) {
         return ApiResponse.ok(contentLinkCheckService.recent(limit));
+    }
+
+    @GetMapping("/growth/actions")
+    public ApiResponse<?> growthActions() {
+        return ApiResponse.ok(growthService.listActionConfigs());
+    }
+
+    @PutMapping("/growth/actions/{actionCode}")
+    public ApiResponse<?> updateGrowthAction(@PathVariable String actionCode, @RequestBody Map<String, Object> body) {
+        Integer points = body.get("points") == null ? null : ((Number) body.get("points")).intValue();
+        Boolean enabled = body.get("enabled") == null ? null : Boolean.valueOf(String.valueOf(body.get("enabled")));
+        String label = body.get("label") == null ? null : String.valueOf(body.get("label"));
+        String ability = body.get("abilityDimension") == null ? null : String.valueOf(body.get("abilityDimension"));
+        GrowthService.ActionConfigView updated = growthService.updateActionConfig(actionCode, points, enabled, label, ability);
+        auditService.record(WebConfig.currentUserId(), "GROWTH_CONFIG_UPDATE", "growth_action", null,
+                actionCode + " points=" + updated.getPoints() + " enabled=" + updated.isEnabled());
+        return ApiResponse.ok(updated);
     }
 }

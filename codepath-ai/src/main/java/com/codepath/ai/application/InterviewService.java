@@ -1,6 +1,7 @@
 package com.codepath.ai.application;
 
 import com.codepath.ai.infrastructure.LlmProvider;
+import com.codepath.ai.infrastructure.SpeechToTextClient;
 import com.codepath.ai.infrastructure.TemplateLlmProvider;
 import com.codepath.common.error.BizException;
 import com.codepath.common.error.ErrorCode;
@@ -16,12 +17,14 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -37,6 +40,7 @@ public class InterviewService {
     private final ObjectStorage objectStorage;
     private final ObjectMapper objectMapper;
     private final ObjectProvider<GrowthAwarder> growthAwarder;
+    private final SpeechToTextClient speechToTextClient;
 
     @Value("${codepath.ai.interview-token-budget:8000}")
     private int defaultTokenBudget;
@@ -72,9 +76,17 @@ public class InterviewService {
 
     @Transactional
     public SessionView answer(Long userId, Long sessionId, String answer) {
+        return answer(userId, sessionId, answer, null);
+    }
+
+    @Transactional
+    public SessionView answer(Long userId, Long sessionId, String answer, String audioUri) {
         Map<String, Object> session = loadOwnedSession(userId, sessionId);
         if (!"ACTIVE".equals(String.valueOf(session.get("status")))) {
             throw new BizException(ErrorCode.BAD_REQUEST, "面试已结束");
+        }
+        if (!StringUtils.hasText(answer)) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "回答不能为空");
         }
         int used = intVal(session.get("token_used"));
         int budget = intVal(session.get("token_budget"));
@@ -86,15 +98,11 @@ public class InterviewService {
             eventHub.publish(sessionId, "progress", Map.of(
                     "stage", "budget",
                     "message", "会话 token 预算已用尽，提前结束并生成报告"));
-            jdbcTemplate.update(
-                    "INSERT INTO interview_message(session_id, role, content, created_at) VALUES (?,?,?,?)",
-                    sessionId, "USER", answer, LocalDateTime.now());
+            insertUserMessage(sessionId, answer, audioUri);
             addTokens(sessionId, answerTokens);
             return finish(userId, sessionId);
         }
-        jdbcTemplate.update(
-                "INSERT INTO interview_message(session_id, role, content, created_at) VALUES (?,?,?,?)",
-                sessionId, "USER", answer, LocalDateTime.now());
+        insertUserMessage(sessionId, answer, audioUri);
         addTokens(sessionId, answerTokens);
 
         Integer msgCount = jdbcTemplate.queryForObject(
@@ -129,6 +137,82 @@ public class InterviewService {
         }
         eventHub.publish(sessionId, "question", view);
         return view;
+    }
+
+    /**
+     * 语音回答首版：上传录音 → 可选转写 → 填入文本框后仍走原 answer 流程。
+     */
+    public VoiceUploadResult uploadVoice(Long userId, Long sessionId, byte[] audio, String contentType, String filename) {
+        Map<String, Object> session = loadOwnedSession(userId, sessionId);
+        if (!"ACTIVE".equals(String.valueOf(session.get("status")))) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "面试已结束");
+        }
+        if (audio == null || audio.length == 0) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "录音为空");
+        }
+        if (audio.length > 10 * 1024 * 1024) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "录音超过 10MB");
+        }
+        String ext = guessAudioExt(filename, contentType);
+        String key = "interviews/" + userId + "/" + sessionId + "/" + UUID.randomUUID() + "." + ext;
+        String audioUri = null;
+        boolean stored = false;
+        if (objectStorage.enabled()) {
+            objectStorage.put(key, audio, contentType == null ? "audio/webm" : contentType);
+            audioUri = objectStorage.toUri(key);
+            stored = true;
+        }
+        String transcript = speechToTextClient.transcribe(audio, filename == null ? ("answer." + ext) : filename, contentType)
+                .orElse(null);
+        String note;
+        if (transcript != null) {
+            note = "已转写，请核对后提交";
+        } else if (speechToTextClient.available()) {
+            note = "转写服务暂不可用，请手动输入或编辑回答";
+        } else {
+            note = "当前未启用语音转写，录音已" + (stored ? "保存" : "接收") + "，请手动输入回答";
+        }
+        return VoiceUploadResult.builder()
+                .sessionId(sessionId)
+                .audioUri(audioUri)
+                .storageEnabled(objectStorage.enabled())
+                .stored(stored)
+                .transcript(transcript)
+                .transcribed(transcript != null)
+                .note(note)
+                .build();
+    }
+
+    private void insertUserMessage(Long sessionId, String answer, String audioUri) {
+        if (StringUtils.hasText(audioUri)) {
+            try {
+                jdbcTemplate.update(
+                        "INSERT INTO interview_message(session_id, role, content, audio_uri, created_at) VALUES (?,?,?,?,?)",
+                        sessionId, "USER", answer, audioUri, LocalDateTime.now());
+                return;
+            } catch (Exception ignored) {
+                // 迁移未执行时退回无 audio_uri 写入
+            }
+        }
+        jdbcTemplate.update(
+                "INSERT INTO interview_message(session_id, role, content, created_at) VALUES (?,?,?,?)",
+                sessionId, "USER", answer, LocalDateTime.now());
+    }
+
+    private static String guessAudioExt(String filename, String contentType) {
+        if (filename != null && filename.contains(".")) {
+            String e = filename.substring(filename.lastIndexOf('.') + 1).toLowerCase();
+            if (e.matches("[a-z0-9]{2,5}")) {
+                return e;
+            }
+        }
+        if (contentType != null) {
+            if (contentType.contains("wav")) return "wav";
+            if (contentType.contains("mpeg") || contentType.contains("mp3")) return "mp3";
+            if (contentType.contains("ogg")) return "ogg";
+            if (contentType.contains("mp4") || contentType.contains("m4a")) return "m4a";
+        }
+        return "webm";
     }
 
     @Transactional
@@ -538,6 +622,18 @@ public class InterviewService {
         private String objectKey;
         private boolean storageEnabled;
         private String json;
+    }
+
+    @Data
+    @Builder
+    public static class VoiceUploadResult {
+        private Long sessionId;
+        private String audioUri;
+        private boolean storageEnabled;
+        private boolean stored;
+        private String transcript;
+        private boolean transcribed;
+        private String note;
     }
 
     @Data
