@@ -20,7 +20,8 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class GrowthService implements GrowthAwarder {
 
-    private static final Map<String, Integer> ACTION_POINTS = Map.of(
+    /** 表缺失或空时的兜底，与 V13 种子一致 */
+    private static final Map<String, Integer> DEFAULT_POINTS = Map.of(
             "CHECKIN", 5,
             "LESSON_COMPLETE", 10,
             "JUDGE_AC", 15,
@@ -28,12 +29,20 @@ public class GrowthService implements GrowthAwarder {
             "COMMUNITY_POST", 8
     );
 
-    private static final Map<String, String> ACTION_ABILITY = Map.of(
+    private static final Map<String, String> DEFAULT_ABILITY = Map.of(
             "LESSON_COMPLETE", "knowledge",
             "JUDGE_AC", "coding",
             "INTERVIEW_COMPLETE", "interview",
             "COMMUNITY_POST", "community",
             "CHECKIN", "consistency"
+    );
+
+    private static final Map<String, String> DEFAULT_LABEL = Map.of(
+            "CHECKIN", "每日打卡",
+            "LESSON_COMPLETE", "完成章节",
+            "JUDGE_AC", "判题 AC",
+            "INTERVIEW_COMPLETE", "完成面试",
+            "COMMUNITY_POST", "社区发帖"
     );
 
     private final JdbcTemplate jdbcTemplate;
@@ -91,16 +100,21 @@ public class GrowthService implements GrowthAwarder {
         } else {
             streak = 1;
         }
+        ActionConfig cfg = resolveAction("CHECKIN");
+        if (!cfg.enabled()) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "打卡奖励已关闭");
+        }
         int bonus = Math.min(10, Math.max(0, streak - 1));
-        int points = ACTION_POINTS.get("CHECKIN") + bonus;
+        int points = cfg.points() + bonus;
         jdbcTemplate.update(
                 "INSERT INTO user_checkin(user_id, checkin_date, points, created_at) VALUES (?,?,?,?)",
                 userId, today, points, LocalDateTime.now());
         jdbcTemplate.update(
                 "UPDATE user_growth SET checkin_streak=?, last_checkin_date=?, updated_at=? WHERE user_id=?",
                 streak, today, LocalDateTime.now(), userId);
-        applyPoints(userId, "CHECKIN", points, "CHECKIN", today.toString(), "每日打卡 +" + points);
-        bumpAbility(userId, "consistency", Math.min(5, 1 + bonus / 2));
+        applyPoints(userId, "CHECKIN", points, "CHECKIN", today.toString(), cfg.label() + " +" + points);
+        String dim = cfg.abilityDimension() == null ? "consistency" : cfg.abilityDimension();
+        bumpAbility(userId, dim, Math.min(5, 1 + bonus / 2));
         return CheckinResult.builder()
                 .points(points)
                 .streak(streak)
@@ -114,10 +128,11 @@ public class GrowthService implements GrowthAwarder {
         if (userId == null || actionCode == null) {
             return;
         }
-        Integer pts = ACTION_POINTS.get(actionCode);
-        if (pts == null || pts <= 0) {
+        ActionConfig cfg = resolveAction(actionCode);
+        if (!cfg.enabled() || cfg.points() <= 0) {
             return;
         }
+        int pts = cfg.points();
         // 同一业务引用只奖一次
         if (refType != null && refId != null) {
             Integer dup = jdbcTemplate.queryForObject(
@@ -128,12 +143,118 @@ public class GrowthService implements GrowthAwarder {
             }
         }
         ensureRow(userId);
-        applyPoints(userId, actionCode, pts, refType, refId, actionCode + " +" + pts);
-        String dim = ACTION_ABILITY.get(actionCode);
-        if (dim != null) {
+        applyPoints(userId, actionCode, pts, refType, refId, cfg.label() + " +" + pts);
+        String dim = cfg.abilityDimension();
+        if (dim != null && !dim.isBlank()) {
             bumpAbility(userId, dim, Math.max(1, pts / 5));
         }
     }
+
+    public List<ActionConfigView> listActionConfigs() {
+        ensureConfigSeeded();
+        return jdbcTemplate.query(
+                """
+                SELECT action_code, label, points, ability_dimension, enabled, updated_at
+                FROM growth_action_config
+                ORDER BY action_code
+                """,
+                (rs, i) -> ActionConfigView.builder()
+                        .actionCode(rs.getString("action_code"))
+                        .label(rs.getString("label"))
+                        .points(rs.getInt("points"))
+                        .abilityDimension(rs.getString("ability_dimension"))
+                        .enabled(rs.getBoolean("enabled"))
+                        .updatedAt(String.valueOf(rs.getTimestamp("updated_at")))
+                        .build());
+    }
+
+    @Transactional
+    public ActionConfigView updateActionConfig(String actionCode, Integer points, Boolean enabled, String label, String abilityDimension) {
+        ensureConfigSeeded();
+        Integer exists = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM growth_action_config WHERE action_code=?", Integer.class, actionCode);
+        if (exists == null || exists == 0) {
+            throw new BizException(ErrorCode.NOT_FOUND, "未知动作: " + actionCode);
+        }
+        ActionConfig current = resolveAction(actionCode);
+        int nextPoints = points == null ? current.points() : Math.max(0, Math.min(1000, points));
+        boolean nextEnabled = enabled == null ? current.enabled() : enabled;
+        String nextLabel = (label == null || label.isBlank()) ? current.label() : label.trim();
+        String nextDim = abilityDimension == null ? current.abilityDimension() : (abilityDimension.isBlank() ? null : abilityDimension.trim());
+        jdbcTemplate.update(
+                """
+                UPDATE growth_action_config
+                SET points=?, enabled=?, label=?, ability_dimension=?, updated_at=?
+                WHERE action_code=?
+                """,
+                nextPoints, nextEnabled, nextLabel, nextDim, LocalDateTime.now(), actionCode);
+        return ActionConfigView.builder()
+                .actionCode(actionCode)
+                .label(nextLabel)
+                .points(nextPoints)
+                .abilityDimension(nextDim)
+                .enabled(nextEnabled)
+                .updatedAt(LocalDateTime.now().toString())
+                .build();
+    }
+
+    private ActionConfig resolveAction(String actionCode) {
+        try {
+            List<ActionConfig> rows = jdbcTemplate.query(
+                    """
+                    SELECT action_code, label, points, ability_dimension, enabled
+                    FROM growth_action_config WHERE action_code=?
+                    """,
+                    (rs, i) -> new ActionConfig(
+                            rs.getString("action_code"),
+                            rs.getString("label"),
+                            rs.getInt("points"),
+                            rs.getString("ability_dimension"),
+                            rs.getBoolean("enabled")),
+                    actionCode);
+            if (!rows.isEmpty()) {
+                return rows.get(0);
+            }
+        } catch (Exception ignored) {
+            // 迁移未执行时走默认
+        }
+        Integer pts = DEFAULT_POINTS.get(actionCode);
+        if (pts == null) {
+            return new ActionConfig(actionCode, actionCode, -1, null, false);
+        }
+        return new ActionConfig(
+                actionCode,
+                DEFAULT_LABEL.getOrDefault(actionCode, actionCode),
+                pts,
+                DEFAULT_ABILITY.get(actionCode),
+                true);
+    }
+
+    private void ensureConfigSeeded() {
+        try {
+            Integer n = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM growth_action_config", Integer.class);
+            if (n != null && n > 0) {
+                return;
+            }
+        } catch (Exception e) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "成长配置表未就绪，请确认 Flyway V13 已执行");
+        }
+        for (String code : DEFAULT_POINTS.keySet()) {
+            jdbcTemplate.update(
+                    """
+                    INSERT INTO growth_action_config(action_code, label, points, ability_dimension, enabled, updated_at)
+                    VALUES (?,?,?,?,?,?)
+                    """,
+                    code,
+                    DEFAULT_LABEL.getOrDefault(code, code),
+                    DEFAULT_POINTS.get(code),
+                    DEFAULT_ABILITY.get(code),
+                    true,
+                    LocalDateTime.now());
+        }
+    }
+
+    private record ActionConfig(String actionCode, String label, int points, String abilityDimension, boolean enabled) {}
 
     public List<LeaderboardEntry> leaderboard(String type, int limit) {
         int lim = Math.min(Math.max(limit, 1), 50);
@@ -282,5 +403,16 @@ public class GrowthService implements GrowthAwarder {
         private String username;
         private int score;
         private String metric;
+    }
+
+    @Data
+    @Builder
+    public static class ActionConfigView {
+        private String actionCode;
+        private String label;
+        private int points;
+        private String abilityDimension;
+        private boolean enabled;
+        private String updatedAt;
     }
 }

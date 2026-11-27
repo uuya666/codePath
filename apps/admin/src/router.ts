@@ -18,6 +18,7 @@ const router = createRouter({
         { path: 'ai-logs', component: () => import('./views/AiLogsView.vue') },
         { path: 'retention', component: () => import('./views/RetentionView.vue') },
         { path: 'link-check', component: () => import('./views/LinkCheckView.vue') },
+        { path: 'growth', component: () => import('./views/GrowthConfigView.vue') },
         { path: 'system', component: () => import('./views/SystemStatusView.vue') },
         { path: 'categories', component: () => import('./views/CategoriesView.vue') },
       ],
