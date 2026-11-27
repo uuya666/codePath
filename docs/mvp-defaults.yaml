@@ -1,0 +1,40 @@
+# 实施前待确认项（README 第九节）的 MVP 默认决策
+# 依据：README 技术方案建议；可在实现前由负责人覆盖。变更需同步 README 变更记录。
+
+languages:
+  - id: java
+    runtime: "OpenJDK 17"
+    note: README 首版建议语言之一
+  - id: cpp
+    runtime: "g++ C++17"
+    note: README 首版建议语言之一
+  - id: python
+    runtime: "CPython 3.11"
+    note: README 首版建议语言之一
+
+ai:
+  primary_provider: openai_compatible
+  fallback_provider: mock_template
+  note: 首版保留统一 Provider 接口；未配置密钥时降级为模板结果，不得伪装为新 AI 分析
+
+content:
+  seed_mode: demo_with_provenance
+  note: 种子课程必须填写来源、授权、版本、审核人与审核时间；缺失则不可发布
+
+retention:
+  interview_messages_days: 90
+  resume_jd_days: 30
+  reports_days: 365
+  note: 配置化保存；到期删除策略由运维任务执行
+
+scale:
+  seed_categories: 7
+  seed_courses_per_category_min: 1
+  seed_problems: 5
+  interview_token_budget_per_session: 8000
+
+anonymous:
+  enabled: true
+  role: GUEST
+  capabilities: [view_public_courses, view_public_lessons, view_partial_problems]
+  rate_limit_per_minute: 60

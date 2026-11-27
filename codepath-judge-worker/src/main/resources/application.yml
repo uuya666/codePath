@@ -1,0 +1,60 @@
+server:
+  port: ${CODEPATH_WORKER_PORT:8081}
+
+spring:
+  application:
+    name: codepath-judge-worker
+  main:
+    web-application-type: servlet
+  datasource:
+    url: ${CODEPATH_WORKER_DB_URL:jdbc:mysql://localhost:3307/codepath?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=utf8}
+    username: ${CODEPATH_MYSQL_USER:codepath}
+    password: ${CODEPATH_MYSQL_PASSWORD:codepath}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      id-type: auto
+
+codepath:
+  redis:
+    enabled: ${CODEPATH_REDIS_ENABLED:false}
+    host: ${CODEPATH_REDIS_HOST:127.0.0.1}
+    port: ${CODEPATH_REDIS_PORT:6379}
+  judge:
+    executor: ${CODEPATH_JUDGE_EXECUTOR:docker}
+    sandbox:
+      image: ${CODEPATH_SANDBOX_IMAGE:codepath/sandbox:0.1}
+      docker-bin: docker
+      seccomp-profile: ${CODEPATH_SANDBOX_SECCOMP:}
+      nsjail: ${CODEPATH_SANDBOX_NSJAIL:true}
+    sse:
+      redis-publish: ${CODEPATH_JUDGE_SSE_PUBLISH:true}
+      redis-subscribe: ${CODEPATH_JUDGE_SSE_SUBSCRIBE:false}
+    queue:
+      mode: rocketmq
+      produce: false
+      consume: true
+      workers: ${CODEPATH_JUDGE_WORKERS:2}
+      topic: ${CODEPATH_JUDGE_TOPIC:TP_CODEPATH_JUDGE}
+      tag: SUBMIT
+      consumer-group: GID_CODEPATH_JUDGE
+  rocketmq:
+    name-server: ${CODEPATH_ROCKETMQ_NAME_SERVER:127.0.0.1:9876}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+logging:
+  level:
+    com.codepath: INFO

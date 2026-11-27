@@ -1,0 +1,121 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: codepath-api
+  datasource:
+    url: jdbc:h2:file:./data/codepath;MODE=MySQL;DATABASE_TO_LOWER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE;AUTO_SERVER=TRUE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  h2:
+    console:
+      enabled: true
+      path: /h2
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    # 开发期若曾改动已应用脚本，允许 repair 校验；正式环境应保持迁移不可变
+    validate-on-migrate: true
+  data:
+    redis:
+      host: localhost
+      port: 6379
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      id-type: auto
+
+codepath:
+  db-type: h2
+  jwt:
+    secret: codepath-dev-secret-change-me-32bytes!!
+    expire-seconds: 604800
+  anonymous:
+    rate-limit-enabled: true
+    rate-limit-per-minute: 60
+  retention:
+    interview-messages-days: 90
+    resume-jd-days: 30
+    reports-days: 365
+    cleanup-enabled: true
+    cleanup-cron: "0 30 3 * * *"
+  judge:
+    # mock | docker（Docker Linux 沙箱，需先构建 codepath/sandbox:0.1）
+    executor: ${CODEPATH_JUDGE_EXECUTOR:mock}
+    sandbox:
+      image: ${CODEPATH_SANDBOX_IMAGE:codepath/sandbox:0.1}
+      docker-bin: docker
+      work-dir: ${CODEPATH_SANDBOX_WORK_DIR:}
+      seccomp-profile: ${CODEPATH_SANDBOX_SECCOMP:}
+      nsjail: ${CODEPATH_SANDBOX_NSJAIL:true}
+    sse:
+      # 分离 Worker 时：API 订阅、Worker 发布（均需 CODEPATH_REDIS_ENABLED=true）
+      redis-publish: ${CODEPATH_JUDGE_SSE_PUBLISH:false}
+      redis-subscribe: ${CODEPATH_JUDGE_SSE_SUBSCRIBE:true}
+    queue:
+      # in-memory | rocketmq | direct-async
+      mode: ${CODEPATH_JUDGE_QUEUE_MODE:in-memory}
+      # 独立 Worker 时：API produce=true consume=false；Worker 相反
+      produce: ${CODEPATH_JUDGE_PRODUCE:true}
+      consume: ${CODEPATH_JUDGE_CONSUME:true}
+      workers: 2
+      capacity: 200
+      topic: ${CODEPATH_JUDGE_TOPIC:TP_CODEPATH_JUDGE}
+      tag: SUBMIT
+      producer-group: GID_CODEPATH_JUDGE_PRODUCER
+      consumer-group: GID_CODEPATH_JUDGE
+  rocketmq:
+    name-server: ${CODEPATH_ROCKETMQ_NAME_SERVER:127.0.0.1:9876}
+  redis:
+    enabled: ${CODEPATH_REDIS_ENABLED:false}
+    host: ${CODEPATH_REDIS_HOST:127.0.0.1}
+    port: ${CODEPATH_REDIS_PORT:6379}
+  search:
+    # like | elasticsearch（ES 不可用时自动降级 LIKE）
+    backend: ${CODEPATH_SEARCH_BACKEND:like}
+    elasticsearch:
+      url: ${CODEPATH_ES_URL:http://127.0.0.1:9200}
+  storage:
+    # 默认 local（无需拉 MinIO 镜像）；minio 需 CODEPATH_STORAGE_TYPE=minio
+    enabled: ${CODEPATH_STORAGE_ENABLED:false}
+    type: ${CODEPATH_STORAGE_TYPE:local}
+    local-dir: ${CODEPATH_STORAGE_LOCAL_DIR:./data/object-store}
+    endpoint: ${CODEPATH_STORAGE_ENDPOINT:http://127.0.0.1:9000}
+    access-key: ${CODEPATH_STORAGE_ACCESS_KEY:minio}
+    secret-key: ${CODEPATH_STORAGE_SECRET_KEY:miniocodepath}
+    bucket: ${CODEPATH_STORAGE_BUCKET:codepath}
+  content:
+    link-check-cron: "0 0 4 * * *"
+  ai:
+    interview-token-budget: ${CODEPATH_INTERVIEW_TOKEN_BUDGET:8000}
+    openai:
+      # true=强制启用；false=强制关闭；留空则「有 CODEPATH_OPENAI_API_KEY 时自动启用」
+      enabled: ${CODEPATH_OPENAI_ENABLED:}
+      base-url: ${CODEPATH_OPENAI_BASE_URL:https://api.openai.com/v1}
+      api-key: ${CODEPATH_OPENAI_API_KEY:}
+      model: ${CODEPATH_OPENAI_MODEL:gpt-4o-mini}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+logging:
+  level:
+    com.codepath: INFO

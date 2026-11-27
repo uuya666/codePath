@@ -1,0 +1,13 @@
+target/
+.idea/
+*.iml
+.vscode/
+node_modules/
+dist/
+data/
+*.log
+.DS_Store
+apps/web/dist/
+apps/admin/dist/
+.env
+.env.local
