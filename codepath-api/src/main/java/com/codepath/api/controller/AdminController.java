@@ -1,0 +1,188 @@
+package com.codepath.api.controller;
+
+import com.codepath.admin.application.AdminContentService;
+import com.codepath.admin.application.AdminDashboardService;
+import com.codepath.admin.application.AuditService;
+import com.codepath.admin.application.ContentLinkCheckService;
+import com.codepath.ai.application.AiCallLogService;
+import com.codepath.ai.application.AiProviderStatusService;
+import com.codepath.api.application.RetentionCleanupService;
+import com.codepath.api.application.SystemStatusService;
+import com.codepath.api.config.WebConfig;
+import com.codepath.common.api.ApiResponse;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/v1/admin")
+@RequiredArgsConstructor
+public class AdminController {
+
+    private final AdminContentService adminContentService;
+    private final AdminDashboardService adminDashboardService;
+    private final AuditService auditService;
+    private final AiCallLogService aiCallLogService;
+    private final AiProviderStatusService aiProviderStatusService;
+    private final RetentionCleanupService retentionCleanupService;
+    private final SystemStatusService systemStatusService;
+    private final ContentLinkCheckService contentLinkCheckService;
+
+    @GetMapping("/dashboard")
+    public ApiResponse<?> dashboard() {
+        return ApiResponse.ok(adminDashboardService.overview());
+    }
+
+    @GetMapping("/categories")
+    public ApiResponse<?> categories() {
+        return ApiResponse.ok(adminContentService.listCategories());
+    }
+
+    @PostMapping("/categories/{id}/visibility")
+    public ApiResponse<Void> visibility(@PathVariable Long id, @RequestBody Map<String, Boolean> body) {
+        adminContentService.setCategoryVisible(WebConfig.currentUserId(), id, Boolean.TRUE.equals(body.get("visible")));
+        return ApiResponse.ok(null);
+    }
+
+    @GetMapping("/lessons")
+    public ApiResponse<?> lessons(@RequestParam(required = false) String status) {
+        return ApiResponse.ok(adminContentService.listLessons(status));
+    }
+
+    @PostMapping("/lessons")
+    public ApiResponse<Map<String, Long>> createDraft(@RequestBody AdminContentService.CreateDraftRequest req) {
+        Long id = adminContentService.createDraftLesson(WebConfig.currentUserId(), req);
+        return ApiResponse.ok(Map.of("lessonId", id));
+    }
+
+    @PostMapping("/lessons/{id}/submit-review")
+    public ApiResponse<Void> submitLessonReview(@PathVariable Long id) {
+        adminContentService.submitLessonForReview(WebConfig.currentUserId(), id);
+        return ApiResponse.ok(null);
+    }
+
+    @PostMapping("/lessons/{id}/publish")
+    public ApiResponse<Void> publishLesson(@PathVariable Long id, @RequestBody Map<String, String> body) {
+        String reviewer = body.getOrDefault("reviewer", "admin");
+        adminContentService.publishLesson(WebConfig.currentUserId(), id, reviewer);
+        return ApiResponse.ok(null);
+    }
+
+    @PostMapping("/lessons/{id}/reject")
+    public ApiResponse<Void> rejectLesson(@PathVariable Long id, @RequestBody(required = false) Map<String, String> body) {
+        String reason = body == null ? null : body.get("reason");
+        adminContentService.rejectLesson(WebConfig.currentUserId(), id, reason);
+        return ApiResponse.ok(null);
+    }
+
+    @PostMapping("/lessons/{id}/unpublish")
+    public ApiResponse<Void> unpublishLesson(@PathVariable Long id) {
+        adminContentService.unpublishLesson(WebConfig.currentUserId(), id);
+        return ApiResponse.ok(null);
+    }
+
+    @GetMapping("/lessons/{id}")
+    public ApiResponse<?> lessonDetail(@PathVariable Long id) {
+        return ApiResponse.ok(adminContentService.getLessonDetail(id));
+    }
+
+    @PutMapping("/lessons/{id}")
+    public ApiResponse<Void> updateLesson(@PathVariable Long id, @RequestBody AdminContentService.UpdateLessonRequest req) {
+        adminContentService.updateLessonBody(WebConfig.currentUserId(), id, req);
+        return ApiResponse.ok(null);
+    }
+
+    @GetMapping("/problems")
+    public ApiResponse<?> problems(@RequestParam(required = false) String status) {
+        return ApiResponse.ok(adminContentService.listProblems(status));
+    }
+
+    @PostMapping("/problems")
+    public ApiResponse<Map<String, Long>> createProblem(@RequestBody AdminContentService.UpsertProblemRequest req) {
+        Long id = adminContentService.createProblem(WebConfig.currentUserId(), req);
+        return ApiResponse.ok(Map.of("problemId", id));
+    }
+
+    @PutMapping("/problems/{id}")
+    public ApiResponse<Void> updateProblem(@PathVariable Long id, @RequestBody AdminContentService.UpsertProblemRequest req) {
+        adminContentService.updateProblem(WebConfig.currentUserId(), id, req);
+        return ApiResponse.ok(null);
+    }
+
+    @GetMapping("/problems/{id}/test-cases")
+    public ApiResponse<?> testCases(@PathVariable Long id) {
+        return ApiResponse.ok(adminContentService.listTestCases(id));
+    }
+
+    @PostMapping("/problems/{id}/submit-review")
+    public ApiResponse<Void> submitProblemReview(@PathVariable Long id) {
+        adminContentService.submitProblemForReview(WebConfig.currentUserId(), id);
+        return ApiResponse.ok(null);
+    }
+
+    @PostMapping("/problems/{id}/publish")
+    public ApiResponse<Void> publishProblem(@PathVariable Long id, @RequestBody Map<String, String> body) {
+        adminContentService.publishProblem(WebConfig.currentUserId(), id, body.getOrDefault("reviewer", "admin"));
+        return ApiResponse.ok(null);
+    }
+
+    @PostMapping("/problems/{id}/reject")
+    public ApiResponse<Void> rejectProblem(@PathVariable Long id, @RequestBody(required = false) Map<String, String> body) {
+        String reason = body == null ? null : body.get("reason");
+        adminContentService.rejectProblem(WebConfig.currentUserId(), id, reason);
+        return ApiResponse.ok(null);
+    }
+
+    @GetMapping("/users")
+    public ApiResponse<?> users() {
+        return ApiResponse.ok(adminContentService.listUsers());
+    }
+
+    @GetMapping("/audit-logs")
+    public ApiResponse<?> auditLogs(@RequestParam(defaultValue = "50") int limit) {
+        return ApiResponse.ok(auditService.recent(limit));
+    }
+
+    @GetMapping("/ai-call-logs")
+    public ApiResponse<?> aiCallLogs(@RequestParam(defaultValue = "50") int limit) {
+        return ApiResponse.ok(aiCallLogService.recent(limit));
+    }
+
+    @GetMapping("/ai-status")
+    public ApiResponse<?> aiStatus() {
+        return ApiResponse.ok(aiProviderStatusService.status());
+    }
+
+    @GetMapping("/retention/status")
+    public ApiResponse<?> retentionStatus() {
+        return ApiResponse.ok(retentionCleanupService.status());
+    }
+
+    @PostMapping("/retention/cleanup")
+    public ApiResponse<?> retentionCleanup() {
+        return ApiResponse.ok(retentionCleanupService.runCleanup());
+    }
+
+    @GetMapping("/system-status")
+    public ApiResponse<?> systemStatus() {
+        return ApiResponse.ok(systemStatusService.status());
+    }
+
+    @PostMapping("/content/link-check")
+    public ApiResponse<?> linkCheck(@RequestParam(defaultValue = "80") int limit) {
+        return ApiResponse.ok(contentLinkCheckService.runCheck(limit));
+    }
+
+    @GetMapping("/content/link-check")
+    public ApiResponse<?> linkCheckRecent(@RequestParam(defaultValue = "50") int limit) {
+        return ApiResponse.ok(contentLinkCheckService.recent(limit));
+    }
+}

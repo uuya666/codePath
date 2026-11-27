@@ -1,0 +1,35 @@
+<template>
+  <form class="panel form" @submit.prevent="submit">
+    <h2 style="font-family:var(--serif);margin:0">运营后台登录</h2>
+    <p class="muted">演示管理员 admin / admin123</p>
+    <input class="input" v-model="username" placeholder="用户名" />
+    <input class="input" v-model="password" type="password" placeholder="密码" />
+    <p v-if="error" class="err">{{ error }}</p>
+    <button class="btn" :disabled="loading">{{ loading ? '登录中…' : '登录' }}</button>
+  </form>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { login } from '../api'
+
+const router = useRouter()
+const username = ref('admin')
+const password = ref('admin123')
+const error = ref('')
+const loading = ref(false)
+
+async function submit() {
+  loading.value = true
+  error.value = ''
+  try {
+    await login(username.value, password.value)
+    router.push('/lessons')
+  } catch (e: any) {
+    error.value = e?.message || '登录失败'
+  } finally {
+    loading.value = false
+  }
+}
+</script>

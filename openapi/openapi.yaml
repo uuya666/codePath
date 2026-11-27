@@ -1,0 +1,338 @@
+openapi: 3.0.3
+info:
+  title: CodePath API
+  version: 0.1.0
+  description: 与 README 接口边界对齐的首版契约；前端类型应由此生成同步。
+servers:
+  - url: http://localhost:8080/api/v1
+paths:
+  /auth/register:
+    post:
+      summary: 注册并可选绑定学习路线
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '200':
+          description: OK
+  /auth/login:
+    post:
+      summary: 登录
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: OK
+  /categories:
+    get:
+      summary: 内容域列表（含排序与可见状态）
+      responses:
+        '200':
+          description: OK
+  /courses:
+    get:
+      summary: 课程筛选与搜索
+      parameters:
+        - in: query
+          name: category
+          schema: { type: string }
+        - in: query
+          name: q
+          schema: { type: string }
+        - in: query
+          name: page
+          schema: { type: integer, default: 1 }
+        - in: query
+          name: size
+          schema: { type: integer, default: 12 }
+      responses:
+        '200':
+          description: OK
+  /courses/{courseSlug}/entry:
+    get:
+      summary: 课程入口章节
+      parameters:
+        - in: path
+          name: courseSlug
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+  /courses/{courseSlug}/lessons/{lessonSlug}:
+    get:
+      summary: 章节正文（含目录、相邻章节、关联题目）
+      parameters:
+        - in: path
+          name: courseSlug
+          required: true
+          schema: { type: string }
+        - in: path
+          name: lessonSlug
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+  /progress/complete:
+    post:
+      summary: 标记章节完成（不可仅凭滚动推断）
+      responses:
+        '200':
+          description: OK
+  /problems:
+    get:
+      summary: 已发布题库列表
+      parameters:
+        - in: query
+          name: difficulty
+          schema: { type: string, enum: [EASY, MEDIUM, HARD] }
+      responses:
+        '200':
+          description: OK
+  /problems/{slug}:
+    get:
+      summary: 题目详情
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+  /submissions:
+    get:
+      summary: 当前用户提交历史（可按 problemId 过滤）
+      parameters:
+        - in: query
+          name: problemId
+          schema: { type: integer }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 20 }
+      responses:
+        '200':
+          description: OK
+    post:
+      summary: 提交代码，立即返回任务编号
+      responses:
+        '200':
+          description: OK
+  /submissions/{id}:
+    get:
+      summary: 判题状态（PENDING/QUEUED/RUNNING/COMPLETED/SYSTEM_ERROR）
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: OK
+  /submissions/{id}/events:
+    get:
+      summary: 判题状态 SSE（event=status）；可用 access_token query 传 JWT
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+        - in: query
+          name: access_token
+          schema: { type: string }
+      responses:
+        '200':
+          description: text/event-stream
+  /mistakes:
+    get:
+      summary: 错题本（含知识点、最近源码、重练入口）
+      responses:
+        '200':
+          description: OK
+  /knowledge-points/{code}/related:
+    get:
+      summary: 知识点关联的已发布章节与题目（薄弱点回链）
+      parameters:
+        - in: path
+          name: code
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+  /interviews:
+    post:
+      summary: 开始 AI 模拟面试
+      responses:
+        '200':
+          description: OK
+  /interviews/{id}/answer:
+    post:
+      summary: 提交回答（可能追问或进入下一题）
+      responses:
+        '200':
+          description: OK
+  /interviews/{id}/finish:
+    post:
+      summary: 结束并生成结构化报告
+      responses:
+        '200':
+          description: OK
+  /interviews/{id}/report:
+    get:
+      summary: 获取面试报告与薄弱点回链
+      responses:
+        '200':
+          description: OK
+  /interviews/{id}/events:
+    get:
+      summary: AI 面试 SSE（progress/delta/question/completed/error）
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+        - in: query
+          name: access_token
+          schema: { type: string }
+      responses:
+        '200':
+          description: text/event-stream
+  /learning-paths:
+    get:
+      summary: 学习路线列表
+      responses:
+        '200':
+          description: OK
+  /meta/languages:
+    get:
+      summary: 首版支持语言与运行时（对齐 mvp-defaults）
+      responses:
+        '200':
+          description: OK
+
+  /training/dashboard:
+    get:
+      summary: 训练反馈看板（薄弱点 + 推荐题）
+      responses:
+        '200':
+          description: OK
+  /training/weaknesses:
+    get:
+      summary: 当前用户薄弱点列表
+      responses:
+        '200':
+          description: OK
+  /admin/lessons:
+    get:
+      summary: 运营后台章节列表（可按 status 筛选）
+      responses:
+        '200':
+          description: OK
+    post:
+      summary: 创建草稿章节
+      responses:
+        '200':
+          description: OK
+  /admin/lessons/{id}/publish:
+    post:
+      summary: 审核发布章节（缺来源/授权/版本/审核人则 42210）
+      responses:
+        '200':
+          description: OK
+  /admin/problems:
+    get:
+      summary: 题目管理列表
+      responses:
+        '200':
+          description: OK
+  /admin/problems/{id}/publish:
+    post:
+      summary: 发布题目
+      responses:
+        '200':
+          description: OK
+  /admin/users:
+    get:
+      summary: 用户列表
+      responses:
+        '200':
+          description: OK
+  /admin/audit-logs:
+    get:
+      summary: 审计日志
+      responses:
+        '200':
+          description: OK
+  /admin/ai-call-logs:
+    get:
+      summary: AI 调用 trace / token / 耗时
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, default: 50 }
+      responses:
+        '200':
+          description: OK
+  /admin/ai-status:
+    get:
+      summary: AI Provider 配置自检（不落密钥明文）
+      responses:
+        '200':
+          description: OK
+  /admin/retention/status:
+    get:
+      summary: 数据保留策略与上次清理结果
+      responses:
+        '200':
+          description: OK
+  /admin/retention/cleanup:
+    post:
+      summary: 立即执行保留期清理
+      responses:
+        '200':
+          description: OK
+  /admin/system-status:
+    get:
+      summary: 系统状态（DB / AI / 判题队列 / 限流 / 保留期）
+      responses:
+        '200':
+          description: OK
+  /admin/dashboard:
+    get:
+      summary: 运营看板汇总（用户/内容/提交/面试等计数）
+      responses:
+        '200':
+          description: OK
+  /admin/categories:
+    get:
+      summary: 内容域管理列表
+      responses:
+        '200':
+          description: OK
+components:
+  schemas:
+    RegisterRequest:
+      type: object
+      required: [username, password, displayName]
+      properties:
+        username: { type: string }
+        password: { type: string }
+        displayName: { type: string }
+        targetRole: { type: string }
+        prepareWeeks: { type: integer }
+        learningPathId: { type: integer }
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string }
+        password: { type: string }
