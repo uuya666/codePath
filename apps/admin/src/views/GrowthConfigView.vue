@@ -3,11 +3,12 @@
     <h2 style="font-family:var(--serif);margin-top:0">成长值配置</h2>
     <p class="muted">运营可调整各动作积分、能力维度与开关；打卡连续加成仍按 streak 计算。</p>
     <div class="toolbar">
-      <button class="btn ghost" @click="load">刷新</button>
+      <button class="btn ghost" :disabled="loading" @click="load">刷新</button>
     </div>
     <p v-if="error" class="err">{{ error }}</p>
     <p v-if="ok" class="muted">{{ ok }}</p>
-    <table class="table">
+    <p v-if="loading" class="muted">加载中…</p>
+    <table v-else class="table">
       <thead>
         <tr>
           <th>动作</th>
@@ -36,6 +37,9 @@
           <td><input type="checkbox" v-model="row.enabled" /></td>
           <td><button class="btn" :disabled="saving === row.actionCode" @click="save(row)">保存</button></td>
         </tr>
+        <tr v-if="!rows.length">
+          <td colspan="6" class="muted">暂无成长动作配置</td>
+        </tr>
       </tbody>
     </table>
   </div>
@@ -58,10 +62,12 @@ const rows = ref<Row[]>([])
 const error = ref('')
 const ok = ref('')
 const saving = ref('')
+const loading = ref(false)
 
 async function load() {
   error.value = ''
   ok.value = ''
+  loading.value = true
   try {
     const { data } = await http.get('/admin/growth/actions')
     rows.value = (data || []).map((r: any) => ({
@@ -70,6 +76,8 @@ async function load() {
     }))
   } catch (e: any) {
     error.value = e?.message || '加载失败'
+  } finally {
+    loading.value = false
   }
 }
 

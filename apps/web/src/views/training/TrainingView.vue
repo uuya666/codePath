@@ -18,8 +18,9 @@
         <button class="btn ghost sm" @click="load">重试</button>
       </div>
     </div>
+    <p v-if="loading && auth.token" class="empty">训练数据加载中…</p>
 
-    <template v-if="dash">
+    <template v-else-if="dash">
       <div class="kpis">
         <div class="kpi"><b>{{ dash.completedLessons }}</b><span>已完成章节</span></div>
         <div class="kpi"><b>{{ dash.submissionCount }}</b><span>提交次数</span></div>
@@ -99,6 +100,7 @@ import { useAuthStore } from '../../stores/auth'
 const auth = useAuthStore()
 const dash = ref<any>(null)
 const error = ref('')
+const loading = ref(false)
 
 function reasonLabel(r: string) {
   if (r === 'MISTAKE') return '来自错题'
@@ -116,11 +118,14 @@ function sourceLabel(s: string) {
 async function load() {
   if (!auth.token) return
   error.value = ''
+  loading.value = true
   try {
     const { data } = await http.get('/training/dashboard')
     dash.value = data
   } catch (e: any) {
     error.value = e?.message || '训练数据加载失败'
+  } finally {
+    loading.value = false
   }
 }
 

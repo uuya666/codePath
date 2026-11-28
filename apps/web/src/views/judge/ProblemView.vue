@@ -3,6 +3,11 @@
     <RouterLink class="crumb" to="/problems">← 题库</RouterLink>
 
     <p v-if="loading" class="empty">题目加载中…</p>
+    <div v-else-if="notFound" class="panel not-found">
+      <h1>题目不存在</h1>
+      <p class="sub">链接可能无效，或题目尚未发布。</p>
+      <RouterLink class="btn ghost" to="/problems">返回题库</RouterLink>
+    </div>
     <div v-else-if="error && !problem" class="notice notice--err">
       <div class="row">
         <span>{{ error }}</span>
@@ -139,8 +144,16 @@ const route = useRoute()
 const auth = useAuthStore()
 const problem = ref<ProblemDetail | null>(null)
 const loading = ref(false)
+const notFound = ref(false)
 const error = ref('')
 const language = ref('java')
+
+function isNotFoundError(e: any) {
+  const status = e?.response?.status ?? e?.status
+  if (status === 404) return true
+  const msg = String(e?.message || '')
+  return /不存在|未找到|not\s*found/i.test(msg)
+}
 const languages = ref<LanguageMeta[]>([
   { id: 'java', label: 'Java 17', runtime: 'OpenJDK 17' },
   { id: 'cpp', label: 'C++17', runtime: 'g++ C++17' },
@@ -151,26 +164,67 @@ function diffLabel(d?: string) {
   return d === 'EASY' ? '简单' : d === 'MEDIUM' ? '中等' : d === 'HARD' ? '困难' : d || '—'
 }
 
-const templates: Record<string, string> = {
-  java: `public class Main {
-  public static void main(String[] args) {
-    // TODO: 读取输入并输出结果
-    System.out.println(3);
+function commentBlock(lang: string, lines: string[]): string {
+  if (lang === 'python') {
+    return lines.map((l) => `# ${l}`).join('\n')
   }
-}`,
-  cpp: `#include <bits/stdc++.h>
-using namespace std;
-int main() {
-  // TODO: 读取输入并输出结果
-  cout << 3 << endl;
-  return 0;
-}`,
-  python: `# TODO: 读取输入并输出结果
-print(3)
-`,
+  return ['/*', ...lines.map((l) => ` * ${l}`), ' */'].join('\n')
 }
 
-const code = ref(templates.java)
+function buildTemplate(lang: string): string {
+  const sample = problem.value?.samples?.[0]
+  const sampleIn = (sample?.input ?? '').trim()
+  const sampleOut = (sample?.output ?? '').trim()
+  const hints: string[] = ['从标准输入读取，向标准输出打印结果']
+  if (sampleIn) {
+    const clipped = sampleIn.length > 120 ? `${sampleIn.slice(0, 120)}…` : sampleIn
+    hints.push(`样例输入：${clipped.replace(/\n/g, ' | ')}`)
+  }
+  if (sampleOut) {
+    const clipped = sampleOut.length > 80 ? `${sampleOut.slice(0, 80)}…` : sampleOut
+    hints.push(`样例输出：${clipped.replace(/\n/g, ' | ')}`)
+  }
+  const head = commentBlock(lang, hints)
+  if (lang === 'java') {
+    return `${head}
+import java.util.*;
+public class Main {
+  public static void main(String[] args) {
+    Scanner in = new Scanner(System.in);
+    // TODO: 按题意处理输入
+    // 参考样例输出形状，勿直接硬编码答案
+${sampleOut ? `    // System.out.println(${JSON.stringify(sampleOut.split('\n')[0])});` : '    // System.out.println(...);'}
+  }
+}
+`
+  }
+  if (lang === 'cpp') {
+    return `${head}
+#include <bits/stdc++.h>
+using namespace std;
+int main() {
+  ios::sync_with_stdio(false);
+  cin.tie(nullptr);
+  // TODO: 按题意处理输入
+${sampleOut ? `  // cout << ${JSON.stringify(sampleOut.split('\n')[0])} << endl;` : '  // cout << ... << endl;'}
+  return 0;
+}
+`
+  }
+  return `${head}
+import sys
+
+def main():
+    data = sys.stdin.read().split()
+    # TODO: 按题意处理 data
+${sampleOut ? `    # print(${JSON.stringify(sampleOut.split('\n')[0])})` : '    # print(...)'}
+
+if __name__ == "__main__":
+    main()
+`
+}
+
+const code = ref('')
 const submitting = ref(false)
 const status = ref<SubmissionStatus | null>(null)
 const history = ref<SubmissionSummary[]>([])
@@ -220,9 +274,9 @@ function onLanguageChange() {
 }
 
 function resetTemplate() {
-  code.value = templates[language.value] || templates.java
+  code.value = buildTemplate(language.value || 'java')
   dirty = false
-  ensureEditor()
+  void ensureEditor()
 }
 
 async function loadMeta() {
@@ -239,13 +293,24 @@ async function loadMeta() {
 async function load() {
   loading.value = true
   error.value = ''
+  notFound.value = false
+  problem.value = null
   try {
     await loadMeta()
-    problem.value = await api.getProblem(String(route.params.slug))
+    const data = await api.getProblem(String(route.params.slug))
+    if (!data) {
+      notFound.value = true
+      return
+    }
+    problem.value = data
     dirty = false
-    code.value = templates[language.value] || templates.java
+    code.value = buildTemplate(language.value || 'java')
   } catch (e: any) {
-    error.value = e?.message || '题目加载失败'
+    if (isNotFoundError(e)) {
+      notFound.value = true
+    } else {
+      error.value = e?.message || '题目加载失败'
+    }
   } finally {
     loading.value = false
   }
@@ -371,6 +436,21 @@ onUnmounted(() => {
   color: var(--muted);
 }
 .crumb:hover { color: var(--ink); }
+
+.not-found {
+  padding: 28px 24px;
+  text-align: center;
+}
+.not-found h1 {
+  margin: 0 0 8px;
+  font-size: 22px;
+  letter-spacing: -0.4px;
+}
+.not-found .sub {
+  margin: 0 0 18px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
 
 .block { margin-top: 34px; }
 .block:first-of-type { margin-top: 0; }

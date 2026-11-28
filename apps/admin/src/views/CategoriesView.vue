@@ -4,6 +4,7 @@
     <p class="muted">新增、改名、排序与显示/隐藏；合并域请用运营流程另行处理</p>
     <p v-if="error" class="err">{{ error }}</p>
     <p v-if="ok" class="ok">{{ ok }}</p>
+    <p v-if="loading" class="muted">加载中…</p>
 
     <div class="panel" style="margin-bottom:14px">
       <h3 style="margin-top:0">新建内容域</h3>
@@ -15,7 +16,7 @@
       </div>
     </div>
 
-    <div class="panel">
+    <div v-if="!loading" class="panel">
       <table class="table">
         <thead>
           <tr><th>排序</th><th>代码</th><th>名称</th><th>可见</th><th>操作</th></tr>
@@ -41,6 +42,9 @@
               </button>
             </td>
           </tr>
+          <tr v-if="!categories.length">
+            <td colspan="5" class="muted">暂无内容域</td>
+          </tr>
         </tbody>
       </table>
     </div>
@@ -55,11 +59,20 @@ const categories = ref<any[]>([])
 const error = ref('')
 const ok = ref('')
 const busy = ref(false)
+const loading = ref(false)
 const form = reactive({ code: '', name: '', description: '' })
 
 async function load() {
-  const { data } = await http.get('/admin/categories')
-  categories.value = data || []
+  loading.value = true
+  error.value = ''
+  try {
+    const { data } = await http.get('/admin/categories')
+    categories.value = data || []
+  } catch (e: any) {
+    error.value = e?.message || '加载失败'
+  } finally {
+    loading.value = false
+  }
 }
 
 async function create() {

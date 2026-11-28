@@ -11,7 +11,12 @@
       </div>
     </header>
 
-    <p v-if="loading" class="empty">加载中…</p>
+    <p v-if="loading" class="empty">知识点加载中…</p>
+    <div v-else-if="notFound" class="panel not-found">
+      <h2>未找到该知识点</h2>
+      <p class="sub">编码 <span class="mono">{{ code }}</span> 可能无效，或尚未入库。</p>
+      <RouterLink class="btn ghost" to="/learn">去学习站</RouterLink>
+    </div>
     <div v-else-if="error" class="notice notice--err">
       <div class="row">
         <span>{{ error }}</span>
@@ -71,21 +76,29 @@ const code = computed(() => String(route.params.code || ''))
 const data = ref<any>(null)
 const loading = ref(false)
 const error = ref('')
+const notFound = ref(false)
 
 async function load() {
   if (!code.value) return
   loading.value = true
   error.value = ''
+  notFound.value = false
   try {
     const { data: d } = await http.get(`/knowledge-points/${encodeURIComponent(code.value)}/related`)
     if (!d) {
-      error.value = '该知识点暂无关联内容'
+      notFound.value = true
       data.value = null
       return
     }
     data.value = d
   } catch (e: any) {
-    error.value = e?.message || '加载失败'
+    const status = e?.response?.status ?? e?.status
+    if (status === 404) {
+      notFound.value = true
+      data.value = null
+    } else {
+      error.value = e?.message || '加载失败'
+    }
   } finally {
     loading.value = false
   }
@@ -95,6 +108,27 @@ watch(code, load, { immediate: true })
 </script>
 
 <style scoped>
+.not-found {
+  padding: 28px 24px;
+  text-align: center;
+}
+.not-found h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+  letter-spacing: -0.3px;
+}
+.not-found .sub {
+  margin: 0 0 18px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.notice .row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
 .block { margin-top: 30px; }
 .block:first-of-type { margin-top: 0; }
 .chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }

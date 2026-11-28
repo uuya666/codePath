@@ -7,10 +7,11 @@
       <button class="btn" :disabled="running" @click="run">立即巡检</button>
     </div>
     <p v-if="error" class="err">{{ error }}</p>
+    <p v-if="loading" class="muted">加载中…</p>
     <p v-if="report" class="muted">
       上次：{{ report.checkedAt }} · 共 {{ report.total }} · 通过 {{ report.ok }} · 失败 {{ report.fail }}
     </p>
-    <table class="table">
+    <table v-if="!loading" class="table">
       <thead>
         <tr><th>ID</th><th>类型</th><th>实体</th><th>HTTP</th><th>OK</th><th>URL</th><th>说明</th><th>时间</th></tr>
       </thead>
@@ -25,6 +26,9 @@
           <td>{{ r.message }}</td>
           <td>{{ r.checked_at || r.checkedAt }}</td>
         </tr>
+        <tr v-if="!rows.length">
+          <td colspan="8" class="muted">暂无巡检记录，可点「立即巡检」</td>
+        </tr>
       </tbody>
     </table>
   </div>
@@ -38,14 +42,18 @@ const rows = ref<any[]>([])
 const report = ref<any>(null)
 const error = ref('')
 const running = ref(false)
+const loading = ref(false)
 
 async function load() {
   error.value = ''
+  loading.value = true
   try {
     const { data } = await http.get('/admin/content/link-check', { params: { limit: 50 } })
     rows.value = data || []
   } catch (e: any) {
     error.value = e?.message || '加载失败'
+  } finally {
+    loading.value = false
   }
 }
 

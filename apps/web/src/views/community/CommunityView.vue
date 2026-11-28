@@ -53,7 +53,8 @@
         <p class="preview">{{ p.preview }}</p>
         <RouterLink class="more read" :to="`/community/${p.id}`">阅读全文 →</RouterLink>
       </article>
-      <p v-if="!posts.length && !error" class="empty">暂无帖子，发布第一条。</p>
+      <p v-if="loading" class="muted">加载中…</p>
+      <p v-else-if="!posts.length && !error" class="empty">暂无帖子，发布第一条。</p>
     </div>
   </div>
 </template>
@@ -67,17 +68,21 @@ const auth = useAuthStore()
 const posts = ref<any[]>([])
 const error = ref('')
 const busy = ref(false)
+const loading = ref(false)
 const title = ref('')
 const body = ref('')
 const category = ref('')
 
 async function load() {
   error.value = ''
+  loading.value = true
   try {
     const { data } = await http.get('/community/posts', { params: { limit: 30 } })
     posts.value = data || []
   } catch (e: any) {
     error.value = e?.message || '加载失败'
+  } finally {
+    loading.value = false
   }
 }
 

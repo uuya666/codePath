@@ -226,17 +226,27 @@ public class InterviewPlanBuilder {
             List<String> preferredKnowledge,
             List<String> bankTexts) {}
 
-    public record NextQuestion(boolean finished, String text, String knowledge, int remaining, boolean llmAdaptive) {
+    public record NextQuestion(
+            boolean finished,
+            String text,
+            String knowledge,
+            int remaining,
+            boolean llmAdaptive,
+            boolean alreadyStreamed) {
         static NextQuestion done(int total) {
-            return new NextQuestion(true, null, null, 0, false);
+            return new NextQuestion(true, null, null, 0, false, false);
         }
 
         static NextQuestion finishFallback() {
-            return new NextQuestion(true, null, null, 0, false);
+            return new NextQuestion(true, null, null, 0, false, false);
         }
 
         static NextQuestion ask(String text, String knowledge, int remaining, boolean llm) {
-            return new NextQuestion(false, text, knowledge, remaining, llm);
+            return new NextQuestion(false, text, knowledge, remaining, llm, false);
+        }
+
+        static NextQuestion askStreamed(String text, String knowledge, int remaining) {
+            return new NextQuestion(false, text, knowledge, remaining, true, true);
         }
     }
 

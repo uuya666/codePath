@@ -288,7 +288,7 @@ AI 面试不是自由聊天，而是一个受控的训练流程：
 | 检索 | Elasticsearch 8 | 关键词与向量混合检索，服务站内搜索和 RAG |
 | 异步通信 | RocketMQ | 判题削峰、AI 异步任务、重试与死信处理 |
 | 对象存储 | MinIO（开发）/ OSS（生产） | 简历、报告导出和代码快照 |
-| 判题沙箱 | Docker + nsjail + seccomp + cgroup，仅支持 Linux 执行节点 | 系统调用限制、资源隔离、无网络和只读 rootfs |
+| 判题沙箱 | Docker + nsjail + seccomp + cgroup，仅支持 Linux 执行节点 | 系统调用限制、资源隔离、无网络和只读 rootfs；构建：`scripts/build-sandbox.ps1` / `build-sandbox.sh`，API 默认 `executor=auto` |
 | 部署 | Docker Compose，规模化阶段再引入 K8s | 降低首版部署与运维复杂度 |
 
 ### 架构概览

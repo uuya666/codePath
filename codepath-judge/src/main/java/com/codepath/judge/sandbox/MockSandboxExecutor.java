@@ -1,18 +1,14 @@
 package com.codepath.judge.sandbox;
 
 import com.codepath.judge.api.JudgeDtos;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * 本地模拟判题（测试 / 无 Docker 环境默认）。
+ * 本地模拟判题（测试 / auto 降级 / 显式 mock）。
  */
-@Component
-@ConditionalOnProperty(prefix = "codepath.judge", name = "executor", havingValue = "mock", matchIfMissing = true)
 public class MockSandboxExecutor implements SandboxExecutor {
 
     @Override

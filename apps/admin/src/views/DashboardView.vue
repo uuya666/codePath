@@ -3,7 +3,7 @@
     <h2 style="font-family:var(--serif);margin-top:0">运营看板</h2>
     <p class="muted">内容审核积压、近 7 日趋势与 AI 质量信号</p>
     <div class="toolbar">
-      <button class="btn ghost" @click="load">刷新</button>
+      <button class="btn ghost" :disabled="loading" @click="load">刷新</button>
       <RouterLink class="btn ghost" to="/lessons">去章节审核</RouterLink>
       <RouterLink class="btn ghost" to="/problems">去题目审核</RouterLink>
       <RouterLink class="btn ghost" to="/growth">成长值配置</RouterLink>
@@ -11,8 +11,9 @@
       <RouterLink class="btn ghost" to="/system">系统状态</RouterLink>
     </div>
     <p v-if="error" class="err">{{ error }}</p>
+    <p v-if="loading" class="muted">看板加载中…</p>
 
-    <div v-if="d" class="cards">
+    <div v-else-if="d" class="cards">
       <div class="card"><div class="n">{{ d.userCount }}</div><div class="l">用户</div></div>
       <div class="card warn"><div class="n">{{ d.pendingLessons }}</div><div class="l">待审章节</div></div>
       <div class="card"><div class="n">{{ d.draftLessons }}</div><div class="l">草稿章节</div></div>
@@ -27,7 +28,7 @@
       <div class="card"><div class="n">{{ d.weaknesses ?? 0 }}</div><div class="l">薄弱点</div></div>
     </div>
 
-    <section v-if="d?.quality" class="panel">
+    <section v-if="!loading && d?.quality" class="panel">
       <h3>质量信号（近 7 日）</h3>
       <div class="q-row">
         <div>
@@ -54,7 +55,7 @@
       <p class="muted">{{ d.quality.hint }}</p>
     </section>
 
-    <section v-if="d?.trend7d?.length" class="panel">
+    <section v-if="!loading && d?.trend7d?.length" class="panel">
       <h3>近 7 日趋势</h3>
       <div class="trend">
         <div v-for="p in d.trend7d" :key="p.day" class="day">
@@ -83,6 +84,7 @@ import { http } from '../api'
 
 const d = ref<any>(null)
 const error = ref('')
+const loading = ref(false)
 
 const maxTrend = computed(() => {
   const rows = d.value?.trend7d || []
@@ -105,11 +107,14 @@ function shortDay(day: string) {
 
 async function load() {
   error.value = ''
+  loading.value = true
   try {
     const { data } = await http.get('/admin/dashboard')
     d.value = data
   } catch (e: any) {
     error.value = e?.message || '加载失败'
+  } finally {
+    loading.value = false
   }
 }
 

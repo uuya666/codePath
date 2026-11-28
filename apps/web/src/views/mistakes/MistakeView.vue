@@ -19,7 +19,8 @@
       </div>
     </div>
 
-    <div class="rows mlist">
+    <p v-if="loading" class="empty">错题加载中…</p>
+    <div v-else class="rows mlist">
       <article v-for="m in items" :key="m.id" class="panel mcard">
         <div class="mtop">
           <h3>{{ m.problemTitle }}</h3>
@@ -59,14 +60,19 @@ import { useAuthStore } from '../../stores/auth'
 const auth = useAuthStore()
 const items = ref<any[]>([])
 const error = ref('')
+const loading = ref(false)
 
 async function load() {
   if (!auth.token) return
+  error.value = ''
+  loading.value = true
   try {
     const { data } = await http.get('/mistakes')
     items.value = data || []
   } catch (e: any) {
     error.value = e?.message || '错题本加载失败'
+  } finally {
+    loading.value = false
   }
 }
 

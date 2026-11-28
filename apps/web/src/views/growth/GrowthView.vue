@@ -15,8 +15,9 @@
 
     <div v-if="!auth.token" class="notice notice--warn">请先登录后查看个人成长数据</div>
     <div v-if="error" class="notice notice--err">{{ error }}</div>
+    <p v-if="loadingProfile && auth.token" class="empty">成长数据加载中…</p>
 
-    <template v-if="profile">
+    <template v-else-if="profile">
       <div class="kpis kpis--3">
         <div class="kpi">
           <b>{{ fmt(profile.totalPoints) }}</b>
@@ -67,12 +68,13 @@
       <div class="section-head">
         <h2>排行榜</h2>
         <div class="seg">
-          <button :class="{ on: boardType === 'points' }" @click="loadBoard('points')">成长值</button>
-          <button :class="{ on: boardType === 'streak' }" @click="loadBoard('streak')">连续打卡</button>
+          <button :disabled="loadingBoard" :class="{ on: boardType === 'points' }" @click="loadBoard('points')">成长值</button>
+          <button :disabled="loadingBoard" :class="{ on: boardType === 'streak' }" @click="loadBoard('streak')">连续打卡</button>
         </div>
       </div>
       <div class="panel table-wrap">
-        <table class="table">
+        <p v-if="loadingBoard" class="empty board-loading">榜单加载中…</p>
+        <table v-else class="table">
           <thead>
             <tr><th>#</th><th>用户</th><th class="right">分数</th></tr>
           </thead>
@@ -103,6 +105,8 @@ const board = ref<any[]>([])
 const boardType = ref('points')
 const error = ref('')
 const busy = ref(false)
+const loadingProfile = ref(false)
+const loadingBoard = ref(false)
 
 function dimLabel(d: string) {
   return ({ knowledge: '知识', coding: '刷题', interview: '面试', community: '社区', consistency: '坚持' } as any)[d] || d
@@ -115,14 +119,24 @@ function fmt(v: unknown) {
 
 async function loadProfile() {
   if (!auth.token) return
-  const { data } = await http.get('/growth/me')
-  profile.value = data
+  loadingProfile.value = true
+  try {
+    const { data } = await http.get('/growth/me')
+    profile.value = data
+  } finally {
+    loadingProfile.value = false
+  }
 }
 
 async function loadBoard(type = boardType.value) {
   boardType.value = type
-  const { data } = await http.get('/growth/leaderboard', { params: { type, limit: 20 } })
-  board.value = data || []
+  loadingBoard.value = true
+  try {
+    const { data } = await http.get('/growth/leaderboard', { params: { type, limit: 20 } })
+    board.value = data || []
+  } finally {
+    loadingBoard.value = false
+  }
 }
 
 async function checkin() {
@@ -182,7 +196,7 @@ onMounted(async () => {
   padding: 3px;
   border: 1px solid var(--line);
   border-radius: 9px;
-  background: #fff;
+  background: var(--surface-input);
 }
 .seg button {
   appearance: none;
@@ -199,9 +213,11 @@ onMounted(async () => {
 .seg button:hover { color: var(--ink); }
 .seg button.on { background: var(--ink); color: #fff; }
 
+.board-loading { margin: 0; padding: 22px 16px; text-align: center; }
 .table .right { text-align: right; }
 .table .rank { color: var(--faint); width: 56px; }
 .table td.empty { text-align: center; }
+.seg button:disabled { opacity: 0.55; cursor: not-allowed; }
 
 @media (max-width: 680px) {
   .ability { grid-template-columns: 3.6rem minmax(0, 1fr) 2rem; gap: 10px; }

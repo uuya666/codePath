@@ -10,8 +10,9 @@
 
     <div v-if="!auth.token" class="notice notice--warn">请先登录后管理简历与 JD</div>
     <div v-if="error" class="notice notice--err">{{ error }}</div>
+    <p v-if="loading && auth.token" class="empty">简历与 JD 加载中…</p>
 
-    <div v-if="auth.token" class="grid">
+    <div v-else-if="auth.token" class="grid">
       <section class="panel col">
         <div class="section-head">
           <h2>简历</h2>
@@ -75,7 +76,7 @@
       </section>
     </div>
 
-    <section v-if="auth.token" class="block panel match">
+    <section v-if="auth.token && !loading" class="block panel match">
       <div class="section-head">
         <h2>匹配分析</h2>
         <span class="tag plain mono">简历 #{{ selectedResume || '-' }} × JD #{{ selectedJd || '-' }}</span>
@@ -152,6 +153,7 @@ import { useAuthStore } from '../../stores/auth'
 const auth = useAuthStore()
 const error = ref('')
 const busy = ref(false)
+const loading = ref(false)
 const resumes = ref<any[]>([])
 const jds = ref<any[]>([])
 const resumeTitle = ref('')
@@ -167,12 +169,15 @@ const parsed = ref<any>(null)
 async function load() {
   if (!auth.token) return
   error.value = ''
+  loading.value = true
   try {
     const [r, j] = await Promise.all([http.get('/resumes'), http.get('/jds')])
     resumes.value = r.data || []
     jds.value = j.data || []
   } catch (e: any) {
     error.value = e?.message || '加载失败'
+  } finally {
+    loading.value = false
   }
 }
 
