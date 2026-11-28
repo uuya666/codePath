@@ -1,13 +1,26 @@
 <template>
-  <form class="panel form" @submit.prevent="onSubmit">
-    <h1 style="font-family: var(--font-serif); margin: 0">登录 CodePath</h1>
-    <p class="muted">演示账号 demo / demo123</p>
-    <input class="input" v-model="username" placeholder="用户名" required />
-    <input class="input" v-model="password" type="password" placeholder="密码" required />
-    <p v-if="error" class="err">{{ error }}</p>
-    <button class="btn" :disabled="loading">{{ loading ? '登录中…' : '登录' }}</button>
-    <RouterLink to="/register">没有账号？注册并选择学习路线</RouterLink>
-  </form>
+  <div class="auth-page">
+    <form class="auth-card" @submit.prevent="onSubmit">
+      <img class="mark" src="/favicon.svg" alt="" width="34" height="34" aria-hidden="true" />
+      <h1>登录 CodePath</h1>
+      <p class="sub">演示账号 demo / demo123</p>
+
+      <label class="field">
+        <span>用户名</span>
+        <input class="input" v-model="username" autocomplete="username" placeholder="用户名" required />
+      </label>
+      <label class="field">
+        <span>密码</span>
+        <input class="input" v-model="password" type="password" autocomplete="current-password" placeholder="密码" required />
+      </label>
+
+      <p v-if="error" class="notice notice--err">{{ error }}</p>
+
+      <button class="btn lg block" :disabled="loading">{{ loading ? '登录中…' : '登录' }}</button>
+
+      <p class="foot">没有账号？<RouterLink to="/register">注册并选择学习路线</RouterLink></p>
+    </form>
+  </div>
 </template>
 
 <script setup lang="ts">

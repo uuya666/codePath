@@ -1,6 +1,8 @@
 package com.codepath.ai.application;
 
 import com.codepath.ai.infrastructure.LlmProvider;
+import com.codepath.ai.infrastructure.SpeechToTextClient;
+import com.codepath.ai.infrastructure.TextToSpeechClient;
 import lombok.Builder;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
@@ -8,12 +10,15 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
 public class AiProviderStatusService {
 
     private final List<LlmProvider> providers;
+    private final SpeechToTextClient speechToTextClient;
+    private final TextToSpeechClient textToSpeechClient;
 
     @Value("${codepath.ai.openai.enabled:}")
     private String openaiEnabledFlag;
@@ -55,6 +60,8 @@ public class AiProviderStatusService {
                 .registeredProviders(names)
                 .preferredProvider(active)
                 .usingTemplateFallback("template".equals(active))
+                .speech(Map.of("sttAvailable", speechToTextClient.available()))
+                .tts(textToSpeechClient.status())
                 .hint(hint)
                 .build();
     }
@@ -69,6 +76,8 @@ public class AiProviderStatusService {
         private List<String> registeredProviders;
         private String preferredProvider;
         private boolean usingTemplateFallback;
+        private Map<String, Object> speech;
+        private Map<String, Object> tts;
         private String hint;
     }
 }

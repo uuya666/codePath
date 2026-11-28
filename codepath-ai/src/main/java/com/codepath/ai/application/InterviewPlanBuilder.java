@@ -1,5 +1,6 @@
 package com.codepath.ai.application;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -15,10 +16,13 @@ import java.util.Set;
 
 /**
  * 按用户薄弱点 / 错题关联知识点组装面试题计划；不足时用默认题库补齐。
+ * 追问可由 LLM 自适应生成，本题库作开场与降级。
  */
 @Component
 @RequiredArgsConstructor
 public class InterviewPlanBuilder {
+
+    public static final int DEFAULT_MAX_FOLLOWUPS = 2;
 
     private static final List<QuestionSeed> DEFAULT_BANK = List.of(
             new QuestionSeed("java.oop", "请解释面向对象的三大特性，并各举一个边界例子。"),
@@ -81,6 +85,9 @@ public class InterviewPlanBuilder {
         root.set("questions", questions);
         root.put("remaining", questions.size());
         root.put("followupsUsed", 0);
+        root.put("maxFollowups", DEFAULT_MAX_FOLLOWUPS);
+        // 开场已发出 questions[0]，下一道题库题下标为 1
+        root.put("bankCursor", 1);
         root.put("source", preferred.isEmpty() ? "default" : "adaptive");
         ArrayNode src = objectMapper.createArrayNode();
         preferred.forEach(src::add);
@@ -90,23 +97,93 @@ public class InterviewPlanBuilder {
         return new Plan(root.toString(), first.text(), first.knowledge(), questions.size());
     }
 
-    public NextQuestion nextAfterAnswer(String planJson, int userAnswerCount) {
+    public PlanMeta meta(String planJson) {
         try {
+            JsonNode root = objectMapper.readTree(planJson == null ? "{}" : planJson);
+            var arr = root.path("questions");
+            int qSize = arr.isArray() ? arr.size() : 0;
+            int followupsUsed = root.path("followupsUsed").asInt(0);
+            int maxFollowups = root.path("maxFollowups").asInt(DEFAULT_MAX_FOLLOWUPS);
+            // 兼容旧 plan：无 bankCursor 时用 followups+答案近似，默认 1
+            int bankCursor = root.has("bankCursor") ? root.path("bankCursor").asInt(1) : 1;
+            String persona = root.path("persona").asText("tech");
+            List<String> preferred = new ArrayList<>();
+            for (JsonNode n : root.path("preferredKnowledge")) {
+                if (n.isTextual()) {
+                    preferred.add(n.asText());
+                }
+            }
+            List<String> bankTexts = new ArrayList<>();
+            if (arr.isArray()) {
+                for (JsonNode q : arr) {
+                    bankTexts.add(q.path("text").asText(""));
+                }
+            }
+            return new PlanMeta(qSize, followupsUsed, maxFollowups, bankCursor, persona, preferred, bankTexts);
+        } catch (Exception e) {
+            return new PlanMeta(0, 0, DEFAULT_MAX_FOLLOWUPS, 1, "tech", List.of(), List.of());
+        }
+    }
+
+    /** 发出下一道题库题（不占用自适应追问配额） */
+    public NextQuestion nextBankQuestion(String planJson) {
+        try {
+            PlanMeta m = meta(planJson);
             var root = objectMapper.readTree(planJson == null ? "{}" : planJson);
             var arr = root.path("questions");
             if (!arr.isArray() || arr.isEmpty()) {
                 return NextQuestion.finishFallback();
             }
-            // userAnswerCount 已写入本轮回答后：1 → 出第 2 题；>=questions → 结束
-            if (userAnswerCount >= arr.size()) {
+            int cursor = m.bankCursor();
+            if (cursor >= arr.size()) {
                 return NextQuestion.done(arr.size());
             }
-            var q = arr.get(userAnswerCount);
-            int remaining = Math.max(0, arr.size() - userAnswerCount - 1);
-            return new NextQuestion(false, q.path("text").asText(), q.path("knowledge").asText(), remaining);
+            var q = arr.get(cursor);
+            int remaining = Math.max(0, arr.size() - cursor - 1)
+                    + Math.max(0, m.maxFollowups() - m.followupsUsed());
+            return NextQuestion.ask(q.path("text").asText(), q.path("knowledge").asText(), remaining, false);
         } catch (Exception e) {
             return NextQuestion.finishFallback();
         }
+    }
+
+    /** @deprecated 兼容旧调用：按 userAnswerCount；新逻辑请用 nextBankQuestion + bankCursor */
+    public NextQuestion nextAfterAnswer(String planJson, int userAnswerCount) {
+        return nextBankQuestion(planJson);
+    }
+
+    public String bumpFollowupsUsed(String planJson) {
+        return patchInt(planJson, "followupsUsed", meta(planJson).followupsUsed() + 1);
+    }
+
+    public String bumpBankCursor(String planJson) {
+        return patchInt(planJson, "bankCursor", meta(planJson).bankCursor() + 1);
+    }
+
+    public String markAdaptiveSource(String planJson) {
+        try {
+            JsonNode node = objectMapper.readTree(planJson == null ? "{}" : planJson);
+            if (node instanceof ObjectNode on) {
+                on.put("source", "llm-adaptive");
+                return objectMapper.writeValueAsString(on);
+            }
+        } catch (Exception ignored) {
+            /* keep */
+        }
+        return planJson;
+    }
+
+    private String patchInt(String planJson, String field, int value) {
+        try {
+            JsonNode node = objectMapper.readTree(planJson == null ? "{}" : planJson);
+            if (node instanceof ObjectNode on) {
+                on.put(field, value);
+                return objectMapper.writeValueAsString(on);
+            }
+        } catch (Exception ignored) {
+            /* keep */
+        }
+        return planJson;
     }
 
     private List<String> loadWeaknessCodes(Long userId) {
@@ -140,13 +217,26 @@ public class InterviewPlanBuilder {
 
     public record Plan(String planJson, String firstQuestion, String firstKnowledge, int remaining) {}
 
-    public record NextQuestion(boolean finished, String text, String knowledge, int remaining) {
+    public record PlanMeta(
+            int questionCount,
+            int followupsUsed,
+            int maxFollowups,
+            int bankCursor,
+            String persona,
+            List<String> preferredKnowledge,
+            List<String> bankTexts) {}
+
+    public record NextQuestion(boolean finished, String text, String knowledge, int remaining, boolean llmAdaptive) {
         static NextQuestion done(int total) {
-            return new NextQuestion(true, null, null, 0);
+            return new NextQuestion(true, null, null, 0, false);
         }
 
         static NextQuestion finishFallback() {
-            return new NextQuestion(true, null, null, 0);
+            return new NextQuestion(true, null, null, 0, false);
+        }
+
+        static NextQuestion ask(String text, String knowledge, int remaining, boolean llm) {
+            return new NextQuestion(false, text, knowledge, remaining, llm);
         }
     }
 

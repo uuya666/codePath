@@ -1,56 +1,92 @@
 <template>
-  <div class="content-area" style="max-width:900px;margin:0 auto">
-    <h1 style="font-family:var(--font-serif)">训练反馈</h1>
-    <p class="muted">汇总判题错题与面试薄弱点，给出下一轮训练入口</p>
-    <p v-if="!auth.token" class="err">请先登录后查看个人训练数据</p>
-    <p v-if="error" class="err">{{ error }} <button class="btn ghost" @click="load">重试</button></p>
+  <div class="page page--narrow">
+    <header class="page-head">
+      <div>
+        <span class="eyebrow"><i class="pip" aria-hidden="true" />训练 · 反馈闭环</span>
+        <h1>训练反馈</h1>
+        <p class="sub">汇总判题错题与面试薄弱点，给出下一轮训练入口</p>
+      </div>
+      <div class="page-actions">
+        <RouterLink class="btn ghost" to="/growth">打卡 / 排行榜</RouterLink>
+      </div>
+    </header>
+
+    <div v-if="!auth.token" class="notice notice--warn">请先登录后查看个人训练数据</div>
+    <div v-if="error" class="notice notice--err">
+      <div class="row">
+        <span>{{ error }}</span>
+        <button class="btn ghost sm" @click="load">重试</button>
+      </div>
+    </div>
 
     <template v-if="dash">
-      <div class="stats">
-        <div class="panel stat"><strong>{{ dash.completedLessons }}</strong><span>已完成章节</span></div>
-        <div class="panel stat"><strong>{{ dash.submissionCount }}</strong><span>提交次数</span></div>
-        <div class="panel stat"><strong>{{ dash.mistakeCount }}</strong><span>错题</span></div>
-        <div class="panel stat"><strong>{{ dash.completedInterviews }}</strong><span>已完成面试</span></div>
+      <div class="kpis">
+        <div class="kpi"><b>{{ dash.completedLessons }}</b><span>已完成章节</span></div>
+        <div class="kpi"><b>{{ dash.submissionCount }}</b><span>提交次数</span></div>
+        <div class="kpi"><b>{{ dash.mistakeCount }}</b><span>错题</span></div>
+        <div class="kpi"><b>{{ dash.completedInterviews }}</b><span>已完成面试</span></div>
       </div>
-      <p><RouterLink class="btn ghost" to="/growth">去打卡 / 看排行榜</RouterLink></p>
 
-      <h2 style="font-family:var(--font-serif);font-size:1.2rem">薄弱点</h2>
-      <div v-if="!dash.weaknesses?.length" class="muted">暂无薄弱点记录，可先完成一次 AI 面试或错题沉淀。</div>
-      <div v-for="w in dash.weaknesses || []" :key="w.id" class="panel" style="padding:0.9rem;margin:0.6rem 0">
-        <RouterLink :to="`/knowledge/${encodeURIComponent(w.knowledgeCode)}`"><strong>{{ w.knowledgeName }}</strong></RouterLink>
-        <span class="muted">（{{ w.knowledgeCode }} · {{ w.sourceType }}）</span>
-        <p style="margin:0.35rem 0">{{ w.suggestion }}</p>
-        <div class="toolbar" style="flex-wrap:wrap">
-          <RouterLink
-            v-for="l in w.relatedLessons || []"
-            :key="`${l.courseSlug}/${l.lessonSlug}`"
-            class="btn ghost"
-            :to="`/learn/${l.courseSlug}/${l.lessonSlug}`"
-          >{{ l.lessonTitle }}</RouterLink>
-          <RouterLink
-            v-for="p in w.relatedProblems || []"
-            :key="p.id"
-            class="btn ghost"
-            :to="`/problems/${p.slug}`"
-          >题：{{ p.title }}</RouterLink>
-          <RouterLink v-if="!(w.relatedLessons?.length || w.relatedProblems?.length)" class="btn ghost" to="/learn">去学习站</RouterLink>
-          <RouterLink class="btn ghost" to="/mistakes">错题本</RouterLink>
-          <RouterLink class="btn ghost" to="/interview">再练面试</RouterLink>
+      <section class="block">
+        <div class="section-head">
+          <h2>薄弱点</h2>
+          <span class="tag plain">{{ dash.weaknesses?.length || 0 }} 项</span>
         </div>
-      </div>
+        <p v-if="!dash.weaknesses?.length" class="empty">
+          暂无薄弱点记录，可先完成一次 AI 面试或错题沉淀。
+        </p>
+        <div v-else class="weak-list">
+          <article v-for="w in dash.weaknesses || []" :key="w.id" class="panel weak">
+            <div class="w-head">
+              <RouterLink :to="`/knowledge/${encodeURIComponent(w.knowledgeCode)}`">
+                <b>{{ w.knowledgeName }}</b>
+              </RouterLink>
+              <span class="mono">{{ w.knowledgeCode }}</span>
+              <span class="tag">{{ sourceLabel(w.sourceType) }}</span>
+            </div>
+            <p class="w-tip">{{ w.suggestion }}</p>
+            <div class="w-links">
+              <RouterLink
+                v-for="l in w.relatedLessons || []"
+                :key="`${l.courseSlug}/${l.lessonSlug}`"
+                class="tag link"
+                :to="`/learn/${l.courseSlug}/${l.lessonSlug}`"
+              >{{ l.lessonTitle }}</RouterLink>
+              <RouterLink
+                v-for="p in w.relatedProblems || []"
+                :key="p.id"
+                class="tag link"
+                :to="`/problems/${p.slug}`"
+              >题：{{ p.title }}</RouterLink>
+              <RouterLink v-if="!(w.relatedLessons?.length || w.relatedProblems?.length)" class="tag link" to="/learn">
+                去学习站
+              </RouterLink>
+              <RouterLink class="tag link" to="/mistakes">错题本</RouterLink>
+              <RouterLink class="tag link" to="/interview">再练面试</RouterLink>
+            </div>
+          </article>
+        </div>
+      </section>
 
-      <h2 style="font-family:var(--font-serif);font-size:1.2rem">推荐练习</h2>
-      <div class="rec-grid">
-        <RouterLink
-          v-for="p in dash.recommendedProblems || []"
-          :key="p.id"
-          class="panel rec"
-          :to="`/problems/${p.slug}`"
-        >
-          <span class="tag">{{ p.difficulty }} · {{ reasonLabel(p.reason) }}</span>
-          <h3>{{ p.title }}</h3>
-        </RouterLink>
-      </div>
+      <section class="block">
+        <div class="section-head">
+          <h2>推荐练习</h2>
+          <span class="tag plain">{{ dash.recommendedProblems?.length || 0 }} 题</span>
+        </div>
+        <div v-if="dash.recommendedProblems?.length" class="rec-grid">
+          <RouterLink
+            v-for="p in dash.recommendedProblems || []"
+            :key="p.id"
+            class="panel is-link rec"
+            :to="`/problems/${p.slug}`"
+          >
+            <span class="tag">{{ reasonLabel(p.reason) }}</span>
+            <h3>{{ p.title }}</h3>
+            <span class="go">开始作答 →</span>
+          </RouterLink>
+        </div>
+        <p v-else class="empty">暂无推荐，先去题库热身。</p>
+      </section>
     </template>
   </div>
 </template>
@@ -70,6 +106,13 @@ function reasonLabel(r: string) {
   return '推荐入门'
 }
 
+function sourceLabel(s: string) {
+  if (s === 'INTERVIEW') return '来自面试'
+  if (s === 'MISTAKE') return '来自错题'
+  if (s === 'PROBLEM') return '来自判题'
+  return s || '来源未标注'
+}
+
 async function load() {
   if (!auth.token) return
   error.value = ''
@@ -85,31 +128,42 @@ onMounted(load)
 </script>
 
 <style scoped>
-.stats {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0.75rem;
-  margin: 1rem 0 1.5rem;
-}
-.stat {
-  padding: 0.9rem 1rem;
-  display: grid;
-  gap: 0.25rem;
-}
-.stat strong { font-size: 1.4rem; font-family: var(--font-serif); }
-.stat span { color: var(--muted); font-size: 0.85rem; }
+.block { margin-top: 34px; }
+.weak-list { display: grid; gap: 10px; }
+.weak { padding: 14px 16px; }
+.w-head { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.w-head b { font-size: 14px; font-weight: 600; letter-spacing: -0.2px; color: var(--ink); }
+.w-head b:hover { color: var(--brand-ink); }
+.w-head .mono { font-size: 11px; color: var(--faint); }
+.w-tip { margin: 6px 0 10px; font-size: 12.8px; line-height: 1.72; color: var(--muted); }
+.w-links { display: flex; flex-wrap: wrap; gap: 6px; }
+.w-links .link { transition: border-color 160ms var(--ease), background 160ms var(--ease), color 160ms var(--ease); }
+.w-links .link:hover { border-color: #d8dce6; background: #fbfbfd; color: var(--ink); }
+
 .rec-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 12px;
 }
-.rec {
-  padding: 0.9rem 1rem;
-  text-decoration: none;
-  color: inherit;
+.rec { padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.rec h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+  color: var(--ink);
+  line-height: 1.5;
 }
-.rec h3 { margin: 0.45rem 0 0; font-size: 1rem; font-family: var(--font-serif); }
-@media (max-width: 800px) {
-  .stats { grid-template-columns: repeat(2, 1fr); }
+.rec .tag { align-self: flex-start; }
+.go {
+  margin-top: auto;
+  font-size: 12.5px;
+  color: var(--muted);
+  transition: color 180ms var(--ease), transform 180ms var(--ease);
+}
+.rec:hover .go { color: var(--ink); transform: translateX(2px); }
+
+@media (max-width: 680px) {
+  .rec-grid { grid-template-columns: minmax(0, 1fr); }
 }
 </style>

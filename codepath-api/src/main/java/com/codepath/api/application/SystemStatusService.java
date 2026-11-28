@@ -1,7 +1,10 @@
 package com.codepath.api.application;
 
 import com.codepath.ai.application.AiProviderStatusService;
+import com.codepath.ai.application.ContentEmbeddingService;
+import com.codepath.ai.infrastructure.LiveKitTokenService;
 import com.codepath.api.config.CodepathProperties;
+import com.codepath.content.application.SearchService;
 import com.codepath.judge.application.JudgeService;
 import com.codepath.judge.application.JudgeTaskDispatcher;
 import lombok.Builder;
@@ -24,6 +27,9 @@ public class SystemStatusService {
     private final JudgeService judgeService;
     private final CodepathProperties properties;
     private final RetentionCleanupService retentionCleanupService;
+    private final SearchService searchService;
+    private final ContentEmbeddingService contentEmbeddingService;
+    private final LiveKitTokenService liveKitTokenService;
 
     @Value("${codepath.db-type:h2}")
     private String dbType;
@@ -53,7 +59,15 @@ public class SystemStatusService {
                         "rateLimitPerMinute", properties.getAnonymous().getRateLimitPerMinute()
                 ))
                 .retention(retentionCleanupService.status())
+                .search(searchStatus())
+                .livekit(liveKitTokenService.status())
                 .build();
+    }
+
+    private Map<String, Object> searchStatus() {
+        Map<String, Object> m = new LinkedHashMap<>(searchService.searchBackendStatus());
+        m.put("embedding", contentEmbeddingService.status());
+        return m;
     }
 
     private Object judgeQueueStats() {
@@ -93,5 +107,7 @@ public class SystemStatusService {
         private Map<String, Object> sandbox;
         private Map<String, Object> anonymous;
         private RetentionCleanupService.CleanupResult retention;
+        private Map<String, Object> search;
+        private Map<String, Object> livekit;
     }
 }

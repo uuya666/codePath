@@ -22,7 +22,12 @@ export interface CodePathApi {
   listProblems: (difficulty?: string) => Promise<ProblemSummary[]>
   getProblem: (slug: string) => Promise<ProblemDetail>
   listLanguages: () => Promise<LanguageMeta[]>
-  submit: (body: { problemId: number; language: string; code: string }) => Promise<{ submissionId: number; status: string }>
+  submit: (body: {
+    problemId: number
+    language: string
+    code: string
+    contestId?: number
+  }) => Promise<{ submissionId: number; status: string }>
   getSubmission: (id: number) => Promise<SubmissionStatus>
   listSubmissions: (opts?: { problemId?: number; limit?: number }) => Promise<SubmissionSummary[]>
   getAiStatus: () => Promise<AiProviderStatus>

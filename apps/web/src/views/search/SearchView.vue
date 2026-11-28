@@ -1,37 +1,94 @@
 <template>
-  <div class="content-area" style="max-width:860px;margin:0 auto">
-    <h1>站内检索</h1>
-    <p class="muted">搜索课程、章节与题目</p>
-    <div class="toolbar">
-      <input class="input" v-model="q" placeholder="如：面向对象、两数之和、Maven…" @keyup.enter="load" />
-      <button class="btn" type="button" @click="load">搜索</button>
-    </div>
-    <p v-if="error" class="err">{{ error }}</p>
+  <div class="page page--narrow">
+    <header class="page-head">
+      <div>
+        <span class="eyebrow"><i class="pip" aria-hidden="true" />检索 · 全站内容</span>
+        <h1>站内检索</h1>
+        <p class="sub">搜索课程、章节与题目 · 支持关键词，启用 ES 时叠加语义召回</p>
+      </div>
+    </header>
+
+    <form class="searchbar" role="search" @submit.prevent="load">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8d94a3" stroke-width="2" aria-hidden="true">
+        <circle cx="11" cy="11" r="7" />
+        <path d="M20 20l-3.6-3.6" />
+      </svg>
+      <input
+        v-model="q"
+        type="search"
+        autocomplete="off"
+        placeholder="如：面向对象、两数之和、Maven…"
+        aria-label="站内检索"
+      />
+      <button class="btn" type="submit">搜索</button>
+    </form>
+
+    <div v-if="error" class="notice notice--err">{{ error }}</div>
+
     <template v-if="result">
-      <section v-if="result.courses?.length">
-        <h2>课程</h2>
-        <RouterLink v-for="c in result.courses" :key="c.courseSlug" class="panel hit" :to="c.path || '/learn'">
-          <strong>{{ c.title }}</strong>
-          <span class="muted">{{ c.categoryName }} · {{ c.summary }}</span>
-        </RouterLink>
-      </section>
-      <section v-if="result.lessons?.length">
-        <h2>章节</h2>
-        <RouterLink v-for="l in result.lessons" :key="l.path" class="panel hit" :to="l.path">
-          <strong>{{ l.title }}</strong>
-          <span class="muted">{{ l.summary }}</span>
-        </RouterLink>
-      </section>
-      <section v-if="result.problems?.length">
-        <h2>题目</h2>
-        <RouterLink v-for="p in result.problems" :key="p.problemSlug" class="panel hit" :to="p.path">
-          <strong>{{ p.title }}</strong>
-          <span class="muted">{{ p.summary }}</span>
-        </RouterLink>
-      </section>
-      <p v-if="!result.courses?.length && !result.lessons?.length && !result.problems?.length" class="muted">
-        无匹配结果
+      <p v-if="result.backend" class="muted" style="margin:0 0 12px;font-size:12px">
+        检索后端：{{ backendLabel(result.backend) }}
       </p>
+      <section v-if="result.courses?.length" class="group">
+        <div class="section-head">
+          <h2>课程</h2>
+          <span class="tag plain">{{ result.courses.length }} 条</span>
+        </div>
+        <div class="rows">
+          <RouterLink
+            v-for="c in result.courses"
+            :key="c.courseSlug"
+            class="hit panel"
+            :to="c.path || '/learn'"
+          >
+            <div class="hit-top">
+              <strong>{{ c.title }}</strong>
+              <span class="tag">{{ c.categoryName || '课程' }}</span>
+            </div>
+            <p>{{ c.summary }}</p>
+            <span class="arr" aria-hidden="true">→</span>
+          </RouterLink>
+        </div>
+      </section>
+
+      <section v-if="result.lessons?.length" class="group">
+        <div class="section-head">
+          <h2>章节</h2>
+          <span class="tag plain">{{ result.lessons.length }} 条</span>
+        </div>
+        <div class="rows">
+          <RouterLink v-for="l in result.lessons" :key="l.path" class="hit panel" :to="l.path">
+            <div class="hit-top">
+              <strong>{{ l.title }}</strong>
+              <span class="tag">章节</span>
+            </div>
+            <p>{{ l.summary }}</p>
+            <span class="arr" aria-hidden="true">→</span>
+          </RouterLink>
+        </div>
+      </section>
+
+      <section v-if="result.problems?.length" class="group">
+        <div class="section-head">
+          <h2>题目</h2>
+          <span class="tag plain">{{ result.problems.length }} 条</span>
+        </div>
+        <div class="rows">
+          <RouterLink v-for="p in result.problems" :key="p.problemSlug" class="hit panel" :to="p.path">
+            <div class="hit-top">
+              <strong>{{ p.title }}</strong>
+              <span class="tag">题目</span>
+            </div>
+            <p>{{ p.summary }}</p>
+            <span class="arr" aria-hidden="true">→</span>
+          </RouterLink>
+        </div>
+      </section>
+
+      <p
+        v-if="!result.courses?.length && !result.lessons?.length && !result.problems?.length"
+        class="empty"
+      >无匹配结果，换个关键词试试。</p>
     </template>
   </div>
 </template>
@@ -46,6 +103,13 @@ const router = useRouter()
 const q = ref(String(route.query.q || ''))
 const result = ref<any>(null)
 const error = ref('')
+
+function backendLabel(b: string) {
+  if (b === 'elasticsearch-hybrid') return 'Elasticsearch（关键词 + knn）'
+  if (b === 'elasticsearch') return 'Elasticsearch'
+  if (b === 'like') return 'MySQL LIKE'
+  return b
+}
 
 async function load() {
   error.value = ''
@@ -72,16 +136,83 @@ onMounted(load)
 </script>
 
 <style scoped>
-h1 { margin: 0 0 0.25rem; font-size: 1.45rem; letter-spacing: -0.02em; }
+.searchbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 48px;
+  padding: 0 8px 0 15px;
+  margin-bottom: 26px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(16, 20, 30, 0.04), 0 12px 28px -22px rgba(16, 20, 30, 0.3);
+  transition: border-color 180ms var(--ease), box-shadow 180ms var(--ease);
+}
+.searchbar:focus-within {
+  border-color: #c3cdf5;
+  box-shadow: 0 0 0 4px rgba(22, 119, 255, 0.12), 0 14px 30px -22px rgba(16, 20, 30, 0.32);
+}
+.searchbar input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  font-size: 14px;
+  color: var(--ink);
+}
+.searchbar input::placeholder { color: var(--faint); }
+.searchbar .btn { --btn-h: 34px; }
+
+.group { margin-top: 30px; }
+.group:first-of-type { margin-top: 0; }
+
 .hit {
-  display: grid;
-  gap: 0.25rem;
-  padding: 0.9rem 1rem;
-  margin: 0.5rem 0;
+  position: relative;
+  display: block;
+  padding: 14px 16px;
   text-decoration: none;
   color: inherit;
-  transition: box-shadow 140ms ease;
+  transition: transform 180ms var(--ease), box-shadow 180ms var(--ease), border-color 180ms var(--ease);
 }
-.hit:hover { box-shadow: var(--shadow-md); text-decoration: none; color: inherit; }
-h2 { font-size: 1.05rem; margin: 1.25rem 0 0.35rem; font-weight: 700; }
+.hit:hover {
+  border-color: #d8dce6;
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+  color: inherit;
+}
+.hit-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.hit-top strong {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.15px;
+  color: var(--ink);
+}
+.hit p {
+  margin: 4px 0 0;
+  padding-right: 24px;
+  font-size: 12.8px;
+  line-height: 1.66;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.arr {
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 13px;
+  color: var(--faint);
+  transition: color 180ms var(--ease), transform 180ms var(--ease);
+}
+.hit:hover .arr { color: var(--ink); transform: translate(2px, -50%); }
+
+@media (max-width: 680px) {
+  .searchbar { height: 44px; padding-left: 12px; }
+  .searchbar .btn { --btn-h: 32px; padding: 0 12px; }
+}
 </style>

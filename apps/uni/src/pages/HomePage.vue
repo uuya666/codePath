@@ -5,8 +5,10 @@
     <div class="card">
       <h2 style="margin-top:0">快捷入口</h2>
       <p><RouterLink to="/learn">七域课程</RouterLink></p>
+      <p><RouterLink to="/plan">个性化学习计划</RouterLink></p>
+      <p><RouterLink to="/interview">AI 面试</RouterLink></p>
+      <p><RouterLink to="/mistakes">错题本</RouterLink></p>
       <p><RouterLink to="/growth">打卡 / 排行榜</RouterLink></p>
-      <p><a href="http://localhost:5173/interview" target="_blank" rel="noreferrer">AI 面试（桌面站）</a></p>
     </div>
   </div>
 </template>

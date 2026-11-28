@@ -84,6 +84,17 @@ services:
       retries: 30
       start_period: 40s
 
+  # 面试 SFU：docker compose --profile livekit up -d
+  # 然后 CODEPATH_LIVEKIT_ENABLED=true（devkey/secret 与 --dev 默认一致）
+  livekit:
+    profiles: ["livekit"]
+    image: livekit/livekit-server:latest
+    command: ["--dev", "--bind", "0.0.0.0"]
+    ports:
+      - "7880:7880"
+      - "7881:7881"
+      - "7882:7882/udp"
+
 volumes:
   mysql_data:
   es_data:

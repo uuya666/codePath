@@ -58,6 +58,23 @@
     </div>
 
     <div class="panel">
+      <h3 style="margin-top:0">批量导入（JSON）</h3>
+      <p class="muted">须含 sourceUrl / licenseInfo / contentVersion；导入为草稿，不自动发布。mode: create_only | upsert</p>
+      <textarea class="textarea" v-model="importJson" rows="10" spellcheck="false" />
+      <div class="toolbar" style="margin-top:0.5rem">
+        <select class="select" style="max-width:160px" v-model="importMode">
+          <option value="create_only">仅新建</option>
+          <option value="upsert">新建或更新</option>
+        </select>
+        <button class="btn" :disabled="importing" @click="runImport">
+          {{ importing ? '导入中…' : '导入' }}
+        </button>
+        <button class="btn ghost" type="button" @click="fillImportSample">填入示例</button>
+      </div>
+      <pre v-if="importResult" class="muted" style="white-space:pre-wrap;margin-top:0.75rem">{{ importResult }}</pre>
+    </div>
+
+    <div class="panel">
       <h3 style="margin-top:0">新建草稿题目</h3>
       <div class="toolbar" style="flex-direction:column;align-items:stretch;max-width:640px">
         <input class="input" v-model="form.slug" placeholder="slug" />
@@ -110,6 +127,56 @@ const form = reactive({
   sampleIn: '',
   sampleOut: '',
 })
+const importMode = ref('create_only')
+const importJson = ref('')
+const importing = ref(false)
+const importResult = ref('')
+
+function fillImportSample() {
+  importJson.value = JSON.stringify(
+    {
+      mode: 'create_only',
+      problems: [
+        {
+          slug: 'sum-two-numbers-demo',
+          title: '两数之和（导入示例）',
+          difficulty: 'EASY',
+          descriptionMd: '输入两个整数 a b，输出 a+b。',
+          sourceUrl: 'https://example.com/problems/sum-two',
+          licenseInfo: '演示·可再分发',
+          contentVersion: '0.1.0',
+          timeLimitMs: 2000,
+          memoryLimitMb: 256,
+          testCases: [
+            { inputData: '1 2\n', expectedOutput: '3\n', sample: true },
+            { inputData: '10 -3\n', expectedOutput: '7\n', sample: false },
+          ],
+        },
+      ],
+    },
+    null,
+    2,
+  )
+}
+
+async function runImport() {
+  importing.value = true
+  error.value = ''
+  importResult.value = ''
+  try {
+    const body = JSON.parse(importJson.value || '{}')
+    if (!body.mode) body.mode = importMode.value
+    else importMode.value = body.mode
+    const { data } = await http.post('/admin/problems/import', body)
+    importResult.value = JSON.stringify(data, null, 2)
+    status.value = 'DRAFT'
+    await load()
+  } catch (e: any) {
+    error.value = e?.message || '导入失败（请检查 JSON）'
+  } finally {
+    importing.value = false
+  }
+}
 
 function statusClass(s: string) {
   if (s === 'PUBLISHED') return 'pub'

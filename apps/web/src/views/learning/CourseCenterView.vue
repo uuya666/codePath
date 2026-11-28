@@ -7,7 +7,10 @@
         class="nav-item"
         :class="{ active: category === 'all' }"
         @click="selectCategory('all')"
-      >全部课程</button>
+      >
+        全部课程
+        <span class="nav-n">{{ courses.length }}</span>
+      </button>
       <button
         v-for="c in categories"
         :key="c.code"
@@ -15,36 +18,53 @@
         class="nav-item"
         :class="{ active: category === c.code }"
         @click="selectCategory(c.code)"
-      >{{ c.name }}</button>
+      >
+        {{ c.name }}
+      </button>
     </aside>
 
     <section class="content-area">
-      <div class="page-head">
+      <header class="page-head">
         <div>
+          <span class="eyebrow"><i class="pip" aria-hidden="true" />学习站 · 课程中心</span>
           <h1>{{ categoryLabel }}</h1>
-          <p class="muted">共 {{ total }} 门课程</p>
+          <p class="sub">共 <b>{{ total }}</b> 门课程 · 每门按章节拆好，带代码示例与关联题目</p>
         </div>
-        <div class="toolbar" style="margin:0">
+        <div class="page-actions">
           <button class="btn ghost drawer-toggle" type="button" @click="drawerOpen = !drawerOpen">目录</button>
-          <input class="input" style="max-width: 280px" v-model="keyword" placeholder="搜索课程…" @keyup.enter="load" />
-          <button class="btn" type="button" @click="load">搜索</button>
+          <div class="head-search">
+            <input
+              v-model="keyword"
+              class="input"
+              placeholder="搜索课程…"
+              aria-label="搜索课程"
+              @keyup.enter="load"
+            />
+            <button class="btn" type="button" @click="load">搜索</button>
+          </div>
+        </div>
+      </header>
+
+      <div v-if="error" class="notice notice--err">
+        <div class="row">
+          <span>{{ error }}</span>
+          <button class="btn ghost sm" type="button" @click="load">重试</button>
         </div>
       </div>
-      <p v-if="error" class="err">{{ error }} <button class="btn ghost" @click="load">重试</button></p>
 
-      <div v-if="loading" class="muted">课程加载中…</div>
-      <div v-else class="course-grid">
+      <p v-if="loading" class="empty">课程加载中…</p>
+      <div v-else-if="courses.length" class="course-grid">
         <a
           v-for="course in courses"
           :key="course.id"
-          class="panel course-card"
+          class="panel is-link course-card"
+          :data-cat="course.categoryCode || 'default'"
           href="#"
           @click.prevent="openCourse(course.slug)"
         >
-          <div class="card-top">
-            <span class="icon-box" :data-cat="course.categoryCode || 'default'">
+          <div class="ctop">
+            <span class="icbox">
               <img
-                class="icon-img"
                 :src="iconSrc(course.categoryCode)"
                 :alt="course.categoryName || '课程'"
                 width="24"
@@ -53,33 +73,40 @@
                 decoding="async"
               />
             </span>
-            <span class="tag blue">{{ course.categoryName }}</span>
+            <span class="tag">{{ course.categoryName || '课程' }}</span>
           </div>
-          <p class="slug muted">{{ course.slug }}</p>
+
           <h3>{{ course.title }}</h3>
-          <p class="muted desc">{{ course.summary }}</p>
-          <div class="foot muted">
-            <span>进度 {{ course.progressPercent || 0 }}%</span>
+          <p class="slug mono">{{ course.slug }}</p>
+          <p class="desc">{{ course.summary || '暂无简介，进入课程查看章节正文与代码示例。' }}</p>
+
+          <div class="foot">
+            <span class="st">进度 {{ course.progressPercent || 0 }}%</span>
+            <i class="sep" aria-hidden="true" />
             <span>{{ formatDate(course.updatedAt) }}</span>
+            <span class="arrow" aria-hidden="true">→</span>
           </div>
         </a>
       </div>
+      <p v-else class="empty">该方向暂无已发布课程，换个内容域看看。</p>
     </section>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { fetchCategories, fetchCourses, type Category, type CourseCard } from '../../api/content'
 import { http } from '../../api/http'
 import { categoryIconSrc } from '../../utils/categoryIcons'
 
 const iconSrc = categoryIconSrc
 const router = useRouter()
+const route = useRoute()
 const categories = ref<Category[]>([])
 const courses = ref<CourseCard[]>([])
-const category = ref('all')
+/* 支持首页分类卡 /learn?category=frontend 直接落到对应内容域 */
+const category = ref(typeof route.query.category === 'string' ? route.query.category : 'all')
 const keyword = ref('')
 const total = ref(0)
 const loading = ref(false)
@@ -106,7 +133,7 @@ async function openCourse(slug: string) {
 }
 
 function formatDate(v?: string) {
-  return v ? String(v).slice(0, 10) : ''
+  return v ? String(v).slice(0, 10) : '—'
 }
 
 async function load() {
@@ -135,35 +162,94 @@ onMounted(async () => {
   }
   await load()
 })
+
+watch(
+  () => route.query.category,
+  (value) => {
+    const next = typeof value === 'string' ? value : 'all'
+    if (next !== category.value) selectCategory(next)
+  },
+)
 </script>
 
 <style scoped>
-.page-head {
-  display: flex; justify-content: space-between; align-items: flex-end;
-  gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem;
+.content-area .page-head { margin-bottom: 22px; }
+
+.nav-n {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--faint);
 }
-.page-head h1 { margin: 0 0 0.2rem; font-size: 1.45rem; letter-spacing: -0.02em; }
-.page-head .muted { margin: 0; }
-.card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.45rem; }
-.icon-box {
-  width: 40px; height: 40px; border-radius: 10px; border: 1px solid #eef0f3;
-  background: #fafbfc; display: grid; place-items: center; overflow: hidden;
+.sidebar button.nav-item.active .nav-n { color: rgba(255, 255, 255, 0.55); }
+
+.head-search { display: flex; align-items: center; gap: 8px; }
+.head-search .input { width: 220px; }
+
+.course-card { overflow: hidden; }
+.course-card::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--cat, var(--muted));
+  opacity: 0;
+  transition: opacity 200ms var(--ease);
 }
-.icon-img { width: 24px; height: 24px; object-fit: contain; display: block; }
-.icon-box[data-cat="frontend"] { background: #e6f9fe; border-color: #b8eef9; }
-.icon-box[data-cat="backend"] { background: #eef3f8; border-color: #d0dce8; }
-.icon-box[data-cat="interview"] { background: #f5eefe; border-color: #e0cffa; }
-.icon-box[data-cat="api"] { background: #e6fffb; border-color: #b5f5ec; }
-.icon-box[data-cat="middleware"] { background: #fff2e8; border-color: #ffd8bf; }
-.icon-box[data-cat="ops"] { background: #f0f5ff; border-color: #d6e4ff; }
-.icon-box[data-cat="testing"] { background: #f6ffed; border-color: #d9f7be; }
-.slug { margin: 0 0 0.2rem; font-size: 0.75rem; }
-.desc {
-  margin: 0 0 0.75rem; font-size: 0.88rem; line-height: 1.5;
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.6em;
+.course-card:hover::after { opacity: 1; }
+.course-card[data-cat="frontend"] { --cat: #5b4bff; }
+.course-card[data-cat="backend"] { --cat: #0f9fc0; }
+.course-card[data-cat="api"] { --cat: #22a06b; }
+.course-card[data-cat="middleware"] { --cat: #e08a1e; }
+.course-card[data-cat="ops"] { --cat: #6b46c1; }
+.course-card[data-cat="interview"] { --cat: #e0478c; }
+.course-card[data-cat="testing"] { --cat: #2f9e8f; }
+
+.ctop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
 }
-.foot {
-  display: flex; justify-content: space-between; font-size: 0.78rem;
-  border-top: 1px solid var(--line-soft); padding-top: 0.55rem;
+.icbox {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  border: 1px solid #eef0f5;
+  border-radius: 11px;
+  background: #f6f7fa;
+}
+.icbox img { width: 22px; height: 22px; object-fit: contain; display: block; }
+
+.course-card h3 { margin-bottom: 3px; }
+.course-card .slug {
+  margin: 0 0 9px;
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.course-card .desc { margin-bottom: 10px; }
+.course-card .foot .sep { width: 1px; height: 10px; background: var(--line); }
+.course-card .foot .arrow {
+  margin-left: auto;
+  color: var(--faint);
+  transition: color 180ms var(--ease), transform 180ms var(--ease);
+}
+.course-card:hover .foot .arrow { color: var(--ink); transform: translateX(2px); }
+
+@media (max-width: 900px) {
+  .content-area .page-head { margin-bottom: 18px; }
+  .head-search { flex: 1; }
+  .head-search .input { width: 100%; min-width: 0; }
+}
+@media (max-width: 680px) {
+  .head-search { width: 100%; }
 }
 </style>

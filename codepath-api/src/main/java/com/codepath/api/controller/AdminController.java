@@ -6,11 +6,14 @@ import com.codepath.admin.application.AuditService;
 import com.codepath.admin.application.ContentLinkCheckService;
 import com.codepath.ai.application.AiCallLogService;
 import com.codepath.ai.application.AiProviderStatusService;
+import com.codepath.ai.application.ContentEmbeddingService;
 import com.codepath.api.application.RetentionCleanupService;
 import com.codepath.api.application.SystemStatusService;
 import com.codepath.api.config.WebConfig;
 import com.codepath.common.api.ApiResponse;
 import com.codepath.community.application.GrowthService;
+import com.codepath.content.application.SearchService;
+import com.codepath.judge.application.ContestService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -37,6 +40,9 @@ public class AdminController {
     private final SystemStatusService systemStatusService;
     private final ContentLinkCheckService contentLinkCheckService;
     private final GrowthService growthService;
+    private final SearchService searchService;
+    private final ContentEmbeddingService contentEmbeddingService;
+    private final ContestService contestService;
 
     @GetMapping("/dashboard")
     public ApiResponse<?> dashboard() {
@@ -51,6 +57,25 @@ public class AdminController {
     @PostMapping("/categories/{id}/visibility")
     public ApiResponse<Void> visibility(@PathVariable Long id, @RequestBody Map<String, Boolean> body) {
         adminContentService.setCategoryVisible(WebConfig.currentUserId(), id, Boolean.TRUE.equals(body.get("visible")));
+        return ApiResponse.ok(null);
+    }
+
+    @PostMapping("/categories")
+    public ApiResponse<Map<String, Long>> createCategory(@RequestBody AdminContentService.CategoryUpsertRequest req) {
+        long id = adminContentService.createCategory(WebConfig.currentUserId(), req);
+        return ApiResponse.ok(Map.of("id", id));
+    }
+
+    @PutMapping("/categories/{id}")
+    public ApiResponse<Void> updateCategory(
+            @PathVariable Long id, @RequestBody AdminContentService.CategoryUpsertRequest req) {
+        adminContentService.updateCategory(WebConfig.currentUserId(), id, req);
+        return ApiResponse.ok(null);
+    }
+
+    @PostMapping("/categories/{id}/move")
+    public ApiResponse<Void> moveCategory(@PathVariable Long id, @RequestBody Map<String, String> body) {
+        adminContentService.moveCategory(WebConfig.currentUserId(), id, body.getOrDefault("direction", "down"));
         return ApiResponse.ok(null);
     }
 
@@ -111,6 +136,12 @@ public class AdminController {
     public ApiResponse<Map<String, Long>> createProblem(@RequestBody AdminContentService.UpsertProblemRequest req) {
         Long id = adminContentService.createProblem(WebConfig.currentUserId(), req);
         return ApiResponse.ok(Map.of("problemId", id));
+    }
+
+    /** 题库 JSON 批量导入（草稿）；body: { mode, problems: [...] } */
+    @PostMapping("/problems/import")
+    public ApiResponse<?> importProblems(@RequestBody AdminContentService.ImportProblemsRequest req) {
+        return ApiResponse.ok(adminContentService.importProblems(WebConfig.currentUserId(), req));
     }
 
     @PutMapping("/problems/{id}")
@@ -203,5 +234,59 @@ public class AdminController {
         auditService.record(WebConfig.currentUserId(), "GROWTH_CONFIG_UPDATE", "growth_action", null,
                 actionCode + " points=" + updated.getPoints() + " enabled=" + updated.isEnabled());
         return ApiResponse.ok(updated);
+    }
+
+    @GetMapping("/search/status")
+    public ApiResponse<?> searchStatus() {
+        return ApiResponse.ok(searchService.searchBackendStatus());
+    }
+
+    @PostMapping("/search/reindex")
+    public ApiResponse<?> searchReindex() {
+        Map<String, Object> result = searchService.reindex();
+        auditService.record(WebConfig.currentUserId(), "SEARCH_REINDEX", "elasticsearch", null,
+                String.valueOf(result));
+        return ApiResponse.ok(result);
+    }
+
+    @GetMapping("/search/embeddings/status")
+    public ApiResponse<?> embeddingStatus() {
+        return ApiResponse.ok(contentEmbeddingService.status());
+    }
+
+    @PostMapping("/search/embeddings/reindex")
+    public ApiResponse<?> embeddingReindex() {
+        Map<String, Object> result = contentEmbeddingService.reindexAll();
+        auditService.record(WebConfig.currentUserId(), "EMBEDDING_REINDEX", "content_block_embedding", null,
+                String.valueOf(result));
+        return ApiResponse.ok(result);
+    }
+
+    @GetMapping("/contests")
+    public ApiResponse<?> contests() {
+        return ApiResponse.ok(contestService.adminList());
+    }
+
+    @PostMapping("/contests")
+    public ApiResponse<?> createContest(@RequestBody ContestService.CreateContestRequest req) {
+        Long id = contestService.adminCreate(req);
+        auditService.record(WebConfig.currentUserId(), "CREATE_CONTEST", "Contest", id, req.getSlug());
+        return ApiResponse.ok(Map.of("contestId", id));
+    }
+
+    @PostMapping("/contests/{id}/publish")
+    public ApiResponse<?> publishContest(@PathVariable Long id) {
+        contestService.adminPublish(id);
+        auditService.record(WebConfig.currentUserId(), "PUBLISH_CONTEST", "Contest", id, null);
+        return ApiResponse.ok(null);
+    }
+
+    @PutMapping("/contests/{id}/freeze")
+    public ApiResponse<?> updateContestFreeze(@PathVariable Long id, @RequestBody Map<String, Integer> body) {
+        int minutes = body == null || body.get("freezeMinutesBeforeEnd") == null
+                ? 0 : body.get("freezeMinutesBeforeEnd");
+        contestService.adminUpdateFreeze(id, minutes);
+        auditService.record(WebConfig.currentUserId(), "CONTEST_FREEZE", "Contest", id, String.valueOf(minutes));
+        return ApiResponse.ok(null);
     }
 }

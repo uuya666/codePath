@@ -2,7 +2,7 @@
   <div class="app-shell">
     <header class="topbar">
       <RouterLink class="brand" to="/">
-        <span class="logo-mark">C</span>
+        <img class="logo-mark" src="/favicon.svg" alt="" width="28" height="28" aria-hidden="true" />
         CodePath
         <span class="ver">v0.1</span>
       </RouterLink>
@@ -16,15 +16,13 @@
       <div class="top-actions">
         <RouterLink class="icon-btn" to="/growth" title="成长中心">★</RouterLink>
         <template v-if="auth.token">
-          <span class="muted" style="font-size:0.85rem;max-width:7rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
-            {{ auth.displayName }}
-          </span>
-          <button type="button" class="btn ghost" style="padding:0.35rem 0.7rem" @click="auth.logout()">退出</button>
+          <span class="top-user">{{ auth.displayName }}</span>
+          <button type="button" class="btn ghost" @click="auth.logout()">退出</button>
           <span class="avatar">{{ initials }}</span>
         </template>
         <template v-else>
-          <RouterLink class="btn ghost" style="padding:0.35rem 0.75rem" to="/login">登录</RouterLink>
-          <RouterLink class="btn" style="padding:0.35rem 0.75rem" to="/register">注册</RouterLink>
+          <RouterLink class="btn ghost" to="/login">登录</RouterLink>
+          <RouterLink class="btn" to="/register">注册</RouterLink>
         </template>
       </div>
     </header>
@@ -39,8 +37,10 @@
       </RouterLink>
       <RouterLink to="/learn">学习站</RouterLink>
       <RouterLink to="/problems">刷题</RouterLink>
+      <RouterLink to="/contests">比赛</RouterLink>
       <RouterLink to="/interview">AI 面试</RouterLink>
       <RouterLink to="/path">学习路线</RouterLink>
+      <RouterLink to="/plan">学习计划</RouterLink>
       <RouterLink to="/mistakes">错题本</RouterLink>
       <RouterLink to="/training">训练反馈</RouterLink>
       <RouterLink to="/community">社区</RouterLink>
@@ -52,18 +52,25 @@
     <main>
       <RouterView />
     </main>
+
+    <HomeFooter v-if="showFooter" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import HomeFooter from './components/home/HomeFooter.vue'
 import { useAuthStore } from './stores/auth'
 
 const auth = useAuthStore()
 const router = useRouter()
 const route = useRoute()
 const q = ref('')
+
+/* 首页自带页脚（要传课程总数），认证页保持纯净，其余页面统一挂同一个页脚 */
+const AUTH_PATHS = ['/login', '/register']
+const showFooter = computed(() => route.path !== '/' && !AUTH_PATHS.includes(route.path))
 
 const initials = computed(() => {
   const n = (auth.displayName || 'U').trim()

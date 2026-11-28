@@ -31,4 +31,15 @@ public class WebConfig {
         }
         return null;
     }
+
+    public static boolean currentUserIsAdmin() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || auth.getAuthorities() == null) {
+            return false;
+        }
+        return auth.getAuthorities().stream().anyMatch(a -> {
+            String r = a.getAuthority();
+            return "ROLE_ADMIN".equals(r) || "ROLE_CONTENT_OPS".equals(r);
+        });
+    }
 }

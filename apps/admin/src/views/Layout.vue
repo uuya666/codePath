@@ -5,6 +5,7 @@
       <RouterLink to="/dashboard">运营看板</RouterLink>
       <RouterLink to="/lessons">章节审核</RouterLink>
       <RouterLink to="/problems">题目管理</RouterLink>
+      <RouterLink to="/contests">比赛</RouterLink>
       <RouterLink to="/categories">内容域</RouterLink>
       <RouterLink to="/users">用户</RouterLink>
       <RouterLink to="/audit">审计日志</RouterLink>

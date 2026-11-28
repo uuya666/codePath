@@ -14,6 +14,8 @@ public class Submission {
     private Long id;
     private Long userId;
     private Long problemId;
+    /** 可选：比赛内提交 */
+    private Long contestId;
     private String language;
     private String codeObjectKey;
     private String codeHash;

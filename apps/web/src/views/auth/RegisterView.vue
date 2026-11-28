@@ -1,15 +1,38 @@
 <template>
-  <form class="panel form" @submit.prevent="onSubmit">
-    <h1 style="font-family: var(--font-serif); margin: 0">注册并选择路线</h1>
-    <p class="muted">MVP-01：注册登录并选择一条学习路线</p>
-    <input class="input" v-model="form.username" placeholder="用户名" required />
-    <input class="input" v-model="form.password" type="password" placeholder="密码（至少 6 位）" required />
-    <input class="input" v-model="form.displayName" placeholder="昵称" required />
-    <input class="input" v-model="form.targetRole" placeholder="目标岗位，如 Java后端" required />
-    <input class="input" v-model.number="form.prepareWeeks" type="number" min="1" placeholder="准备周期（周）" required />
-    <p v-if="error" class="err">{{ error }}</p>
-    <button class="btn" :disabled="loading">{{ loading ? '提交中…' : '完成注册' }}</button>
-  </form>
+  <div class="auth-page">
+    <form class="auth-card" @submit.prevent="onSubmit">
+      <img class="mark" src="/favicon.svg" alt="" width="34" height="34" aria-hidden="true" />
+      <h1>注册并选择路线</h1>
+      <p class="sub">MVP-01：注册登录并选择一条学习路线</p>
+
+      <label class="field">
+        <span>用户名</span>
+        <input class="input" v-model="form.username" autocomplete="username" placeholder="用户名" required />
+      </label>
+      <label class="field">
+        <span>密码</span>
+        <input class="input" v-model="form.password" type="password" autocomplete="new-password" placeholder="密码（至少 6 位）" required />
+      </label>
+      <label class="field">
+        <span>昵称</span>
+        <input class="input" v-model="form.displayName" placeholder="昵称" required />
+      </label>
+      <label class="field">
+        <span>目标岗位</span>
+        <input class="input" v-model="form.targetRole" placeholder="如：Java 后端" required />
+      </label>
+      <label class="field">
+        <span>准备周期（周）</span>
+        <input class="input" v-model.number="form.prepareWeeks" type="number" min="1" placeholder="准备周期（周）" required />
+      </label>
+
+      <p v-if="error" class="notice notice--err">{{ error }}</p>
+
+      <button class="btn lg block" :disabled="loading">{{ loading ? '提交中…' : '完成注册' }}</button>
+
+      <p class="foot">已有账号？<RouterLink to="/login">直接登录</RouterLink></p>
+    </form>
+  </div>
 </template>
 
 <script setup lang="ts">

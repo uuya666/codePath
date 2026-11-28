@@ -2,16 +2,21 @@ package com.codepath.admin.application;
 
 import com.codepath.common.error.BizException;
 import com.codepath.common.error.ErrorCode;
+import com.codepath.common.search.SearchIndexHooks;
 import lombok.Builder;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -19,6 +24,7 @@ public class AdminContentService {
 
     private final JdbcTemplate jdbcTemplate;
     private final AuditService auditService;
+    private final ObjectProvider<SearchIndexHooks> searchIndexHooks;
 
     public List<Map<String, Object>> listCategories() {
         return jdbcTemplate.queryForList(
@@ -32,6 +38,98 @@ public class AdminContentService {
             throw new BizException(ErrorCode.NOT_FOUND, "内容域不存在");
         }
         auditService.record(actorId, visible ? "SHOW_CATEGORY" : "HIDE_CATEGORY", "CourseCategory", categoryId, null);
+    }
+
+    @Transactional
+    public long createCategory(Long actorId, CategoryUpsertRequest req) {
+        if (req == null || isBlank(req.getCode()) || isBlank(req.getName())) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "code/name 必填");
+        }
+        String code = req.getCode().trim().toLowerCase(Locale.ROOT);
+        Integer maxSort = jdbcTemplate.queryForObject(
+                "SELECT COALESCE(MAX(sort_order),0) FROM course_category", Integer.class);
+        int sort = req.getSortOrder() == null ? (maxSort == null ? 1 : maxSort + 1) : Math.max(0, req.getSortOrder());
+        try {
+            jdbcTemplate.update(
+                    """
+                    INSERT INTO course_category(code, name, sort_order, visible, description)
+                    VALUES (?,?,?,?,?)
+                    """,
+                    code, req.getName().trim(), sort,
+                    req.getVisible() == null || Boolean.TRUE.equals(req.getVisible()),
+                    blankToNull(req.getDescription()));
+        } catch (Exception ex) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "创建失败（code 可能重复）: " + ex.getMessage());
+        }
+        Long id = jdbcTemplate.queryForObject("SELECT id FROM course_category WHERE code=?", Long.class, code);
+        auditService.record(actorId, "CREATE_CATEGORY", "CourseCategory", id, code);
+        return id == null ? 0 : id;
+    }
+
+    @Transactional
+    public void updateCategory(Long actorId, Long categoryId, CategoryUpsertRequest req) {
+        if (req == null) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "请求体为空");
+        }
+        int n = jdbcTemplate.update(
+                """
+                UPDATE course_category SET
+                  name=COALESCE(?, name),
+                  description=COALESCE(?, description),
+                  sort_order=COALESCE(?, sort_order),
+                  visible=COALESCE(?, visible)
+                WHERE id=?
+                """,
+                blankToNull(req.getName()),
+                req.getDescription(),
+                req.getSortOrder(),
+                req.getVisible(),
+                categoryId);
+        if (n == 0) {
+            throw new BizException(ErrorCode.NOT_FOUND, "内容域不存在");
+        }
+        auditService.record(actorId, "UPDATE_CATEGORY", "CourseCategory", categoryId,
+                req.getName() == null ? null : req.getName().trim());
+    }
+
+    /** 与相邻项交换 sort_order；direction=up|down */
+    @Transactional
+    public void moveCategory(Long actorId, Long categoryId, String direction) {
+        List<Map<String, Object>> all = listCategories();
+        int idx = -1;
+        for (int i = 0; i < all.size(); i++) {
+            if (((Number) all.get(i).get("id")).longValue() == categoryId) {
+                idx = i;
+                break;
+            }
+        }
+        if (idx < 0) {
+            throw new BizException(ErrorCode.NOT_FOUND, "内容域不存在");
+        }
+        boolean up = "up".equalsIgnoreCase(direction);
+        int swapIdx = up ? idx - 1 : idx + 1;
+        if (swapIdx < 0 || swapIdx >= all.size()) {
+            return;
+        }
+        long aId = ((Number) all.get(idx).get("id")).longValue();
+        long bId = ((Number) all.get(swapIdx).get("id")).longValue();
+        int aSort = ((Number) all.get(idx).get("sort_order")).intValue();
+        int bSort = ((Number) all.get(swapIdx).get("sort_order")).intValue();
+        if (aSort == bSort) {
+            bSort = up ? aSort - 1 : aSort + 1;
+        }
+        jdbcTemplate.update("UPDATE course_category SET sort_order=? WHERE id=?", bSort, aId);
+        jdbcTemplate.update("UPDATE course_category SET sort_order=? WHERE id=?", aSort, bId);
+        auditService.record(actorId, "MOVE_CATEGORY", "CourseCategory", categoryId, direction);
+    }
+
+    @Data
+    public static class CategoryUpsertRequest {
+        private String code;
+        private String name;
+        private String description;
+        private Integer sortOrder;
+        private Boolean visible;
     }
 
     public List<LessonAdminView> listLessons(String status) {
@@ -92,6 +190,10 @@ public class AdminContentService {
                 now, lessonId);
         auditService.record(actorId, "PUBLISH_LESSON", "Lesson", lessonId,
                 "reviewer=" + reviewer + ",title=" + row.get("title"));
+        SearchIndexHooks hooks = searchIndexHooks.getIfAvailable();
+        if (hooks != null) {
+            hooks.onLessonPublished(lessonId);
+        }
     }
 
     @Transactional
@@ -181,6 +283,10 @@ public class AdminContentService {
                 "UPDATE problem SET status='PUBLISHED', reviewer=?, reviewed_at=? WHERE id=?",
                 reviewer, LocalDateTime.now(), problemId);
         auditService.record(actorId, "PUBLISH_PROBLEM", "Problem", problemId, "slug=" + row.get("slug"));
+        SearchIndexHooks hooks = searchIndexHooks.getIfAvailable();
+        if (hooks != null) {
+            hooks.onProblemPublished(problemId);
+        }
     }
 
     @Transactional
@@ -324,21 +430,115 @@ public class AdminContentService {
 
     @Transactional
     public Long createProblem(Long actorId, UpsertProblemRequest req) {
+        validateProblemDraft(req, true);
         jdbcTemplate.update(
                 """
                 INSERT INTO problem(slug, title, difficulty, description_md, time_limit_ms, memory_limit_mb,
                   source_url, license_info, content_version, status)
                 VALUES (?,?,?,?,?,?,?,?,?,'DRAFT')
                 """,
-                req.getSlug(), req.getTitle(), req.getDifficulty(), req.getDescriptionMd(),
+                req.getSlug().trim(), req.getTitle().trim(), normalizeDifficulty(req.getDifficulty()),
+                req.getDescriptionMd(),
                 req.getTimeLimitMs() == null ? 2000 : req.getTimeLimitMs(),
                 req.getMemoryLimitMb() == null ? 256 : req.getMemoryLimitMb(),
-                req.getSourceUrl(), req.getLicenseInfo(),
-                req.getContentVersion() == null ? "0.1.0" : req.getContentVersion());
-        Long problemId = jdbcTemplate.queryForObject("SELECT MAX(id) FROM problem WHERE slug=?", Long.class, req.getSlug());
+                req.getSourceUrl().trim(), req.getLicenseInfo().trim(),
+                req.getContentVersion() == null || req.getContentVersion().isBlank()
+                        ? "0.1.0" : req.getContentVersion().trim());
+        Long problemId = jdbcTemplate.queryForObject("SELECT MAX(id) FROM problem WHERE slug=?", Long.class, req.getSlug().trim());
         replaceTestCases(problemId, req.getTestCases());
         auditService.record(actorId, "CREATE_PROBLEM", "Problem", problemId, req.getSlug());
         return problemId;
+    }
+
+    /**
+     * 题库批量导入：一律落草稿，不自动发布；缺来源/授权/版本的条目记入 errors。
+     * mode=create_only（默认）跳过已存在 slug；mode=upsert 更新草稿/驳回题（已发布仅更新用例与元数据）。
+     */
+    @Transactional
+    public ImportProblemsResult importProblems(Long actorId, ImportProblemsRequest req) {
+        if (req == null || req.getProblems() == null || req.getProblems().isEmpty()) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "problems 不能为空");
+        }
+        if (req.getProblems().size() > 100) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "单次最多导入 100 题");
+        }
+        boolean upsert = "upsert".equalsIgnoreCase(req.getMode() == null ? "" : req.getMode().trim());
+        int created = 0;
+        int updated = 0;
+        int skipped = 0;
+        List<String> errors = new ArrayList<>();
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (int i = 0; i < req.getProblems().size(); i++) {
+            UpsertProblemRequest p = req.getProblems().get(i);
+            String label = p == null || p.getSlug() == null ? ("#" + (i + 1)) : p.getSlug();
+            try {
+                validateProblemDraft(p, true);
+                Long existingId = findProblemIdBySlug(p.getSlug().trim());
+                if (existingId == null) {
+                    Long id = createProblem(actorId, p);
+                    created++;
+                    items.add(Map.of("slug", p.getSlug().trim(), "problemId", id, "action", "created"));
+                } else if (!upsert) {
+                    skipped++;
+                    items.add(Map.of("slug", p.getSlug().trim(), "problemId", existingId, "action", "skipped"));
+                } else {
+                    updateProblem(actorId, existingId, p);
+                    updated++;
+                    items.add(Map.of("slug", p.getSlug().trim(), "problemId", existingId, "action", "updated"));
+                }
+            } catch (BizException ex) {
+                errors.add(label + ": " + ex.getMessage());
+            } catch (Exception ex) {
+                errors.add(label + ": " + ex.getMessage());
+            }
+        }
+        auditService.record(actorId, "IMPORT_PROBLEMS", "Problem", null,
+                "created=" + created + ",updated=" + updated + ",skipped=" + skipped + ",errors=" + errors.size());
+        return ImportProblemsResult.builder()
+                .created(created)
+                .updated(updated)
+                .skipped(skipped)
+                .errorCount(errors.size())
+                .errors(errors)
+                .items(items)
+                .build();
+    }
+
+    private Long findProblemIdBySlug(String slug) {
+        List<Long> ids = jdbcTemplate.query(
+                "SELECT id FROM problem WHERE slug=?",
+                (rs, rowNum) -> rs.getLong(1),
+                slug);
+        return ids.isEmpty() ? null : ids.get(0);
+    }
+
+    private static final Set<String> DIFFICULTIES = Set.of("EASY", "MEDIUM", "HARD");
+
+    private void validateProblemDraft(UpsertProblemRequest req, boolean requireProvenance) {
+        if (req == null) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "题目为空");
+        }
+        if (isBlank(req.getSlug()) || isBlank(req.getTitle()) || isBlank(req.getDescriptionMd())) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "slug/title/descriptionMd 必填");
+        }
+        if (isBlank(req.getDifficulty()) || !DIFFICULTIES.contains(normalizeDifficulty(req.getDifficulty()))) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "difficulty 须为 EASY|MEDIUM|HARD");
+        }
+        if (requireProvenance && (isBlank(req.getSourceUrl()) || isBlank(req.getLicenseInfo())
+                || isBlank(req.getContentVersion()))) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "导入须含 sourceUrl、licenseInfo、contentVersion");
+        }
+        if (req.getTestCases() != null) {
+            for (TestCaseInput c : req.getTestCases()) {
+                if (c == null || c.getInputData() == null || c.getExpectedOutput() == null) {
+                    throw new BizException(ErrorCode.BAD_REQUEST, "testCases 项须含 inputData 与 expectedOutput");
+                }
+            }
+        }
+    }
+
+    private static String normalizeDifficulty(String d) {
+        return d == null ? "" : d.trim().toUpperCase(Locale.ROOT);
     }
 
     @Transactional
@@ -486,5 +686,23 @@ public class AdminContentService {
         private Boolean sample;
         private Integer scoreWeight;
         private String version;
+    }
+
+    @Data
+    public static class ImportProblemsRequest {
+        /** create_only | upsert */
+        private String mode;
+        private List<UpsertProblemRequest> problems;
+    }
+
+    @Data
+    @Builder
+    public static class ImportProblemsResult {
+        private int created;
+        private int updated;
+        private int skipped;
+        private int errorCount;
+        private List<String> errors;
+        private List<Map<String, Object>> items;
     }
 }
