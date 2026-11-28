@@ -1,73 +1,127 @@
 <template>
-  <div class="content-area" style="max-width:960px;margin:0 auto">
-    <p style="margin:0 0 0.75rem">
-      <RouterLink class="linkish" to="/problems">← 返回题库</RouterLink>
-    </p>
-    <div v-if="loading" class="muted">题目加载中…</div>
-    <div v-else-if="error" class="err">{{ error }} <button class="btn ghost" @click="load">重试</button></div>
+  <div class="page page--narrow">
+    <RouterLink class="crumb" to="/problems">← 题库</RouterLink>
+
+    <p v-if="loading" class="empty">题目加载中…</p>
+    <div v-else-if="error && !problem" class="notice notice--err">
+      <div class="row">
+        <span>{{ error }}</span>
+        <button class="btn ghost sm" @click="load">重试</button>
+      </div>
+    </div>
+
     <template v-else-if="problem">
-      <p class="tag">{{ problem.difficulty }} · {{ problem.timeLimitMs }}ms / {{ problem.memoryLimitMb }}MB</p>
-      <h1 style="font-family:var(--font-serif)">{{ problem.title }}</h1>
-      <pre class="panel" style="padding:1rem;white-space:pre-wrap;font-family:var(--font-sans)">{{ problem.descriptionMd }}</pre>
-
-      <h3>示例</h3>
-      <div v-for="(s, i) in problem.samples" :key="i" class="panel" style="padding:0.85rem;margin-bottom:0.75rem">
-        <div><strong>输入</strong><pre>{{ s.input }}</pre></div>
-        <div><strong>输出</strong><pre>{{ s.output }}</pre></div>
-      </div>
-
-      <div class="toolbar">
-        <select class="select" style="max-width:200px" v-model="language" @change="onLanguageChange">
-          <option v-for="l in languages" :key="l.id" :value="l.id">{{ l.label }} · {{ l.runtime }}</option>
-        </select>
-        <button class="btn ghost" type="button" @click="resetTemplate">重置模板</button>
-        <button class="btn" :disabled="submitting || !auth.token" @click="submit">
-          {{ submitting ? '提交中…' : '提交代码' }}
-        </button>
-        <span v-if="!auth.token" class="muted">登录后可提交</span>
-      </div>
-      <div ref="editorEl" class="monaco-host panel" />
-
-      <div class="panel" style="padding:1rem;margin-top:1rem">
-        <div class="toolbar" style="margin:0 0 0.5rem;justify-content:space-between">
-          <strong>我的提交记录</strong>
-          <button class="btn ghost" type="button" :disabled="!auth.token" @click="loadHistory">刷新</button>
-        </div>
-        <p v-if="!auth.token" class="muted">登录后可查看本题历史提交</p>
-        <ul v-else-if="history.length" class="hist">
-          <li v-for="h in history" :key="h.submissionId">
-            #{{ h.submissionId }} · {{ h.language }} · {{ h.status }}
-            <span v-if="h.verdictSummary"> · {{ h.verdictSummary }}</span>
-            <span class="muted"> · {{ h.createdAt }}</span>
-          </li>
-        </ul>
-        <p v-else class="muted">暂无提交</p>
-      </div>
-
-      <div v-if="status" class="panel" style="padding:1rem;margin-top:1rem">
-        <p>
-          任务编号：{{ status.submissionId }} · 状态：
-          <StatusTag :status="status.status" />
-        </p>
-        <div v-if="status.status === 'SYSTEM_ERROR'" class="sys-err">
-          <strong>判题系统错误</strong>
-          <p class="err" style="margin:0.35rem 0 0">{{ status.systemError || '沙箱/调度异常，请稍后重试（非你的代码逻辑错误）' }}</p>
-          <button class="btn ghost" style="margin-top:0.5rem" type="button" :disabled="submitting" @click="submit">重新提交</button>
-        </div>
-        <template v-else>
-          <p v-if="status.verdictSummary">
-            结论：<StatusTag :status="status.verdictSummary" :text="status.verdictSummary" />
-            · 通过 {{ status.passedCount }}/{{ status.totalCount }}
-            · 耗时 {{ status.maxTimeMs }}ms · 内存 {{ status.maxMemoryKb }}KB
+      <header class="page-head">
+        <div>
+          <span class="eyebrow"><i class="pip" aria-hidden="true" />判题 · {{ diffLabel(problem.difficulty) }}</span>
+          <h1>{{ problem.title }}</h1>
+          <p class="sub mono">
+            {{ problem.slug }} · 时间限制 {{ problem.timeLimitMs }}ms · 内存 {{ problem.memoryLimitMb }}MB
           </p>
-          <ul>
-            <li v-for="c in status.cases || []" :key="c.index">
-              用例 {{ c.index }}：{{ c.verdict }} · {{ c.timeMs }}ms
-              <span v-if="c.message" class="err"> — {{ c.message }}</span>
+        </div>
+      </header>
+
+      <section class="panel block">
+        <h2 class="block-t">题目描述</h2>
+        <pre class="desc">{{ problem.descriptionMd }}</pre>
+      </section>
+
+      <section class="block">
+        <div class="section-head">
+          <h2>示例</h2>
+          <span class="tag plain">{{ problem.samples?.length || 0 }} 组</span>
+        </div>
+        <div class="samples">
+          <div v-for="(s, i) in problem.samples" :key="i" class="panel sample">
+            <div class="srow">
+              <span class="k">输入</span>
+              <pre>{{ s.input }}</pre>
+            </div>
+            <div class="srow">
+              <span class="k">输出</span>
+              <pre>{{ s.output }}</pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="block">
+        <div class="editor-card panel">
+          <div class="runbar">
+            <select class="select lang" v-model="language" aria-label="编程语言" @change="onLanguageChange">
+              <option v-for="l in languages" :key="l.id" :value="l.id">{{ l.label }} · {{ l.runtime }}</option>
+            </select>
+            <button class="btn ghost" type="button" @click="resetTemplate">重置模板</button>
+            <span v-if="!auth.token" class="hint">登录后可提交</span>
+            <button class="btn submit" :disabled="submitting || !auth.token" @click="submit">
+              {{ submitting ? '提交中…' : '提交代码' }}
+            </button>
+          </div>
+          <div ref="editorEl" class="monaco-host" />
+        </div>
+        <div v-if="error" class="notice notice--err submit-err">
+          <div class="row">
+            <span>{{ error }}</span>
+            <button class="btn ghost sm" type="button" @click="error = ''">知道了</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="block">
+        <div class="section-head">
+          <h2>我的提交记录</h2>
+          <button class="btn ghost sm" type="button" :disabled="!auth.token" @click="loadHistory">刷新</button>
+        </div>
+        <div class="panel history">
+          <p v-if="!auth.token" class="empty">登录后可查看本题历史提交</p>
+          <ul v-else-if="history.length" class="hist">
+            <li v-for="h in history" :key="h.submissionId">
+              <span class="mono id">#{{ h.submissionId }}</span>
+              <span class="mono">{{ h.language }}</span>
+              <span class="st">{{ h.status }}</span>
+              <span v-if="h.verdictSummary" class="muted">{{ h.verdictSummary }}</span>
+              <span class="mono time">{{ h.createdAt }}</span>
             </li>
           </ul>
-        </template>
-      </div>
+          <p v-else class="empty">暂无提交</p>
+        </div>
+      </section>
+
+      <section v-if="status" class="block">
+        <div class="section-head">
+          <h2>判题结果</h2>
+          <StatusTag :status="status.status" />
+        </div>
+        <div class="panel result">
+          <p class="result-line">
+            任务 <span class="mono">#{{ status.submissionId }}</span> · 状态
+            <StatusTag :status="status.status" />
+          </p>
+
+          <div v-if="status.status === 'SYSTEM_ERROR'" class="notice notice--err">
+            <b>判题系统错误</b>
+            <p class="sys">{{ status.systemError || '沙箱/调度异常，请稍后重试（非你的代码逻辑错误）' }}</p>
+            <button class="btn ghost sm" type="button" :disabled="submitting" @click="submit">重新提交</button>
+          </div>
+
+          <template v-else>
+            <p v-if="status.verdictSummary" class="result-line">
+              结论 <StatusTag :status="status.verdictSummary" :text="status.verdictSummary" />
+              <span class="mono sep">·</span>通过 {{ status.passedCount }}/{{ status.totalCount }}
+              <span class="mono sep">·</span>耗时 {{ status.maxTimeMs }}ms
+              <span class="mono sep">·</span>内存 {{ status.maxMemoryKb }}KB
+            </p>
+            <ul v-if="status.cases?.length" class="cases">
+              <li v-for="c in status.cases" :key="c.index">
+                <span class="mono">用例 {{ c.index }}</span>
+                <span class="verdict">{{ c.verdict }}</span>
+                <span class="mono muted">{{ c.timeMs }}ms</span>
+                <span v-if="c.message" class="err msg">{{ c.message }}</span>
+              </li>
+            </ul>
+          </template>
+        </div>
+      </section>
     </template>
   </div>
 </template>
@@ -92,6 +146,10 @@ const languages = ref<LanguageMeta[]>([
   { id: 'cpp', label: 'C++17', runtime: 'g++ C++17' },
   { id: 'python', label: 'Python 3.11', runtime: 'CPython 3.11' },
 ])
+
+function diffLabel(d?: string) {
+  return d === 'EASY' ? '简单' : d === 'MEDIUM' ? '中等' : d === 'HARD' ? '困难' : d || '—'
+}
 
 const templates: Record<string, string> = {
   java: `public class Main {
@@ -186,13 +244,16 @@ async function load() {
     problem.value = await api.getProblem(String(route.params.slug))
     dirty = false
     code.value = templates[language.value] || templates.java
-    await ensureEditor()
-    await loadHistory()
   } catch (e: any) {
     error.value = e?.message || '题目加载失败'
   } finally {
     loading.value = false
   }
+  /* 编辑器宿主在 loading=false 之后才挂载，必须等 DOM 就位再建实例 */
+  if (!problem.value) return
+  await nextTick()
+  await ensureEditor()
+  await loadHistory()
 }
 
 async function loadHistory() {
@@ -201,7 +262,8 @@ async function loadHistory() {
     return
   }
   try {
-    history.value = await api.listSubmissions({ problemId: problem.value.id, limit: 10 })
+    const data = await api.listSubmissions({ problemId: problem.value.id, limit: 10 })
+    history.value = Array.isArray(data) ? data : []
   } catch {
     history.value = []
   }
@@ -219,10 +281,15 @@ async function submit() {
   submitting.value = true
   error.value = ''
   try {
+    const contestIdRaw = route.query.contestId
+    const contestId = contestIdRaw != null && String(contestIdRaw) !== ''
+      ? Number(contestIdRaw)
+      : undefined
     const data = await api.submit({
       problemId: problem.value.id,
       language: language.value,
       code: code.value,
+      ...(contestId && !Number.isNaN(contestId) ? { contestId } : {}),
     })
     status.value = { submissionId: data.submissionId, status: data.status }
     watchStatus(data.submissionId)
@@ -296,25 +363,121 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.monaco-host {
-  height: 360px;
-  margin-top: 0.5rem;
-  overflow: hidden;
-}
-.toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
+.crumb {
+  display: inline-flex;
   align-items: center;
-  margin: 0.75rem 0 0.35rem;
+  margin-bottom: 18px;
+  font-size: 12.5px;
+  color: var(--muted);
 }
-.sys-err {
-  margin-top: 0.5rem;
-  padding: 0.75rem;
+.crumb:hover { color: var(--ink); }
+
+.block { margin-top: 34px; }
+.block:first-of-type { margin-top: 0; }
+.block-t {
+  margin: 0;
+  padding: 16px 18px 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--faint);
+}
+.desc {
+  margin: 0;
+  padding: 10px 18px 18px;
+  white-space: pre-wrap;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.85;
+  color: var(--ink2);
+}
+
+.samples { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.sample { padding: 14px 16px; display: grid; gap: 12px; }
+.srow { display: grid; gap: 5px; }
+.srow .k { font-size: 11px; letter-spacing: 0.04em; color: var(--faint); }
+.srow pre {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  border: 1px solid #e2b4b4;
-  background: #fff5f5;
+  background: #fbfbfd;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--ink);
+  overflow: auto;
 }
-.hist { margin: 0; padding-left: 1.1rem; }
-.hist li { margin: 0.25rem 0; font-size: 0.9rem; }
+
+.editor-card { overflow: hidden; }
+.runbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--line);
+  background: #fcfcfe;
+}
+.runbar .lang { width: auto; min-width: 200px; }
+.runbar .hint { margin-left: auto; font-size: 12px; color: var(--faint); }
+.runbar .submit { margin-left: auto; }
+.runbar .hint + .submit { margin-left: 0; }
+.monaco-host { height: 380px; background: #0d1017; }
+.monaco-host :deep(.monaco-editor) { border-radius: 0; }
+.submit-err { margin-top: 10px; }
+
+.history { padding: 4px 0; }
+.history .empty { padding: 14px 18px; }
+.hist { list-style: none; margin: 0; padding: 0; }
+.hist li {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 11px 18px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 12.5px;
+  color: var(--ink2);
+}
+.hist li:last-child { border-bottom: 0; }
+.hist .id { color: var(--faint); }
+.hist .st { font-weight: 600; color: var(--ink); }
+.hist .time { margin-left: auto; color: var(--faint); }
+
+.result { padding: 16px 18px; display: grid; gap: 12px; }
+.result-line {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--ink2);
+}
+.result-line .sep { color: var(--faint); }
+.cases { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.cases li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line-soft);
+  font-size: 12.5px;
+  color: var(--ink2);
+}
+.cases .verdict { font-weight: 600; color: var(--ink); }
+.cases .msg { margin-left: auto; }
+
+@media (max-width: 900px) {
+  .samples { grid-template-columns: minmax(0, 1fr); }
+  .monaco-host { height: 320px; }
+}
+@media (max-width: 680px) {
+  .runbar { padding: 10px 12px; }
+  .runbar .lang { min-width: 0; flex: 1; }
+  .runbar .submit { margin-left: 0; flex: 1; }
+  .runbar .hint { width: 100%; margin-left: 0; }
+  .hist li { flex-wrap: wrap; gap: 6px 10px; }
+  .hist .time { margin-left: 0; width: 100%; }
+}
 </style>

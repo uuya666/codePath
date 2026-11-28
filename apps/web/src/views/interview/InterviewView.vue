@@ -1,81 +1,185 @@
 <template>
-  <div class="content-area" style="max-width:860px;margin:0 auto">
-    <h1 style="font-family:var(--font-serif)">AI 模拟面试</h1>
-    <p class="muted">受控流程：出题 → 追问（SSE）→ 结构化报告（模板降级会明确标注）</p>
-
-    <div v-if="!session" class="panel" style="padding:1rem;display:grid;gap:0.75rem;max-width:480px">
-      <input class="input" v-model="form.targetRole" placeholder="岗位方向" />
-      <select class="select" v-model="form.difficulty">
-        <option>EASY</option>
-        <option>MEDIUM</option>
-        <option>HARD</option>
-      </select>
-      <input class="input" v-model="form.topic" placeholder="面试主题" />
-      <button class="btn" :disabled="!auth.token || starting" @click="start">开始面试</button>
-      <p v-if="!auth.token" class="err">请先登录</p>
-    </div>
-
-    <div v-else class="panel" style="padding:1rem">
-      <p>
-        会话 #{{ session.sessionId }} · {{ session.status }} · 剩余问题约 {{ session.remainingQuestions ?? 0 }}
-        <span v-if="session.tokenBudget != null" class="muted">
-          · token {{ session.tokenUsed ?? 0 }}/{{ session.tokenBudget }}
-        </span>
-      </p>
-      <p v-if="streamHint" class="muted">{{ streamHint }}</p>
-      <p v-if="liveQuestion || session.currentQuestion">
-        <strong>面试官：</strong>{{ liveQuestion || session.currentQuestion }}
-      </p>
-      <textarea v-if="session.status === 'ACTIVE'" class="textarea" v-model="answer" placeholder="输入你的回答，或使用下方语音录入" />
-      <div class="toolbar" v-if="session.status === 'ACTIVE'">
-        <button class="btn" :disabled="sending" @click="send">提交回答</button>
-        <button
-          class="btn ghost"
-          :disabled="sending || voiceBusy"
-          @click="recording ? stopVoice() : startVoice()"
-        >{{ recording ? '停止录音' : '语音回答' }}</button>
-        <button class="btn ghost" :disabled="finishing" @click="finish">结束并生成报告</button>
+  <div class="page page--narrow">
+    <header class="page-head">
+      <div>
+        <span class="eyebrow"><i class="pip" aria-hidden="true" />AI · 模拟面试</span>
+        <h1>AI 模拟面试</h1>
+        <p class="sub">受控流程：出题 → 追问（SSE）→ 结构化报告（模板降级会明确标注）</p>
       </div>
-      <p v-if="voiceHint" class="muted">{{ voiceHint }}</p>
-      <p v-if="error" class="err">{{ error }}</p>
+      <div class="page-actions">
+        <span class="tag">结构化评分</span>
+      </div>
+    </header>
 
-      <div v-if="session.report" style="margin-top:1rem">
-        <h3>面试报告</h3>
-        <div v-if="session.report.templateResult" class="degrade-banner">
-          <strong>模板降级结果</strong>
-          <p style="margin:0.35rem 0 0">未调用或未成功使用真实模型，以下分数与建议来自本地模板，<em>不是</em>新的 AI 分析。可在运营后台查看 AI 调用日志与 Provider 自检。</p>
+    <!-- 开场：还没有会话 -->
+    <section v-if="!session" class="panel setup">
+      <div class="section-head">
+        <h2>开始一场面试</h2>
+        <span class="tag plain">未登录不可开始</span>
+      </div>
+      <div class="fields">
+        <label class="field">
+          <span>岗位方向</span>
+          <input class="input" v-model="form.targetRole" placeholder="如：Java 后端" />
+        </label>
+        <label class="field">
+          <span>难度</span>
+          <select class="select" v-model="form.difficulty">
+            <option value="EASY">简单</option>
+            <option value="MEDIUM">中等</option>
+            <option value="HARD">困难</option>
+          </select>
+        </label>
+        <label class="field wide">
+          <span>面试主题</span>
+          <input class="input" v-model="form.topic" placeholder="如：面向对象与分层" />
+        </label>
+        <label class="field wide">
+          <span>面试官角色</span>
+          <select class="select" v-model="form.persona">
+            <option value="tech">技术面试官</option>
+            <option value="hr">HR 面试官</option>
+            <option value="manager">业务/团队负责人</option>
+          </select>
+        </label>
+      </div>
+      <div class="setup-foot">
+        <button class="btn" :disabled="!auth.token || starting" @click="start">
+          {{ starting ? '正在出题…' : '开始面试' }}
+        </button>
+        <p v-if="!auth.token" class="notice notice--warn login-hint">请先登录后再开始面试</p>
+      </div>
+    </section>
+
+    <!-- 面试进行中 -->
+    <div v-else class="stack">
+      <section class="panel session">
+        <div class="session-row">
+          <span class="mono key">#{{ session.sessionId }}</span>
+          <span class="tag">{{ session.status }}</span>
+          <span class="meta">剩余问题约 {{ session.remainingQuestions ?? 0 }}</span>
+          <span v-if="session.tokenBudget != null" class="meta mono">
+            token {{ session.tokenUsed ?? 0 }}/{{ session.tokenBudget }}
+          </span>
         </div>
-        <p>总分 {{ session.report.totalScore }}</p>
+      </section>
+
+      <section class="panel qa">
+        <div v-if="streamHint" class="stream">{{ streamHint }}</div>
+        <div v-if="liveQuestion || session.currentQuestion" class="q">
+          <div class="q-head">
+            <span class="who">面试官</span>
+            <label v-if="interviewTts.supported" class="tts-toggle">
+              <input type="checkbox" :checked="ttsOn" @change="toggleTts" />
+              朗读问题
+            </label>
+            <button
+              v-if="interviewTts.supported"
+              type="button"
+              class="btn ghost mini"
+              @click="speakNow"
+            >重读</button>
+          </div>
+          <p>{{ liveQuestion || session.currentQuestion }}</p>
+        </div>
+
+        <template v-if="session.status === 'ACTIVE'">
+          <textarea
+            class="textarea"
+            v-model="answer"
+            :placeholder="liveMode ? '实时语音会写入这里，也可手动修改' : '输入你的回答，或使用下方语音录入'"
+          />
+          <div v-if="liveMode && (liveInterim || liveLevel > 0)" class="live-meter">
+            <div class="bar"><i :style="{ width: Math.round(liveLevel * 100) + '%' }"></i></div>
+            <span v-if="liveInterim" class="interim">{{ liveInterim }}</span>
+          </div>
+          <div class="toolbar">
+            <button class="btn" :disabled="sending" @click="send">提交回答</button>
+            <button
+              class="btn ghost"
+              :disabled="sending || voiceBusy || liveMode"
+              @click="recording ? stopVoice() : startVoice()"
+            >{{ recording ? '停止录音' : '语音回答' }}</button>
+            <button
+              class="btn ghost"
+              :disabled="sending || voiceBusy || recording"
+              @click="liveMode ? stopLiveVoice() : startLiveVoice()"
+            >{{ liveMode ? '停止实时语音' : '实时语音' }}</button>
+            <button class="btn ghost" :disabled="finishing" @click="finish">结束并生成报告</button>
+          </div>
+        </template>
+
+        <p v-if="voiceHint" class="hint">{{ voiceHint }}</p>
+        <div v-if="error" class="notice notice--err">{{ error }}</div>
+      </section>
+
+      <!-- 报告 -->
+      <section v-if="session.report" class="panel report">
+        <div class="section-head">
+          <h2>面试报告</h2>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <span class="score mono">{{ session.report.totalScore }}<i>总分</i></span>
+            <button class="btn ghost" :disabled="exporting" @click="exportReport">
+              {{ exporting ? '导出中…' : '导出 JSON' }}
+            </button>
+          </div>
+        </div>
+        <p v-if="exportHint" class="hint" style="margin-top:0">{{ exportHint }}</p>
+
+        <div v-if="session.report.templateResult" class="notice notice--warn">
+          <b>模板降级结果</b>
+          <p>
+            未调用或未成功使用真实模型，以下分数与建议来自本地模板，<em>不是</em>新的 AI 分析。
+            可在运营后台查看 AI 调用日志与 Provider 自检。
+          </p>
+        </div>
+
         <div ref="chartEl" class="score-chart" />
-        <p><strong>证据：</strong>{{ session.report.evidenceJson }}</p>
-        <p><strong>建议：</strong>{{ session.report.suggestionsJson }}</p>
-        <h4>薄弱点回链</h4>
-        <ul>
-          <li v-for="w in session.report.weaknesses || []" :key="w.weaknessId">
-            {{ w.knowledgeName }}（{{ w.knowledgeCode }}）— {{ w.suggestion }}
-            <template v-if="w.relatedLessons?.length">
-              ·
-              <RouterLink
-                v-for="l in w.relatedLessons"
-                :key="`${l.courseSlug}/${l.lessonSlug}`"
-                :to="`/learn/${l.courseSlug}/${l.lessonSlug}`"
-              >{{ l.lessonTitle }}</RouterLink>
-            </template>
-            <template v-if="w.relatedProblems?.length">
-              ·
-              <RouterLink
-                v-for="p in w.relatedProblems"
-                :key="p.id"
-                :to="`/problems/${p.slug}`"
-              >题：{{ p.title }}</RouterLink>
-            </template>
-            <template v-if="!(w.relatedLessons?.length || w.relatedProblems?.length)">
-              · <RouterLink to="/learn">去学习站</RouterLink>
-            </template>
-            · <RouterLink to="/mistakes">错题本</RouterLink>
-          </li>
-        </ul>
-      </div>
+
+        <div class="report-grid">
+          <div class="rep-block">
+            <h3>证据</h3>
+            <p class="mono pre">{{ session.report.evidenceJson }}</p>
+          </div>
+          <div class="rep-block">
+            <h3>建议</h3>
+            <p class="mono pre">{{ session.report.suggestionsJson }}</p>
+          </div>
+        </div>
+
+        <div class="weak">
+          <h3>薄弱点回链</h3>
+          <ul>
+            <li v-for="w in session.report.weaknesses || []" :key="w.weaknessId">
+              <div class="w-head">
+                <b>{{ w.knowledgeName }}</b>
+                <span class="mono">{{ w.knowledgeCode }}</span>
+              </div>
+              <p class="w-tip">{{ w.suggestion }}</p>
+              <div class="w-links">
+                <RouterLink
+                  v-for="l in w.relatedLessons || []"
+                  :key="`${l.courseSlug}/${l.lessonSlug}`"
+                  class="tag link"
+                  :to="`/learn/${l.courseSlug}/${l.lessonSlug}`"
+                >{{ l.lessonTitle }}</RouterLink>
+                <RouterLink
+                  v-for="p in w.relatedProblems || []"
+                  :key="p.id"
+                  class="tag link"
+                  :to="`/problems/${p.slug}`"
+                >题：{{ p.title }}</RouterLink>
+                <RouterLink
+                  v-if="!(w.relatedLessons?.length || w.relatedProblems?.length)"
+                  class="tag link"
+                  to="/learn"
+                >去学习站</RouterLink>
+                <RouterLink class="tag link" to="/mistakes">错题本</RouterLink>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </section>
     </div>
   </div>
 </template>
@@ -83,22 +187,35 @@
 <script setup lang="ts">
 import { nextTick, onUnmounted, reactive, ref, watch } from 'vue'
 import type { ECharts } from 'echarts'
+import { createLiveVoice } from '../../composables/useLiveVoice'
+import { createInterviewRtc } from '../../composables/useInterviewRtc'
+import { createInterviewTts } from '../../composables/useInterviewTts'
 import { http } from '../../api/http'
 import { useAuthStore } from '../../stores/auth'
 
 const auth = useAuthStore()
-const form = reactive({ targetRole: 'Java后端', difficulty: 'MEDIUM', topic: '面向对象与分层' })
+const form = reactive({
+  targetRole: 'Java后端',
+  difficulty: 'MEDIUM',
+  topic: '面向对象与分层',
+  persona: 'tech',
+})
 const session = ref<any>(null)
 const answer = ref('')
 const starting = ref(false)
 const sending = ref(false)
 const finishing = ref(false)
+const exporting = ref(false)
+const exportHint = ref('')
 const error = ref('')
 const streamHint = ref('')
 const liveQuestion = ref('')
 const voiceHint = ref('')
 const voiceBusy = ref(false)
 const recording = ref(false)
+const liveMode = ref(false)
+const liveInterim = ref('')
+const liveLevel = ref(0)
 const pendingAudioUri = ref<string | null>(null)
 const chartEl = ref<HTMLElement | null>(null)
 let chart: ECharts | null = null
@@ -106,6 +223,105 @@ let es: EventSource | null = null
 let mediaRecorder: MediaRecorder | null = null
 let mediaStream: MediaStream | null = null
 let audioChunks: BlobPart[] = []
+const liveVoice = createLiveVoice({
+  onFinalText: (text) => {
+    const t = text.trim()
+    if (!t) return
+    answer.value = answer.value ? `${answer.value.trim()} ${t}` : t
+  },
+  onInterim: (t) => { liveInterim.value = t },
+  onLevel: (lv) => { liveLevel.value = lv },
+  onHint: (h) => { voiceHint.value = h },
+})
+const interviewRtc = createInterviewRtc({
+  sessionId: () => session.value?.sessionId ?? null,
+  onHint: (h) => { voiceHint.value = h },
+  onRemoteTts: (info) => {
+    if (!ttsOn.value) return
+    if (interviewRtc.isLocalTtsEcho(info.textHash)) return
+    void playTtsFromPath(info.path, false)
+  },
+})
+const interviewTts = createInterviewTts()
+const ttsOn = ref(true)
+interviewTts.warmUp()
+let serverAudio: HTMLAudioElement | null = null
+let serverAudioUrl: string | null = null
+
+function stopServerAudio() {
+  if (serverAudio) {
+    try { serverAudio.pause() } catch { /* ignore */ }
+    serverAudio = null
+  }
+  if (serverAudioUrl) {
+    try { URL.revokeObjectURL(serverAudioUrl) } catch { /* ignore */ }
+    serverAudioUrl = null
+  }
+}
+
+function toggleTts(ev: Event) {
+  const on = (ev.target as HTMLInputElement).checked
+  ttsOn.value = on
+  interviewTts.setEnabled(on)
+  if (!on) {
+    interviewTts.stop()
+    stopServerAudio()
+  }
+}
+
+/** @param publish 本端主动播报时再推 LiveKit 音轨；远端 Data/SSE 只本地播 */
+async function playTtsFromPath(path: string, publish: boolean): Promise<boolean> {
+  if (!auth.token) return false
+  try {
+    const res = await fetch(path.startsWith('/') ? path : `/${path}`, {
+      headers: { Authorization: `Bearer ${auth.token}` },
+    })
+    if (res.status === 204 || !res.ok) return false
+    const ct = res.headers.get('content-type') || ''
+    if (!ct.includes('audio')) return false
+    const blob = await res.blob()
+    if (!blob.size) return false
+    stopServerAudio()
+    interviewTts.stop()
+    serverAudioUrl = URL.createObjectURL(blob)
+    serverAudio = new Audio(serverAudioUrl)
+    await serverAudio.play()
+    if (publish) {
+      void interviewRtc.publishInterviewerTts(blob).then((ok) => {
+        if (ok) voiceHint.value = '面试官语音（云端 TTS · 已推 LiveKit）'
+      })
+    } else {
+      voiceHint.value = '面试官语音（服务端通知）'
+    }
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function playServerQuestionAudio(text: string): Promise<boolean> {
+  const id = session.value?.sessionId
+  if (!id || !auth.token) return false
+  interviewRtc.noteLocalTts(text.slice(0, 500))
+  const q = new URLSearchParams({ text: text.slice(0, 500) })
+  const ok = await playTtsFromPath(`/api/v1/interviews/${id}/question-audio?${q}`, true)
+  if (ok) voiceHint.value = voiceHint.value || '面试官语音（云端 TTS）'
+  return ok
+}
+
+async function speakNow() {
+  const q = (liveQuestion.value || session.value?.currentQuestion || '').trim()
+  if (!q || !ttsOn.value) return
+  if (await playServerQuestionAudio(q)) return
+  interviewTts.speak(q, { force: true })
+}
+
+async function speakQuestion(text?: string) {
+  const q = (text || liveQuestion.value || session.value?.currentQuestion || '').trim()
+  if (!q || !ttsOn.value) return
+  if (await playServerQuestionAudio(q)) return
+  interviewTts.speak(q)
+}
 
 function closeSse() {
   if (es) {
@@ -137,6 +353,21 @@ function openSse(sessionId: number) {
       session.value = { ...session.value, ...data }
       liveQuestion.value = data.currentQuestion || liveQuestion.value
       streamHint.value = ''
+      if (data.currentQuestion) speakQuestion(data.currentQuestion)
+    } catch { /* ignore */ }
+  })
+  es.addEventListener('rtc', (ev) => {
+    try {
+      const data = JSON.parse((ev as MessageEvent).data)
+      void interviewRtc.handleSignal(data)
+    } catch { /* ignore */ }
+  })
+  es.addEventListener('tts', (ev) => {
+    try {
+      const data = JSON.parse((ev as MessageEvent).data)
+      if (!ttsOn.value || !data?.path) return
+      if (interviewRtc.isLocalTtsEcho(data.textHash)) return
+      void playTtsFromPath(data.path, false)
     } catch { /* ignore */ }
   })
   es.addEventListener('completed', (ev) => {
@@ -166,18 +397,35 @@ async function renderChart() {
   if (!chart) chart = echarts.init(chartEl.value)
   const r = session.value.report
   chart.setOption({
-    color: ['#0f6a6a'],
-    grid: { left: 80, right: 24, top: 16, bottom: 28 },
-    xAxis: { type: 'value', max: 100, splitLine: { lineStyle: { color: '#e5ebe8' } } },
+    color: ['#39404e'],
+    grid: { left: 96, right: 28, top: 8, bottom: 24 },
+    xAxis: {
+      type: 'value',
+      max: 100,
+      axisLine: { show: false },
+      axisTick: { show: false },
+      axisLabel: { color: '#8d94a3', fontSize: 10, fontFamily: 'JetBrains Mono, monospace' },
+      splitLine: { lineStyle: { color: '#f1f3f7' } },
+    },
     yAxis: {
       type: 'category',
       data: ['表达结构(20%)', '追问应对(20%)', '分析深度(30%)', '技术正确性(30%)'],
+      axisLine: { show: false },
+      axisTick: { show: false },
+      axisLabel: { color: '#6a7180', fontSize: 11 },
     },
     series: [{
       type: 'bar',
       data: [Number(r.structureScore), Number(r.followupScore), Number(r.depthScore), Number(r.techScore)],
-      barWidth: 18,
-      label: { show: true, position: 'right' },
+      barWidth: 14,
+      itemStyle: { borderRadius: [0, 3, 3, 0] },
+      label: {
+        show: true,
+        position: 'right',
+        color: '#39404e',
+        fontSize: 11,
+        fontFamily: 'JetBrains Mono, monospace',
+      },
     }],
   })
 }
@@ -190,6 +438,7 @@ async function start() {
     session.value = data
     liveQuestion.value = data.currentQuestion || ''
     openSse(data.sessionId)
+    if (data.currentQuestion) speakQuestion(data.currentQuestion)
   } catch (e: any) {
     error.value = e?.message || '无法开始面试，请稍后重试'
   } finally {
@@ -206,7 +455,10 @@ async function send() {
     if (pendingAudioUri.value) payload.audioUri = pendingAudioUri.value
     const { data } = await http.post(`/interviews/${session.value.sessionId}/answer`, payload)
     session.value = data
-    if (data.currentQuestion) liveQuestion.value = data.currentQuestion
+    if (data.currentQuestion) {
+      liveQuestion.value = data.currentQuestion
+      speakQuestion(data.currentQuestion)
+    }
     answer.value = ''
     pendingAudioUri.value = null
     voiceHint.value = ''
@@ -290,6 +542,86 @@ function cleanupMic() {
   recording.value = false
 }
 
+async function startLiveVoice() {
+  error.value = ''
+  voiceHint.value = ''
+  liveInterim.value = ''
+  try {
+    await liveVoice.start()
+    liveMode.value = true
+    const stream = liveVoice.getStream()
+    if (stream && interviewRtc.rtcSupported) {
+      void interviewRtc.start(stream).catch(() => {
+        /* 信令失败不影响录音/转写 */
+      })
+    }
+  } catch (e: any) {
+    error.value = e?.message || '无法开启实时语音'
+    liveMode.value = false
+  }
+}
+
+async function stopLiveVoice() {
+  voiceBusy.value = true
+  voiceHint.value = '正在整理实时录音…'
+  liveMode.value = false
+  liveInterim.value = ''
+  liveLevel.value = 0
+  try {
+    await interviewRtc.stop()
+  } catch { /* ignore */ }
+  try {
+    const blob = await liveVoice.stop()
+    if (!blob || !session.value?.sessionId) {
+      voiceHint.value = '实时语音已结束'
+      return
+    }
+    const form = new FormData()
+    form.append('file', blob, 'live-answer.webm')
+    const { data } = await http.post(`/interviews/${session.value.sessionId}/voice`, form, {
+      timeout: 60000,
+    })
+    pendingAudioUri.value = data.audioUri || null
+    if (data.transcript && !answer.value.trim()) {
+      answer.value = data.transcript
+    } else if (data.transcript && answer.value && !answer.value.includes(data.transcript)) {
+      // 浏览器已出字时保留人工/识别稿，仅补充服务端转写差异提示
+      voiceHint.value = (data.note || '录音已保存') + ' · 可核对后提交'
+      return
+    }
+    voiceHint.value = data.note || '实时语音已保存，可提交回答'
+  } catch (e: any) {
+    error.value = e?.message || '实时语音收尾失败'
+  } finally {
+    voiceBusy.value = false
+  }
+}
+
+async function exportReport() {
+  if (!session.value?.sessionId || !session.value?.report) return
+  exporting.value = true
+  exportHint.value = ''
+  error.value = ''
+  try {
+    const { data } = await http.post(`/interviews/${session.value.sessionId}/export`)
+    const json = data?.json || JSON.stringify(data, null, 2)
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `interview-report-${session.value.sessionId}.json`
+    a.click()
+    URL.revokeObjectURL(url)
+    exportHint.value = data?.storageEnabled && data?.objectKey
+      ? `已下载；对象存储：${data.objectKey}`
+      : '已下载到本地（对象存储未启用）'
+  } catch (e: any) {
+    error.value = e?.message || '导出失败'
+  } finally {
+    exporting.value = false
+  }
+}
+
 async function finish() {
   finishing.value = true
   error.value = ''
@@ -308,18 +640,143 @@ async function finish() {
 watch(() => session.value?.report, () => { void renderChart() })
 onUnmounted(() => {
   closeSse()
+  interviewTts.stop()
+  stopServerAudio()
+  void interviewRtc.stop()
   cleanupMic()
+  liveVoice.dispose()
 })
 </script>
 
 <style scoped>
-.score-chart { height: 220px; margin: 0.75rem 0 1rem; }
-.degrade-banner {
-  margin: 0.5rem 0 1rem;
-  padding: 0.85rem 1rem;
-  border-radius: 10px;
-  border: 1px solid #e0c48a;
-  background: #fff8ea;
-  color: #5c4518;
+.live-meter {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+}
+.live-meter .bar {
+  height: 6px;
+  border-radius: 99px;
+  background: var(--line, #e8eaef);
+  overflow: hidden;
+}
+.live-meter .bar i {
+  display: block;
+  height: 100%;
+  background: var(--brand, #0f6a6a);
+  transition: width 80ms linear;
+}
+.live-meter .interim {
+  font-size: 12.5px;
+  color: var(--muted);
+  font-style: italic;
+}
+.setup { padding: 18px 20px 20px; }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.field > span { font-size: 12.5px; font-weight: 600; color: var(--ink2); }
+.field.wide { grid-column: 1 / -1; }
+.setup-foot { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 18px; }
+.login-hint { flex: 1; min-width: 260px; }
+
+.stack { display: grid; gap: 14px; }
+.session { padding: 12px 16px; }
+.session-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
+.session-row .key { color: var(--ink); font-weight: 500; }
+.session-row .meta { color: var(--muted); }
+
+.qa { padding: 18px 20px 20px; display: grid; gap: 14px; }
+.stream {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  align-self: start;
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fcfcfe;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.stream::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--violet), var(--cyan));
+}
+.q { display: grid; gap: 6px; }
+.q-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.q .who { font-size: 11px; letter-spacing: 0.05em; color: var(--faint); }
+.tts-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.btn.mini { height: 26px; padding: 0 10px; font-size: 12px; }
+.q p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.7;
+  letter-spacing: -0.2px;
+  color: var(--ink);
+}
+.qa .toolbar { margin: 0; }
+.hint { margin: 0; font-size: 12px; color: var(--muted); }
+
+.report { padding: 18px 20px 22px; }
+.report .section-head { margin-bottom: 14px; }
+.score {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.8px;
+  color: var(--ink);
+}
+.score i { font-style: normal; margin-left: 6px; font-size: 11px; font-weight: 500; color: var(--faint); letter-spacing: 0; }
+.score-chart { height: 210px; margin: 12px 0 18px; }
+
+.report-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.rep-block { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 12px 14px; background: #fcfcfe; }
+.rep-block h3 { margin: 0 0 6px; font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--faint); font-weight: 600; }
+.rep-block .pre {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.65;
+  color: var(--ink2);
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 132px;
+  overflow: auto;
+}
+
+.weak { margin-top: 20px; }
+.weak h3 { margin: 0 0 10px; font-size: 13px; font-weight: 650; letter-spacing: -0.1px; }
+.weak ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.weak li {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: #fff;
+}
+.w-head { display: flex; align-items: baseline; gap: 8px; }
+.w-head b { font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.w-head span { font-size: 11px; color: var(--faint); }
+.w-tip { margin: 4px 0 8px; font-size: 12.8px; line-height: 1.7; color: var(--muted); }
+.w-links { display: flex; flex-wrap: wrap; gap: 6px; }
+.w-links .link { transition: border-color 160ms var(--ease), color 160ms var(--ease), background 160ms var(--ease); }
+.w-links .link:hover { border-color: #d8dce6; background: #fbfbfd; color: var(--ink); }
+
+@media (max-width: 900px) {
+  .fields { grid-template-columns: minmax(0, 1fr); }
+  .report-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 680px) {
+  .setup, .qa, .report { padding: 16px; }
+  .q p { font-size: 15px; }
+  .qa .toolbar .btn { flex: 1; }
+  .score-chart { height: 190px; }
 }
 </style>

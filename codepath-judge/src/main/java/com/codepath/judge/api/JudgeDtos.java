@@ -49,6 +49,8 @@ public final class JudgeDtos {
         private String language;
         @NotBlank
         private String code;
+        /** 可选：在比赛中提交时传入 */
+        private Long contestId;
     }
 
     @Data

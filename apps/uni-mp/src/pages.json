@@ -1,0 +1,18 @@
+{
+  "pages": [
+    { "path": "pages/home/home", "style": { "navigationBarTitleText": "码路" } },
+    { "path": "pages/learn/learn", "style": { "navigationBarTitleText": "学习站" } },
+    { "path": "pages/plan/plan", "style": { "navigationBarTitleText": "学习计划" } },
+    { "path": "pages/interview/interview", "style": { "navigationBarTitleText": "AI 面试" } },
+    { "path": "pages/mistakes/mistakes", "style": { "navigationBarTitleText": "错题本" } },
+    { "path": "pages/growth/growth", "style": { "navigationBarTitleText": "成长" } },
+    { "path": "pages/me/me", "style": { "navigationBarTitleText": "我的" } },
+    { "path": "pages/login/login", "style": { "navigationBarTitleText": "登录" } }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "white",
+    "navigationBarTitleText": "码路",
+    "navigationBarBackgroundColor": "#12352c",
+    "backgroundColor": "#f4f7f5"
+  }
+}

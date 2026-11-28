@@ -1,5 +1,6 @@
 package com.codepath.api.controller;
 
+import com.codepath.ai.application.ResumeJdDeepMatchService;
 import com.codepath.ai.application.ResumeParseService;
 import com.codepath.api.config.WebConfig;
 import com.codepath.common.api.ApiResponse;
@@ -11,6 +12,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
@@ -22,6 +24,7 @@ public class ResumeJdController {
 
     private final ResumeJdService resumeJdService;
     private final ResumeParseService resumeParseService;
+    private final ResumeJdDeepMatchService resumeJdDeepMatchService;
 
     @GetMapping("/resumes")
     public ApiResponse<?> listResumes() {
@@ -72,10 +75,15 @@ public class ResumeJdController {
     }
 
     @PostMapping("/resume-jd-match")
-    public ApiResponse<?> match(@RequestBody Map<String, Long> body) {
-        return ApiResponse.ok(resumeJdService.match(
-                WebConfig.currentUserId(),
-                body.get("resumeId"),
-                body.get("jdId")));
+    public ApiResponse<?> match(
+            @RequestBody Map<String, Long> body,
+            @RequestParam(defaultValue = "false") boolean deep) {
+        Long userId = WebConfig.currentUserId();
+        Long resumeId = body.get("resumeId");
+        Long jdId = body.get("jdId");
+        if (deep) {
+            return ApiResponse.ok(resumeJdDeepMatchService.match(userId, resumeId, jdId));
+        }
+        return ApiResponse.ok(resumeJdService.match(userId, resumeId, jdId));
     }
 }

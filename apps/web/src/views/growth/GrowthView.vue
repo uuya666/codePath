@@ -1,54 +1,94 @@
 <template>
-  <div class="content-area" style="max-width:900px;margin:0 auto">
-    <h1 style="font-family:var(--font-serif)">成长中心</h1>
-    <p class="muted">打卡、成长值、能力维度与排行榜</p>
-    <p v-if="!auth.token" class="err">请先登录</p>
-    <p v-if="error" class="err">{{ error }}</p>
+  <div class="page page--narrow">
+    <header class="page-head">
+      <div>
+        <span class="eyebrow"><i class="pip" aria-hidden="true" />成长 · 打卡与榜单</span>
+        <h1>成长中心</h1>
+        <p class="sub">打卡、成长值、能力维度与排行榜</p>
+      </div>
+      <div v-if="profile" class="page-actions">
+        <button class="btn" :disabled="profile.checkedInToday || busy" @click="checkin">
+          {{ profile.checkedInToday ? '今日已打卡' : (busy ? '打卡中…' : '立即打卡') }}
+        </button>
+      </div>
+    </header>
+
+    <div v-if="!auth.token" class="notice notice--warn">请先登录后查看个人成长数据</div>
+    <div v-if="error" class="notice notice--err">{{ error }}</div>
 
     <template v-if="profile">
-      <div class="stats">
-        <div class="panel stat"><strong>{{ profile.totalPoints }}</strong><span>成长值</span></div>
-        <div class="panel stat"><strong>{{ profile.checkinStreak }}</strong><span>连续打卡</span></div>
-        <div class="panel stat">
-          <button class="btn" :disabled="profile.checkedInToday || busy" @click="checkin">
-            {{ profile.checkedInToday ? '今日已打卡' : '立即打卡' }}
-          </button>
+      <div class="kpis kpis--3">
+        <div class="kpi">
+          <b>{{ fmt(profile.totalPoints) }}</b>
+          <span>成长值</span>
+        </div>
+        <div class="kpi">
+          <b>{{ profile.checkinStreak }}</b>
+          <span>连续打卡 · 天</span>
+        </div>
+        <div class="kpi">
+          <b>{{ profile.abilities?.length || 0 }}</b>
+          <span>已点亮能力维度</span>
         </div>
       </div>
 
-      <h2 style="font-family:var(--font-serif);font-size:1.15rem">能力维度</h2>
-      <div v-if="!profile.abilities?.length" class="muted">完成学习 / 刷题 / 面试后会点亮维度</div>
-      <div v-for="a in profile.abilities || []" :key="a.dimension" class="ability">
-        <span>{{ dimLabel(a.dimension) }}</span>
-        <div class="bar"><i :style="{ width: a.score + '%' }"></i></div>
-        <strong>{{ a.score }}</strong>
-      </div>
+      <section class="block">
+        <div class="section-head">
+          <h2>能力维度</h2>
+          <span class="tag plain">满分 100</span>
+        </div>
+        <p v-if="!profile.abilities?.length" class="empty">完成学习 / 刷题 / 面试后会点亮维度</p>
+        <div v-else class="abilities">
+          <div v-for="a in profile.abilities || []" :key="a.dimension" class="ability">
+            <span class="lb">{{ dimLabel(a.dimension) }}</span>
+            <div class="bar"><i :style="{ width: Math.max(0, Math.min(100, a.score)) + '%' }" /></div>
+            <b class="mono">{{ a.score }}</b>
+          </div>
+        </div>
+      </section>
 
-      <h2 style="font-family:var(--font-serif);font-size:1.15rem">最近流水</h2>
-      <ul class="ledger">
-        <li v-for="(r, idx) in profile.recent || []" :key="idx">
-          <span>{{ r.remark || r.actionCode }}</span>
-          <strong>+{{ r.points }}</strong>
-          <span class="muted">{{ r.createdAt }}</span>
-        </li>
-      </ul>
+      <section class="block">
+        <div class="section-head">
+          <h2>最近流水</h2>
+          <span class="tag plain">{{ profile.recent?.length || 0 }} 条</span>
+        </div>
+        <div v-if="profile.recent?.length" class="rows">
+          <div v-for="(r, idx) in profile.recent || []" :key="idx" class="row-item">
+            <span>{{ r.remark || r.actionCode }}</span>
+            <span class="mono muted date">{{ r.createdAt }}</span>
+            <span class="n">+{{ r.points }}</span>
+          </div>
+        </div>
+        <p v-else class="empty">还没有成长记录</p>
+      </section>
     </template>
 
-    <h2 style="font-family:var(--font-serif);font-size:1.15rem">排行榜</h2>
-    <div class="toolbar">
-      <button class="btn ghost" :class="{ on: boardType==='points' }" @click="loadBoard('points')">成长值</button>
-      <button class="btn ghost" :class="{ on: boardType==='streak' }" @click="loadBoard('streak')">连续打卡</button>
-    </div>
-    <table class="table">
-      <thead><tr><th>#</th><th>用户</th><th>分数</th></tr></thead>
-      <tbody>
-        <tr v-for="e in board" :key="e.userId">
-          <td>{{ e.rank }}</td>
-          <td>{{ e.displayName || e.username }}</td>
-          <td>{{ e.score }}</td>
-        </tr>
-      </tbody>
-    </table>
+    <section class="block">
+      <div class="section-head">
+        <h2>排行榜</h2>
+        <div class="seg">
+          <button :class="{ on: boardType === 'points' }" @click="loadBoard('points')">成长值</button>
+          <button :class="{ on: boardType === 'streak' }" @click="loadBoard('streak')">连续打卡</button>
+        </div>
+      </div>
+      <div class="panel table-wrap">
+        <table class="table">
+          <thead>
+            <tr><th>#</th><th>用户</th><th class="right">分数</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="e in board" :key="e.userId">
+              <td class="mono rank">{{ e.rank }}</td>
+              <td>{{ e.displayName || e.username }}</td>
+              <td class="mono right">{{ fmt(e.score) }}</td>
+            </tr>
+            <tr v-if="!board.length">
+              <td colspan="3" class="empty">暂无榜单数据</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
   </div>
 </template>
 
@@ -66,6 +106,11 @@ const busy = ref(false)
 
 function dimLabel(d: string) {
   return ({ knowledge: '知识', coding: '刷题', interview: '面试', community: '社区', consistency: '坚持' } as any)[d] || d
+}
+
+/* 数字统一走同一条格式化路径，与首页数据条一致 */
+function fmt(v: unknown) {
+  return typeof v === 'number' && Number.isFinite(v) ? v.toLocaleString('en-US') : '—'
 }
 
 async function loadProfile() {
@@ -104,14 +149,63 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; margin: 1rem 0; }
-.stat { text-align: center; padding: 1rem; }
-.stat strong { display: block; font-size: 1.6rem; }
-.ability { display: grid; grid-template-columns: 4rem 1fr 2.5rem; gap: 0.5rem; align-items: center; margin: 0.4rem 0; }
-.bar { height: 8px; background: #e8ecef; border-radius: 99px; overflow: hidden; }
-.bar i { display: block; height: 100%; background: #2f6f5e; }
-.ledger { list-style: none; padding: 0; }
-.ledger li { display: flex; gap: 0.75rem; padding: 0.35rem 0; border-bottom: 1px solid #eee; }
-.btn.on { border-color: #2f6f5e; color: #2f6f5e; }
-@media (max-width: 700px) { .stats { grid-template-columns: 1fr; } }
+.block { margin-top: 34px; }
+.abilities { display: grid; gap: 12px; }
+.ability {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr) 2.2rem;
+  align-items: center;
+  gap: 12px;
+}
+.ability .lb { font-size: 12.8px; color: var(--ink2); }
+.ability .bar {
+  height: 6px;
+  border-radius: 99px;
+  background: var(--line-soft);
+  overflow: hidden;
+}
+.ability .bar i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: #39404e;
+  transition: width 400ms var(--ease);
+}
+.ability b { font-size: 12px; font-weight: 500; color: var(--ink); text-align: right; }
+
+.row-item .date { margin-left: auto; font-size: 11.5px; }
+.row-item .n { margin-left: 0; }
+
+.seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+}
+.seg button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background 160ms var(--ease), color 160ms var(--ease);
+}
+.seg button:hover { color: var(--ink); }
+.seg button.on { background: var(--ink); color: #fff; }
+
+.table .right { text-align: right; }
+.table .rank { color: var(--faint); width: 56px; }
+.table td.empty { text-align: center; }
+
+@media (max-width: 680px) {
+  .ability { grid-template-columns: 3.6rem minmax(0, 1fr) 2rem; gap: 10px; }
+  .table th, .table td { padding: 10px 12px; }
+  .page-actions { width: auto; }
+}
 </style>

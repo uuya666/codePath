@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>CodePath icon</title>
+  <rect width="1024" height="1024" fill="#ffffff"/>
+  <rect x="0" y="0" width="1024" height="1024" rx="204" fill="#000000"/>
+  <g transform="translate(14,-6)">
+    <path d="M 666 328 A 240 240 0 1 0 666 696"
+          fill="none" stroke="#ffffff" stroke-width="92" stroke-linecap="round"/>
+  </g>
+</svg>

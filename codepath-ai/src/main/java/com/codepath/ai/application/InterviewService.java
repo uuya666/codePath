@@ -3,6 +3,7 @@ package com.codepath.ai.application;
 import com.codepath.ai.infrastructure.LlmProvider;
 import com.codepath.ai.infrastructure.SpeechToTextClient;
 import com.codepath.ai.infrastructure.TemplateLlmProvider;
+import com.codepath.ai.infrastructure.TextToSpeechClient;
 import com.codepath.common.error.BizException;
 import com.codepath.common.error.ErrorCode;
 import com.codepath.common.growth.GrowthAwarder;
@@ -10,6 +11,7 @@ import com.codepath.common.storage.ObjectStorage;
 import org.springframework.beans.factory.ObjectProvider;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import lombok.Builder;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
@@ -24,7 +26,9 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 @RequiredArgsConstructor
@@ -41,6 +45,11 @@ public class InterviewService {
     private final ObjectMapper objectMapper;
     private final ObjectProvider<GrowthAwarder> growthAwarder;
     private final SpeechToTextClient speechToTextClient;
+    private final TextToSpeechClient textToSpeechClient;
+    private final ObjectProvider<InterviewRtcService> interviewRtcService;
+
+    /** sessionId|textHash -> mp3 */
+    private final ConcurrentHashMap<String, byte[]> questionAudioCache = new ConcurrentHashMap<>();
 
     @Value("${codepath.ai.interview-token-budget:8000}")
     private int defaultTokenBudget;
@@ -51,26 +60,30 @@ public class InterviewService {
             throw new BizException(ErrorCode.UNAUTHORIZED);
         }
         InterviewPlanBuilder.Plan plan = planBuilder.build(userId, req.getTopic());
-        int seedTokens = estimateTokens(plan.firstQuestion());
+        String persona = normalizePersona(req.getPersona());
+        String opening = withPersona(plan.firstQuestion(), persona);
+        String planJson = attachPersona(plan.planJson(), persona);
+        int seedTokens = estimateTokens(opening);
         jdbcTemplate.update(
                 """
                 INSERT INTO interview_session(user_id, target_role, difficulty, topic, status, plan_json,
                   token_used, token_budget, created_at)
                 VALUES (?,?,?,?,?,?,?,?,?)
                 """,
-                userId, req.getTargetRole(), req.getDifficulty(), req.getTopic(), "ACTIVE", plan.planJson(),
+                userId, req.getTargetRole(), req.getDifficulty(), req.getTopic(), "ACTIVE", planJson,
                 seedTokens, defaultTokenBudget, LocalDateTime.now());
         Long sessionId = jdbcTemplate.queryForObject("SELECT MAX(id) FROM interview_session WHERE user_id=?", Long.class, userId);
         jdbcTemplate.update(
                 "INSERT INTO interview_message(session_id, role, content, knowledge_codes, created_at) VALUES (?,?,?,?,?)",
-                sessionId, "ASSISTANT", plan.firstQuestion(), plan.firstKnowledge(), LocalDateTime.now());
+                sessionId, "ASSISTANT", opening, plan.firstKnowledge(), LocalDateTime.now());
         return SessionView.builder()
                 .sessionId(sessionId)
                 .status("ACTIVE")
-                .currentQuestion(plan.firstQuestion())
+                .currentQuestion(opening)
                 .remainingQuestions(Math.max(0, plan.remaining() - 1))
                 .tokenUsed(seedTokens)
                 .tokenBudget(defaultTokenBudget)
+                .persona(persona)
                 .build();
     }
 
@@ -108,14 +121,30 @@ public class InterviewService {
         Integer msgCount = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM interview_message WHERE session_id=? AND role='USER'", Integer.class, sessionId);
         int answers = msgCount == null ? 0 : msgCount;
-        InterviewPlanBuilder.NextQuestion next = planBuilder.nextAfterAnswer(
-                String.valueOf(session.get("plan_json")), answers);
+        String planJson = String.valueOf(session.get("plan_json"));
+        InterviewPlanBuilder.PlanMeta meta = planBuilder.meta(planJson);
+
+        eventHub.publish(sessionId, "progress", Map.of(
+                "stage", "followup",
+                "message", "正在根据回答生成追问…"));
+
+        InterviewPlanBuilder.NextQuestion next = resolveNextQuestion(
+                userId, sessionId, session, planJson, meta, answers, used, budget);
         if (next.finished()) {
             eventHub.publish(sessionId, "progress", Map.of("stage", "scoring", "message", "回答充分，正在生成报告…"));
             return finish(userId, sessionId);
         }
-        String followup = next.text();
+
+        String persona = meta.persona() == null ? "tech" : meta.persona();
+        String followup = withPersona(next.text(), persona);
         String knowledge = next.knowledge() == null ? "" : next.knowledge();
+        if (next.llmAdaptive()) {
+            planJson = planBuilder.bumpFollowupsUsed(planBuilder.markAdaptiveSource(planJson));
+        } else {
+            planJson = planBuilder.bumpBankCursor(planJson);
+        }
+        jdbcTemplate.update("UPDATE interview_session SET plan_json=? WHERE id=?", planJson, sessionId);
+
         int followTokens = estimateTokens(followup);
         jdbcTemplate.update(
                 "INSERT INTO interview_message(session_id, role, content, knowledge_codes, created_at) VALUES (?,?,?,?,?)",
@@ -128,15 +157,252 @@ public class InterviewService {
                 .remainingQuestions(next.remaining())
                 .tokenUsed(used + answerTokens + followTokens)
                 .tokenBudget(budget)
+                .persona(persona)
                 .build();
-        // 流式推送追问文本（按字符），便于前端展示「生成中」
-        StringBuilder buf = new StringBuilder();
-        for (int i = 0; i < followup.length(); i++) {
-            buf.append(followup.charAt(i));
-            eventHub.publish(sessionId, "delta", Map.of("text", buf.toString(), "done", false));
-        }
+        publishQuestionDeltas(sessionId, followup);
         eventHub.publish(sessionId, "question", view);
         return view;
+    }
+
+    /**
+     * 优先 LLM 自适应追问；失败或模板 Provider 时降级固定题库。
+     */
+    private InterviewPlanBuilder.NextQuestion resolveNextQuestion(
+            Long userId,
+            Long sessionId,
+            Map<String, Object> session,
+            String planJson,
+            InterviewPlanBuilder.PlanMeta meta,
+            int answers,
+            int used,
+            int budget) {
+        boolean bankDone = meta.bankCursor() >= meta.questionCount();
+        boolean followDone = meta.followupsUsed() >= meta.maxFollowups();
+        if (bankDone && followDone) {
+            return InterviewPlanBuilder.NextQuestion.done(meta.questionCount());
+        }
+
+        LlmProvider provider = providers.stream()
+                .filter(p -> !"template".equals(p.name()))
+                .findFirst()
+                .orElse(templateLlmProvider);
+        boolean canCallLlm = !"template".equals(provider.name()) && used < budget;
+
+        // 仍有自适应配额时优先 LLM；否则走题库
+        if (canCallLlm && !followDone) {
+            InterviewPlanBuilder.NextQuestion llmNext = tryLlmFollowup(
+                    userId, sessionId, session, planJson, meta, answers, provider);
+            if (llmNext != null) {
+                return llmNext;
+            }
+            eventHub.publish(sessionId, "progress", Map.of(
+                    "stage", "followup",
+                    "message", "追问生成降级为题库"));
+        }
+
+        if (!bankDone) {
+            return planBuilder.nextBankQuestion(planJson);
+        }
+        return InterviewPlanBuilder.NextQuestion.done(meta.questionCount());
+    }
+
+    private InterviewPlanBuilder.NextQuestion tryLlmFollowup(
+            Long userId,
+            Long sessionId,
+            Map<String, Object> session,
+            String planJson,
+            InterviewPlanBuilder.PlanMeta meta,
+            int answers,
+            LlmProvider provider) {
+        String system = """
+                你是技术面试官。只输出一个 JSON 对象（不要 Markdown），字段：
+                action（ASK 或 FINISH）,
+                question（追问原文，action=ASK 时必填，一句到三句，不要角色前缀）,
+                knowledge（知识点编码，如 java.oop / arch.layer / java.collection，可空字符串）,
+                reason（简短原因）.
+                规则：依据候选人最新回答决定深入追问或结束；追问须具体、可回答，禁止重复已问原题；
+                不得推断性别年龄等个人属性。若信息已足够评估或达到轮次上限，选 FINISH。
+                """;
+        String preferred = meta.preferredKnowledge() == null || meta.preferredKnowledge().isEmpty()
+                ? "java.oop, arch.layer"
+                : String.join(", ", meta.preferredKnowledge());
+        int bankLeft = Math.max(0, meta.questionCount() - answers);
+        int followLeft = Math.max(0, meta.maxFollowups() - meta.followupsUsed());
+        String userPrompt = "岗位：" + session.get("target_role")
+                + "\n难度：" + session.get("difficulty")
+                + "\n主题：" + session.get("topic")
+                + "\n角色：" + meta.persona()
+                + "\n优先知识点：" + preferred
+                + "\n已回答轮次：" + answers
+                + "\n题库剩余题数：" + bankLeft
+                + "\n剩余自适应追问配额：" + followLeft
+                + "\n题库原文（勿原样重复）：\n- " + String.join("\n- ", meta.bankTexts())
+                + "\n\n对话：\n" + loadTranscript(sessionId);
+
+        String traceId = aiCallLogService.newTraceId();
+        long t0 = System.currentTimeMillis();
+        try {
+            String raw = provider.complete(system, userPrompt);
+            JsonNode node = parseFollowupJson(raw);
+            String action = node.path("action").asText("ASK").trim().toUpperCase();
+            int pt = estimateTokens(system + userPrompt);
+            int ct = estimateTokens(raw);
+            addTokens(sessionId, pt + ct);
+            aiCallLogService.record(AiCallLogService.AiCallRecord.builder()
+                    .traceId(traceId)
+                    .userId(userId)
+                    .sessionId(sessionId)
+                    .scene("interview_followup")
+                    .provider(provider.name())
+                    .model(provider.name())
+                    .templateVersion("followup-v1")
+                    .promptTokens(pt)
+                    .completionTokens(ct)
+                    .latencyMs((int) (System.currentTimeMillis() - t0))
+                    .success(true)
+                    .schemaOk(true)
+                    .degraded(false)
+                    .build());
+
+            if ("FINISH".equals(action)) {
+                if (meta.bankCursor() < meta.questionCount()) {
+                    return planBuilder.nextBankQuestion(planJson);
+                }
+                return InterviewPlanBuilder.NextQuestion.done(meta.questionCount());
+            }
+
+            String q = node.path("question").asText("").trim();
+            if (!StringUtils.hasText(q) || q.length() < 8) {
+                return null;
+            }
+            // 与题库原文过度相似 → 直接出下一道题库题
+            for (String bank : meta.bankTexts()) {
+                if (bank != null && !bank.isBlank()
+                        && (q.equals(bank) || (q.length() > 20 && (q.contains(bank) || bank.contains(q))))) {
+                    if (meta.bankCursor() < meta.questionCount()) {
+                        return planBuilder.nextBankQuestion(planJson);
+                    }
+                    return InterviewPlanBuilder.NextQuestion.done(meta.questionCount());
+                }
+            }
+            String knowledge = node.path("knowledge").asText("");
+            int remaining = Math.max(0, meta.questionCount() - meta.bankCursor())
+                    + Math.max(0, meta.maxFollowups() - meta.followupsUsed() - 1);
+            return InterviewPlanBuilder.NextQuestion.ask(q, knowledge, remaining, true);
+        } catch (Exception ex) {
+            aiCallLogService.record(AiCallLogService.AiCallRecord.builder()
+                    .traceId(traceId)
+                    .userId(userId)
+                    .sessionId(sessionId)
+                    .scene("interview_followup")
+                    .provider(provider.name())
+                    .model(provider.name())
+                    .templateVersion("followup-v1")
+                    .latencyMs((int) (System.currentTimeMillis() - t0))
+                    .success(false)
+                    .schemaOk(false)
+                    .degraded(true)
+                    .errorMessage(ex.getMessage())
+                    .build());
+            return null;
+        }
+    }
+
+    private JsonNode parseFollowupJson(String raw) throws Exception {
+        String t = raw == null ? "" : raw.trim();
+        if (t.startsWith("```")) {
+            int start = t.indexOf('{');
+            int end = t.lastIndexOf('}');
+            if (start >= 0 && end > start) {
+                t = t.substring(start, end + 1);
+            }
+        }
+        JsonNode node = objectMapper.readTree(t);
+        if (!node.isObject() || !node.has("action")) {
+            throw new IllegalArgumentException("followup schema incomplete");
+        }
+        return node;
+    }
+
+    /** 按词块推送 delta，避免逐字假流；仍非模型真流式 */
+    private void publishQuestionDeltas(Long sessionId, String followup) {
+        if (!StringUtils.hasText(followup)) {
+            return;
+        }
+        StringBuilder buf = new StringBuilder();
+        int n = followup.length();
+        int i = 0;
+        while (i < n) {
+            int end = Math.min(n, i + 12);
+            // 尽量在标点处切开
+            for (int j = i + 4; j < end; j++) {
+                char c = followup.charAt(j);
+                if ("，。？！；、,.!;?".indexOf(c) >= 0) {
+                    end = j + 1;
+                    break;
+                }
+            }
+            buf.append(followup, i, end);
+            i = end;
+            eventHub.publish(sessionId, "delta", Map.of(
+                    "text", buf.toString(),
+                    "done", i >= n));
+        }
+    }
+
+    /**
+     * 面试官当前问题 TTS（mp3）。无云端 TTS 时返回 empty，前端回退浏览器朗读。
+     */
+    public Optional<byte[]> synthesizeQuestionAudio(Long userId, Long sessionId, String overrideText) {
+        loadOwnedSession(userId, sessionId);
+        String text = StringUtils.hasText(overrideText) ? overrideText.trim() : currentQuestionText(sessionId);
+        if (!StringUtils.hasText(text)) {
+            return Optional.empty();
+        }
+        if (!textToSpeechClient.available()) {
+            return Optional.empty();
+        }
+        String cacheKey = sessionId + "|" + Integer.toHexString(text.hashCode());
+        byte[] cached = questionAudioCache.get(cacheKey);
+        if (cached != null && cached.length > 0) {
+            notifyTtsReady(sessionId, text);
+            return Optional.of(cached);
+        }
+        Optional<byte[]> audio = textToSpeechClient.synthesize(text);
+        audio.ifPresent(bytes -> {
+            if (questionAudioCache.size() > 64) {
+                questionAudioCache.clear();
+            }
+            questionAudioCache.put(cacheKey, bytes);
+            notifyTtsReady(sessionId, text);
+        });
+        return audio;
+    }
+
+    private void notifyTtsReady(Long sessionId, String text) {
+        InterviewRtcService rtc = interviewRtcService.getIfAvailable();
+        if (rtc != null) {
+            try {
+                rtc.notifyInterviewerTtsReady(sessionId, text);
+            } catch (Exception ignored) {
+                /* 通知失败不影响音频响应 */
+            }
+        }
+    }
+
+    private String currentQuestionText(Long sessionId) {
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                """
+                SELECT content FROM interview_message
+                WHERE session_id=? AND role='ASSISTANT'
+                ORDER BY id DESC LIMIT 1
+                """,
+                sessionId);
+        if (rows.isEmpty()) {
+            return null;
+        }
+        Object c = rows.get(0).get("content");
+        return c == null ? null : String.valueOf(c);
     }
 
     /**
@@ -608,11 +874,45 @@ public class InterviewService {
                 knowledgePointId);
     }
 
+    private static String normalizePersona(String persona) {
+        if (!StringUtils.hasText(persona)) {
+            return "tech";
+        }
+        String p = persona.trim().toLowerCase();
+        return switch (p) {
+            case "hr", "manager", "tech" -> p;
+            default -> "tech";
+        };
+    }
+
+    private static String withPersona(String question, String persona) {
+        return switch (persona) {
+            case "hr" -> "【HR 面试官】请用项目经历说明：" + question;
+            case "manager" -> "【业务/团队负责人】请从交付与协作角度回答：" + question;
+            default -> "【技术面试官】" + question;
+        };
+    }
+
+    private String attachPersona(String planJson, String persona) {
+        try {
+            var root = objectMapper.readTree(planJson == null ? "{}" : planJson);
+            if (root instanceof ObjectNode on) {
+                on.put("persona", persona);
+                return objectMapper.writeValueAsString(on);
+            }
+        } catch (Exception ignored) {
+            // keep original
+        }
+        return planJson;
+    }
+
     @Data
     public static class StartRequest {
         private String targetRole;
         private String difficulty;
         private String topic;
+        /** tech | hr | manager */
+        private String persona;
     }
 
     @Data
@@ -645,6 +945,7 @@ public class InterviewService {
         private Integer remainingQuestions;
         private Integer tokenUsed;
         private Integer tokenBudget;
+        private String persona;
         private ReportView report;
     }
 

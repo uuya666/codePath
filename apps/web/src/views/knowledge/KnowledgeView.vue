@@ -1,28 +1,62 @@
 <template>
-  <div class="content-area" style="max-width:860px;margin:0 auto">
-    <h1 style="font-family:var(--font-serif)">知识点 · {{ code }}</h1>
-    <p v-if="loading" class="muted">加载中…</p>
-    <p v-else-if="error" class="err">{{ error }} <button class="btn ghost" @click="load">重试</button></p>
+  <div class="page page--narrow">
+    <header class="page-head">
+      <div>
+        <span class="eyebrow"><i class="pip" aria-hidden="true" />知识点 · 关联资源</span>
+        <h1>{{ data?.knowledgeName || code }}</h1>
+        <p class="sub mono">{{ code }}<template v-if="data"> · {{ data.knowledgeName }}</template></p>
+      </div>
+      <div class="page-actions">
+        <RouterLink class="btn ghost" to="/learn">去学习站</RouterLink>
+      </div>
+    </header>
+
+    <p v-if="loading" class="empty">加载中…</p>
+    <div v-else-if="error" class="notice notice--err">
+      <div class="row">
+        <span>{{ error }}</span>
+        <button class="btn ghost sm" @click="load">重试</button>
+      </div>
+    </div>
+
     <template v-else-if="data">
-      <p class="muted">{{ data.knowledgeName }}（{{ data.knowledgeCode }}）</p>
-      <h2>关联章节</h2>
-      <div v-if="!data.lessons?.length" class="muted">暂无已发布章节</div>
-      <RouterLink
-        v-for="l in data.lessons || []"
-        :key="`${l.courseSlug}/${l.lessonSlug}`"
-        class="btn ghost"
-        style="margin:0.25rem 0.35rem 0.25rem 0"
-        :to="`/learn/${l.courseSlug}/${l.lessonSlug}`"
-      >{{ l.lessonTitle }}</RouterLink>
-      <h2>关联题目</h2>
-      <div v-if="!data.problems?.length" class="muted">暂无已发布题目</div>
-      <RouterLink
-        v-for="p in data.problems || []"
-        :key="p.id"
-        class="btn ghost"
-        style="margin:0.25rem 0.35rem 0.25rem 0"
-        :to="`/problems/${p.slug}`"
-      >{{ p.title }} · {{ p.difficulty }}</RouterLink>
+      <section class="block">
+        <div class="section-head">
+          <h2>关联章节</h2>
+          <span class="tag plain">{{ data.lessons?.length || 0 }} 条</span>
+        </div>
+        <p v-if="!data.lessons?.length" class="empty">暂无已发布章节</p>
+        <div v-else class="chips">
+          <RouterLink
+            v-for="l in data.lessons || []"
+            :key="`${l.courseSlug}/${l.lessonSlug}`"
+            class="chip panel"
+            :to="`/learn/${l.courseSlug}/${l.lessonSlug}`"
+          >
+            <b>{{ l.lessonTitle }}</b>
+            <span class="mono">{{ l.courseSlug }}</span>
+          </RouterLink>
+        </div>
+      </section>
+
+      <section class="block">
+        <div class="section-head">
+          <h2>关联题目</h2>
+          <span class="tag plain">{{ data.problems?.length || 0 }} 条</span>
+        </div>
+        <p v-if="!data.problems?.length" class="empty">暂无已发布题目</p>
+        <div v-else class="chips">
+          <RouterLink
+            v-for="p in data.problems || []"
+            :key="p.id"
+            class="chip panel"
+            :to="`/problems/${p.slug}`"
+          >
+            <b>{{ p.title }}</b>
+            <span class="mono">{{ p.difficulty }}</span>
+          </RouterLink>
+        </div>
+      </section>
     </template>
   </div>
 </template>
@@ -44,6 +78,11 @@ async function load() {
   error.value = ''
   try {
     const { data: d } = await http.get(`/knowledge-points/${encodeURIComponent(code.value)}/related`)
+    if (!d) {
+      error.value = '该知识点暂无关联内容'
+      data.value = null
+      return
+    }
     data.value = d
   } catch (e: any) {
     error.value = e?.message || '加载失败'
@@ -56,5 +95,35 @@ watch(code, load, { immediate: true })
 </script>
 
 <style scoped>
-h2 { font-family: var(--font-serif); font-size: 1.15rem; margin: 1.25rem 0 0.5rem; }
+.block { margin-top: 30px; }
+.block:first-of-type { margin-top: 0; }
+.chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.chip {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  text-decoration: none;
+  color: inherit;
+  transition: transform 180ms var(--ease), box-shadow 180ms var(--ease), border-color 180ms var(--ease);
+}
+.chip:hover {
+  border-color: #d8dce6;
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+  color: inherit;
+}
+.chip b {
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.15px;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chip span { font-size: 11.5px; color: var(--muted); }
+
+@media (max-width: 680px) {
+  .chips { grid-template-columns: minmax(0, 1fr); }
+}
 </style>

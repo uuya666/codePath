@@ -3,11 +3,12 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "CodePath 移动端 H5 骨架（uni-app 页面约定，可迁 @dcloudio/uni-app）",
+  "description": "CodePath 移动端 H5 骨架（pages.json / shim 对齐 uni-app；微信构建见 scripts/scaffold-uni-mp.ps1）",
   "scripts": {
     "dev": "vite --port 5175",
     "build": "vite build",
-    "preview": "vite preview --port 5175"
+    "preview": "vite preview --port 5175",
+    "scaffold:mp": "powershell -NoProfile -File ../../scripts/scaffold-uni-mp.ps1"
   },
   "dependencies": {
     "axios": "^1.7.7",

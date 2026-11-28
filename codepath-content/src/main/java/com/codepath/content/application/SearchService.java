@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * 站内检索：可选 Elasticsearch，失败或未启用时降级 MySQL LIKE。
@@ -45,6 +46,52 @@ public class SearchService {
             }
         }
         return searchLike(keyword, lim);
+    }
+
+    /**
+     * 目录问答检索：ES 可用时搜内容块，否则返回空由调用方走 JDBC 关键词。
+     */
+    public List<ElasticsearchSearchBackend.BlockHit> searchBlocksForRag(
+            long courseId, long lessonId, String question, int limit) {
+        ElasticsearchSearchBackend es = elasticsearchProvider.getIfAvailable();
+        if (es == null || !es.isReady() || !StringUtils.hasText(question)) {
+            return List.of();
+        }
+        try {
+            return es.searchBlocks(courseId, lessonId, question.trim(), limit);
+        } catch (Exception ex) {
+            log.warn("ES block search failed: {}", ex.getMessage());
+            return List.of();
+        }
+    }
+
+    public Map<String, Object> searchBackendStatus() {
+        ElasticsearchSearchBackend es = elasticsearchProvider.getIfAvailable();
+        if (es == null) {
+            return Map.of(
+                    "backend", "like",
+                    "configured", false,
+                    "ready", false,
+                    "hint", "设置 CODEPATH_SEARCH_BACKEND=elasticsearch 并启动 ES（compose profile es）");
+        }
+        Map<String, Object> st = new java.util.LinkedHashMap<>(es.status());
+        st.put("backend", es.isReady() ? "elasticsearch" : "like-fallback");
+        st.put("configured", true);
+        return st;
+    }
+
+    public Map<String, Object> reindex() {
+        ElasticsearchSearchBackend es = elasticsearchProvider.getIfAvailable();
+        if (es == null) {
+            return Map.of("ok", false, "message", "未启用 Elasticsearch 后端");
+        }
+        try {
+            int count = es.reindexAndCount();
+            return Map.of("ok", true, "docCount", count, "backend", "elasticsearch");
+        } catch (Exception ex) {
+            log.warn("ES reindex failed: {}", ex.getMessage());
+            return Map.of("ok", false, "message", ex.getMessage());
+        }
     }
 
     private SearchResult searchLike(String keyword, int lim) {

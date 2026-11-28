@@ -65,6 +65,13 @@ codepath:
       # 分离 Worker 时：API 订阅、Worker 发布（均需 CODEPATH_REDIS_ENABLED=true）
       redis-publish: ${CODEPATH_JUDGE_SSE_PUBLISH:false}
       redis-subscribe: ${CODEPATH_JUDGE_SSE_SUBSCRIBE:true}
+  contest:
+    freeze-watch-ms: ${CODEPATH_CONTEST_FREEZE_WATCH_MS:15000}
+    sse:
+      heartbeat-ms: ${CODEPATH_CONTEST_SSE_HEARTBEAT_MS:20000}
+      # 与 judge SSE 对齐：API 默认可订阅；发布需显式打开（多实例 + CODEPATH_REDIS_ENABLED）
+      redis-publish: ${CODEPATH_CONTEST_SSE_PUBLISH:false}
+      redis-subscribe: ${CODEPATH_CONTEST_SSE_SUBSCRIBE:true}
     queue:
       # in-memory | rocketmq | direct-async
       mode: ${CODEPATH_JUDGE_QUEUE_MODE:in-memory}
@@ -88,6 +95,8 @@ codepath:
     backend: ${CODEPATH_SEARCH_BACKEND:like}
     elasticsearch:
       url: ${CODEPATH_ES_URL:http://127.0.0.1:9200}
+      # dense_vector 维度；与 codepath.ai.embedding.dimensions 对齐后可 knn 双写云端向量
+      embedding-dims: ${CODEPATH_ES_EMBEDDING_DIMS:256}
   storage:
     # 默认 local（无需拉 MinIO 镜像）；minio 需 CODEPATH_STORAGE_TYPE=minio
     enabled: ${CODEPATH_STORAGE_ENABLED:false}
@@ -105,12 +114,30 @@ codepath:
       # true=强制尝试转写；false=关闭；留空则有 api-key 时尝试（端点不支持会静默降级）
       enabled: ${CODEPATH_SPEECH_ENABLED:}
       model: ${CODEPATH_SPEECH_MODEL:whisper-1}
+    tts:
+      # 面试官问题朗读；留空则有 api-key 时尝试 /audio/speech
+      enabled: ${CODEPATH_TTS_ENABLED:}
+      model: ${CODEPATH_TTS_MODEL:tts-1}
+      voice: ${CODEPATH_TTS_VOICE:alloy}
+    embedding:
+      # true=强制用云端 embedding；false=仅本地哈希向量；留空则有 api-key 时尝试云端
+      enabled: ${CODEPATH_EMBEDDING_ENABLED:}
+      model: ${CODEPATH_EMBEDDING_MODEL:text-embedding-3-small}
+      # text-embedding-3-* 可缩维；默认 256 与 ES knn 对齐
+      dimensions: ${CODEPATH_EMBEDDING_DIMENSIONS:256}
     openai:
       # true=强制启用；false=强制关闭；留空则「有 CODEPATH_OPENAI_API_KEY 时自动启用」
       enabled: ${CODEPATH_OPENAI_ENABLED:}
       base-url: ${CODEPATH_OPENAI_BASE_URL:https://api.openai.com/v1}
       api-key: ${CODEPATH_OPENAI_API_KEY:}
       model: ${CODEPATH_OPENAI_MODEL:gpt-4o-mini}
+    livekit:
+      # docker compose --profile livekit 后设 CODEPATH_LIVEKIT_ENABLED=true
+      enabled: ${CODEPATH_LIVEKIT_ENABLED:false}
+      url: ${CODEPATH_LIVEKIT_URL:ws://127.0.0.1:7880}
+      api-key: ${CODEPATH_LIVEKIT_API_KEY:devkey}
+      api-secret: ${CODEPATH_LIVEKIT_API_SECRET:secret}
+      token-ttl-seconds: 7200
 
 management:
   endpoints:

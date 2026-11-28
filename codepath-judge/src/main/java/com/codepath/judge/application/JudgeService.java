@@ -50,6 +50,7 @@ public class JudgeService {
     private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
     private final SubmissionEventHub eventHub;
+    private final ObjectProvider<ContestService> contestService;
     private final SandboxExecutor sandboxExecutor;
     private final ObjectStorage objectStorage;
     private final ObjectProvider<GrowthAwarder> growthAwarder;
@@ -164,10 +165,19 @@ public class JudgeService {
         if (p == null || !"PUBLISHED".equals(p.getStatus())) {
             throw new BizException(ErrorCode.NOT_FOUND, "题目不存在");
         }
+        Long contestId = req.getContestId();
+        if (contestId != null) {
+            ContestService cs = contestService.getIfAvailable();
+            if (cs == null) {
+                throw new BizException(ErrorCode.BAD_REQUEST, "比赛服务不可用");
+            }
+            cs.assertCanSubmit(userId, contestId, req.getProblemId());
+        }
         LocalDateTime now = LocalDateTime.now();
         Submission s = new Submission();
         s.setUserId(userId);
         s.setProblemId(req.getProblemId());
+        s.setContestId(contestId);
         s.setLanguage(lang);
         s.setCodeHash(sha256(req.getCode()));
         s.setSourceCode(req.getCode());
@@ -264,6 +274,12 @@ public class JudgeService {
                 GrowthAwarder awarder = growthAwarder.getIfAvailable();
                 if (awarder != null) {
                     awarder.award(s.getUserId(), "JUDGE_AC", "SUBMISSION", String.valueOf(submissionId));
+                }
+                if (s.getContestId() != null) {
+                    ContestService cs = contestService.getIfAvailable();
+                    if (cs != null) {
+                        cs.onContestAccepted(s.getContestId(), s.getUserId(), s.getProblemId(), submissionId);
+                    }
                 }
             }
             if (!"AC".equals(summary)) {
