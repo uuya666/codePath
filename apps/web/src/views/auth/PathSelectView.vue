@@ -23,7 +23,9 @@
         :class="{ active: selected === p.id }"
         @click="selected = p.id"
       >
-        <span class="mark" aria-hidden="true">{{ selected === p.id ? '✓' : '' }}</span>
+        <span class="mark" aria-hidden="true">
+          <AppIcon v-if="selected === p.id" name="check" :size="12" :stroke="2.1" />
+        </span>
         <h3>{{ p.name }}</h3>
         <p class="desc">{{ p.description }}</p>
         <p class="meta mono">目标 {{ p.targetRole }} · 约 {{ p.prepareWeeks }} 周</p>
@@ -55,6 +57,7 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import AppIcon from '../../components/AppIcon.vue'
 import { useRouter } from 'vue-router'
 import { http } from '../../api/http'
 import { useAuthStore } from '../../stores/auth'

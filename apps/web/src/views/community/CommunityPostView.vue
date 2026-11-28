@@ -1,6 +1,9 @@
 <template>
   <div class="page page--narrow">
-    <RouterLink class="crumb" to="/community">← 返回社区</RouterLink>
+    <RouterLink class="crumb" to="/community">
+      <AppIcon name="arrow-left" :size="13" />
+      返回社区
+    </RouterLink>
 
     <div v-if="error" class="notice notice--err">{{ error }}</div>
 
@@ -45,6 +48,7 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import AppIcon from '../../components/AppIcon.vue'
 import { useRoute } from 'vue-router'
 import { http } from '../../api/http'
 import { useAuthStore } from '../../stores/auth'
@@ -90,6 +94,8 @@ onMounted(load)
 <style scoped>
 .crumb {
   display: inline-flex;
+  align-items: center;
+  gap: 4px;
   margin-bottom: 16px;
   font-size: 12.5px;
   color: var(--muted);

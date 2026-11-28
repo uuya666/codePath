@@ -1,7 +1,10 @@
 <template>
   <div class="learn-layout">
     <aside class="sidebar" :class="{ open: drawerOpen }">
-      <RouterLink class="back" to="/learn">← 全部课程</RouterLink>
+      <RouterLink class="back" to="/learn">
+        <AppIcon name="arrow-left" :size="13" />
+        全部课程
+      </RouterLink>
       <h2 class="course">{{ lesson?.courseTitle || '课程目录' }}</h2>
 
       <div v-if="catalogError" class="notice notice--err catalog-err">
@@ -138,7 +141,10 @@
         <section v-if="lesson.relatedProblems?.length" class="related">
           <div class="section-head">
             <h2>关联题目</h2>
-            <RouterLink class="more" to="/problems">全部题目 →</RouterLink>
+            <RouterLink class="more" to="/problems">
+              全部题目
+              <AppIcon name="arrow-right" :size="14" />
+            </RouterLink>
           </div>
           <div class="related-grid">
             <RouterLink
@@ -158,12 +164,18 @@
             v-if="lesson.prevLessonSlug"
             class="btn ghost"
             :to="`/learn/${courseSlug}/${lesson.prevLessonSlug}`"
-          >← 上一节</RouterLink>
+          >
+            <AppIcon name="arrow-left" :size="13" />
+            上一节
+          </RouterLink>
           <RouterLink
             v-if="lesson.nextLessonSlug"
             class="btn ghost"
             :to="`/learn/${courseSlug}/${lesson.nextLessonSlug}`"
-          >下一节 →</RouterLink>
+          >
+            下一节
+            <AppIcon name="arrow-right" :size="14" />
+          </RouterLink>
           <button class="btn done-btn" type="button" :disabled="completing || lesson.completed" @click="markDone">
             {{ lesson.completed ? '本节已完成' : (completing ? '保存中…' : '完成本节') }}
           </button>
@@ -175,6 +187,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import AppIcon from '../../components/AppIcon.vue'
 import { useRoute } from 'vue-router'
 import {
   askLesson,

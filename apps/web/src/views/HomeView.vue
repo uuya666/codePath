@@ -16,10 +16,7 @@
           </p>
 
           <form class="search" role="search" @submit.prevent="submitSearch">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8d94a3" stroke-width="2" aria-hidden="true">
-              <circle cx="11" cy="11" r="7" />
-              <path d="M20 20l-3.6-3.6" />
-            </svg>
+            <AppIcon class="search-ico" name="search" :size="16" />
             <input
               ref="searchInput"
               v-model="keyword"
@@ -32,9 +29,7 @@
             <span class="enter-hint" aria-hidden="true">↵</span>
             <button class="go" type="submit">
               搜索
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
-                <path d="M5 12h13M13 6l6 6-6 6" />
-              </svg>
+              <AppIcon name="arrow-right" :size="14" />
             </button>
           </form>
 
@@ -89,9 +84,7 @@
         </div>
         <RouterLink class="more" to="/learn">
           全部课程
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
-            <path d="M5 12h13M13 6l6 6-6 6" />
-          </svg>
+          <AppIcon name="arrow-right" :size="14" />
         </RouterLink>
       </div>
 
@@ -122,9 +115,7 @@
         </div>
         <RouterLink class="more" to="/learn">
           查看全部
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
-            <path d="M5 12h13M13 6l6 6-6 6" />
-          </svg>
+          <AppIcon name="arrow-right" :size="14" />
         </RouterLink>
       </div>
 
@@ -153,9 +144,7 @@
               :aria-label="`${isFav(course.slug) ? '取消收藏' : '收藏'} ${course.title}`"
               @click.stop="toggleFav(course.slug)"
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" :fill="isFav(course.slug) ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                <path d="M12 20s-7-4.4-7-9.3A4 4 0 0 1 12 8a4 4 0 0 1 7 2.7C19 15.6 12 20 12 20z" />
-              </svg>
+              <AppIcon name="heart" :size="14" :filled="isFav(course.slug)" />
             </button>
           </div>
 
@@ -203,11 +192,12 @@
           <div class="btns">
             <RouterLink class="b1" :to="daily ? `/problems/${daily.slug}` : '/problems'">
               开始今日一题
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
-                <path d="M5 12h13M13 6l6 6-6 6" />
-              </svg>
+              <AppIcon name="arrow-right" :size="14" />
             </RouterLink>
-            <RouterLink class="b2" to="/plan">查看学习计划 →</RouterLink>
+            <RouterLink class="b2" to="/plan">
+              查看学习计划
+              <AppIcon name="arrow-right" :size="14" />
+            </RouterLink>
           </div>
         </div>
         <div v-if="daily" class="cta-card">
@@ -230,6 +220,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import AppIcon from '../components/AppIcon.vue'
 import HomeFooter from '../components/home/HomeFooter.vue'
 import IridescenceCanvas from '../components/home/IridescenceCanvas.vue'
 import { fetchCategories, type Category, type CourseCard } from '../api/content'
@@ -646,6 +637,9 @@ onMounted(async () => {
   color: var(--hp-ink);
 }
 .hp .search input::placeholder {
+  color: var(--hp-faint);
+}
+.hp .search .search-ico {
   color: var(--hp-faint);
 }
 .hp .search .enter-hint {

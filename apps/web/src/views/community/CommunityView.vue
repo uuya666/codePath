@@ -51,7 +51,10 @@
           <span class="mono">{{ p.createdAt }}</span>
         </p>
         <p class="preview">{{ p.preview }}</p>
-        <RouterLink class="more read" :to="`/community/${p.id}`">阅读全文 →</RouterLink>
+        <RouterLink class="more read" :to="`/community/${p.id}`">
+          阅读全文
+          <AppIcon name="arrow-right" :size="14" />
+        </RouterLink>
       </article>
       <p v-if="!posts.length && !error" class="empty">暂无帖子，发布第一条。</p>
     </div>
@@ -60,6 +63,7 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import AppIcon from '../../components/AppIcon.vue'
 import { http } from '../../api/http'
 import { useAuthStore } from '../../stores/auth'
 

@@ -9,10 +9,7 @@
     </header>
 
     <form class="searchbar" role="search" @submit.prevent="load">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8d94a3" stroke-width="2" aria-hidden="true">
-        <circle cx="11" cy="11" r="7" />
-        <path d="M20 20l-3.6-3.6" />
-      </svg>
+      <AppIcon class="search-ico" name="search" :size="16" />
       <input
         v-model="q"
         type="search"
@@ -46,7 +43,7 @@
               <span class="tag">{{ c.categoryName || '课程' }}</span>
             </div>
             <p>{{ c.summary }}</p>
-            <span class="arr" aria-hidden="true">→</span>
+            <AppIcon class="arr" name="arrow-right" :size="14" />
           </RouterLink>
         </div>
       </section>
@@ -63,7 +60,7 @@
               <span class="tag">章节</span>
             </div>
             <p>{{ l.summary }}</p>
-            <span class="arr" aria-hidden="true">→</span>
+            <AppIcon class="arr" name="arrow-right" :size="14" />
           </RouterLink>
         </div>
       </section>
@@ -80,7 +77,7 @@
               <span class="tag">题目</span>
             </div>
             <p>{{ p.summary }}</p>
-            <span class="arr" aria-hidden="true">→</span>
+            <AppIcon class="arr" name="arrow-right" :size="14" />
           </RouterLink>
         </div>
       </section>
@@ -96,6 +93,7 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import AppIcon from '../../components/AppIcon.vue'
 import { http } from '../../api/http'
 
 const route = useRoute()
@@ -149,6 +147,7 @@ onMounted(load)
   box-shadow: 0 1px 2px rgba(16, 20, 30, 0.04), 0 12px 28px -22px rgba(16, 20, 30, 0.3);
   transition: border-color 180ms var(--ease), box-shadow 180ms var(--ease);
 }
+.searchbar .search-ico { color: var(--faint); }
 .searchbar:focus-within {
   border-color: #c3cdf5;
   box-shadow: 0 0 0 4px rgba(22, 119, 255, 0.12), 0 14px 30px -22px rgba(16, 20, 30, 0.32);
@@ -205,7 +204,6 @@ onMounted(load)
   right: 16px;
   top: 50%;
   transform: translateY(-50%);
-  font-size: 13px;
   color: var(--faint);
   transition: color 180ms var(--ease), transform 180ms var(--ease);
 }

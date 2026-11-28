@@ -65,6 +65,9 @@ button, input, select, textarea { font: inherit; }
 .app-shell { min-height: 100vh; display: flex; flex-direction: column; }
 main { flex: 1; }
 
+/* 图标统一基线：与文字混排时下沉少许，视觉上对准字身中线 */
+.app-icon { display: inline-block; vertical-align: -0.16em; flex: none; }
+
 /* —— 顶栏 —— */
 .topbar {
   display: grid;
@@ -102,9 +105,9 @@ main { flex: 1; }
 }
 .top-search {
   max-width: 520px; width: 100%; margin: 0 auto;
-  display: flex; align-items: center; gap: 0.5rem;
+  display: flex; align-items: center; gap: 0.35rem;
   background: var(--bg); border: 1px solid var(--line); border-radius: 999px;
-  padding: 0.45rem 0.85rem; color: var(--faint); cursor: text;
+  padding: 0.3rem 0.35rem 0.3rem 0.9rem; color: var(--faint); cursor: text;
   transition: border-color 160ms var(--ease), box-shadow 160ms var(--ease), background 160ms var(--ease);
 }
 .top-search:focus-within {
@@ -114,13 +117,25 @@ main { flex: 1; }
 }
 .top-search input {
   flex: 1; border: 0; outline: 0; background: transparent; color: var(--ink); min-width: 0; font-size: 13px;
+  height: 26px; line-height: 26px;
 }
 .top-search input::placeholder { color: var(--faint); }
-.top-search kbd {
-  font-size: 0.68rem; font-family: var(--font-mono); font-weight: 500;
-  border: 1px solid var(--line); border-radius: 6px; padding: 0.1rem 0.35rem;
-  background: #fff; color: var(--muted);
+/* 原生清除按钮会紧贴右侧搜索图标，去掉以保持单一图标 */
+.top-search input::-webkit-search-cancel-button,
+.top-search input::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
+/* 右侧搜索按钮取代原先的 ⌘K 角标；快捷键仍可用，提示放在 title 里 */
+.top-search__go {
+  flex: none; width: 26px; height: 26px; padding: 0;
+  display: grid; place-items: center;
+  border: 0; border-radius: 50%;
+  background: transparent; color: var(--muted);
+  cursor: pointer;
+  transition: background 160ms var(--ease), color 160ms var(--ease);
 }
+.top-search__go:hover { background: var(--line-soft); color: var(--ink); }
+.top-search__go:active { background: #e9ecf3; }
+.top-search__go:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+.top-search__go svg { display: block; }
 .top-actions { display: flex; align-items: center; gap: 0.5rem; }
 .top-user {
   max-width: 7rem;
@@ -244,6 +259,22 @@ main { flex: 1; }
 
 .empty { margin: 0; padding: 18px 0; font-size: 13px; color: var(--muted); }
 .empty .btn { margin-left: 10px; }
+
+/* 折叠块统一指示器：等宽描边 chevron，替代 ▸/▾ 字体符号与浏览器原生三角 */
+.disclosure > summary {
+  display: inline-flex; align-items: center;
+  width: fit-content; cursor: pointer; list-style: none;
+  font-size: 12.5px; color: var(--muted);
+}
+.disclosure > summary::-webkit-details-marker { display: none; }
+.disclosure > summary::before {
+  content: ""; width: 5px; height: 5px; margin-right: 7px;
+  border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 160ms var(--ease);
+}
+.disclosure > summary:hover { color: var(--ink); }
+.disclosure[open] > summary::before { transform: rotate(45deg); }
 
 /* 提示条：错误 / 降级 / 未登录，统一用细线 + 浅底 + 左侧色条 */
 .notice {
@@ -704,8 +735,8 @@ main { flex: 1; }
   /* 窄屏顶栏：只隐藏装饰性元素，保留搜索与登录入口 */
   .topbar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.5rem; padding: 0 0.75rem; }
   .brand .ver { display: none; }
-  .top-search { min-width: 0; padding: 0.4rem 0.6rem; }
-  .top-search kbd { display: none; }
+  .top-search { min-width: 0; padding: 0.24rem 0.28rem 0.24rem 0.7rem; }
+  .top-search__go { width: 24px; height: 24px; }
   .icon-btn { display: none; }
   .top-actions { gap: 0.4rem; }
   .top-actions .btn { --btn-h: 32px; padding: 0 11px; }

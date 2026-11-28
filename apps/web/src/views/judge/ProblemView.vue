@@ -1,6 +1,9 @@
 <template>
   <div class="page page--narrow">
-    <RouterLink class="crumb" to="/problems">← 题库</RouterLink>
+    <RouterLink class="crumb" to="/problems">
+      <AppIcon name="arrow-left" :size="13" />
+      题库
+    </RouterLink>
 
     <p v-if="loading" class="empty">题目加载中…</p>
     <div v-else-if="error && !problem" class="notice notice--err">
@@ -128,6 +131,7 @@
 
 <script setup lang="ts">
 import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import AppIcon from '../../components/AppIcon.vue'
 import { useRoute } from 'vue-router'
 import type * as Monaco from 'monaco-editor'
 import type { LanguageMeta, ProblemDetail, SubmissionStatus, SubmissionSummary } from '@codepath/api'
@@ -366,6 +370,7 @@ onUnmounted(() => {
 .crumb {
   display: inline-flex;
   align-items: center;
+  gap: 4px;
   margin-bottom: 18px;
   font-size: 12.5px;
   color: var(--muted);

@@ -8,13 +8,21 @@
       </RouterLink>
 
       <form class="top-search" @submit.prevent="goSearch">
-        <span aria-hidden="true">⌕</span>
-        <input v-model="q" type="search" placeholder="搜索课程、题目、知识点、社区…" />
-        <kbd>⌘K</kbd>
+        <input
+          v-model="q"
+          type="search"
+          placeholder="搜索课程、题目、知识点、社区…"
+          aria-label="搜索"
+        />
+        <button class="top-search__go" type="submit" title="搜索（⌘K 聚焦）" aria-label="搜索">
+          <AppIcon name="search" :size="14" />
+        </button>
       </form>
 
       <div class="top-actions">
-        <RouterLink class="icon-btn" to="/growth" title="成长中心">★</RouterLink>
+        <RouterLink class="icon-btn" to="/growth" title="成长中心" aria-label="成长中心">
+          <AppIcon name="trend" :size="16" />
+        </RouterLink>
         <template v-if="auth.token">
           <span class="top-user">{{ auth.displayName }}</span>
           <button type="button" class="btn ghost" @click="auth.logout()">退出</button>
@@ -60,6 +68,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import AppIcon from './components/AppIcon.vue'
 import HomeFooter from './components/home/HomeFooter.vue'
 import { useAuthStore } from './stores/auth'
 

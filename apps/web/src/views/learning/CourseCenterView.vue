@@ -84,7 +84,7 @@
             <span class="st">进度 {{ course.progressPercent || 0 }}%</span>
             <i class="sep" aria-hidden="true" />
             <span>{{ formatDate(course.updatedAt) }}</span>
-            <span class="arrow" aria-hidden="true">→</span>
+            <AppIcon class="arrow" name="arrow-right" :size="14" />
           </div>
         </a>
       </div>
@@ -95,6 +95,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import AppIcon from '../../components/AppIcon.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { fetchCategories, fetchCourses, type Category, type CourseCard } from '../../api/content'
 import { http } from '../../api/http'
