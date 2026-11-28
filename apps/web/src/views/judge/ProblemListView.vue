@@ -44,7 +44,7 @@
         <h3>{{ p.title }}</h3>
         <div class="pfoot">
           <span class="tag">在线判题</span>
-          <span class="go">开始作答 →</span>
+          <span class="go">开始作答 <AppIcon name="arrow-right" :size="13" /></span>
         </div>
       </RouterLink>
     </div>
@@ -54,6 +54,7 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import AppIcon from '../../components/AppIcon.vue'
 import type { ProblemSummary } from '@codepath/api'
 import { api } from '../../api/client'
 
@@ -146,6 +147,9 @@ onMounted(load)
   border-top: 1px solid var(--line-soft);
 }
 .go {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: 12.5px;
   color: var(--muted);
   transition: color 180ms var(--ease), transform 180ms var(--ease);

@@ -1,6 +1,9 @@
 <template>
   <div class="page page--narrow">
-    <p class="muted"><RouterLink to="/contests">← 比赛列表</RouterLink></p>
+    <p class="muted"><RouterLink class="backlink" to="/contests">
+      <AppIcon name="arrow-left" :size="13" />
+      比赛列表
+    </RouterLink></p>
     <p v-if="error" class="notice notice--err">{{ error }}</p>
     <template v-if="c">
       <header class="page-head">
@@ -103,6 +106,7 @@
 
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
+import AppIcon from '../../components/AppIcon.vue'
 import { useRoute } from 'vue-router'
 import { http } from '../../api/http'
 import { useAuthStore } from '../../stores/auth'
@@ -251,6 +255,7 @@ onUnmounted(closeSse)
 </script>
 
 <style scoped>
+.backlink { display: inline-flex; align-items: center; gap: 4px; }
 .plist { margin: 0; padding-left: 1.1rem; }
 .plist li { margin: 6px 0; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

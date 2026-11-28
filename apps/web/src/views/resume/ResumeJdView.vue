@@ -126,7 +126,7 @@
             </div>
           </div>
         </div>
-        <details v-if="match.summaryJson">
+        <details v-if="match.summaryJson" class="disclosure">
           <summary class="muted">原始 JSON</summary>
           <pre class="parse mono">{{ match.summaryJson }}</pre>
         </details>

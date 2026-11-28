@@ -23,7 +23,10 @@
       <article v-for="m in items" :key="m.id" class="panel mcard">
         <div class="mtop">
           <h3>{{ m.problemTitle }}</h3>
-          <RouterLink class="btn ghost sm" :to="`/problems/${m.problemSlug}`">重练 →</RouterLink>
+          <RouterLink class="btn ghost sm" :to="`/problems/${m.problemSlug}`">
+            重练
+            <AppIcon name="arrow-right" :size="14" />
+          </RouterLink>
         </div>
         <p class="meta">
           <span>知识点</span>{{ m.knowledgeNames || '未关联' }}
@@ -35,7 +38,7 @@
           </template>
         </p>
 
-        <details v-if="m.lastCode" class="code-wrap">
+        <details v-if="m.lastCode" class="code-wrap disclosure">
           <summary>最近一次代码</summary>
           <div class="code-block">
             <header><span>源码</span></header>
@@ -53,6 +56,7 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import AppIcon from '../../components/AppIcon.vue'
 import { http } from '../../api/http'
 import { useAuthStore } from '../../stores/auth'
 
@@ -104,9 +108,6 @@ onMounted(load)
   list-style: none;
 }
 .code-wrap summary::-webkit-details-marker { display: none; }
-.code-wrap summary::before { content: "▸ "; color: var(--faint); }
-.code-wrap[open] summary::before { content: "▾ "; }
-.code-wrap summary:hover { color: var(--ink); }
 .code-wrap .code-block { margin: 8px 0 0; }
 .code-wrap .code-block pre { max-height: 240px; }
 </style>
