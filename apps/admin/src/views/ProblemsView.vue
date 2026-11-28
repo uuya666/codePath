@@ -10,10 +10,11 @@
         <option value="REJECTED">已驳回</option>
         <option value="PUBLISHED">已发布</option>
       </select>
-      <button class="btn ghost" @click="load">刷新</button>
+      <button class="btn ghost" :disabled="loading" @click="load">刷新</button>
     </div>
     <p v-if="error" class="err">{{ error }}</p>
-    <div class="panel">
+    <p v-if="loading" class="muted">加载中…</p>
+    <div v-else class="panel">
       <table class="table">
         <thead>
           <tr><th>ID</th><th>题目</th><th>难度</th><th>状态</th><th>来源元数据</th><th>操作</th></tr>
@@ -52,6 +53,9 @@
               >驳回</button>
               <div v-if="!p.publishable && p.status !== 'PUBLISHED'" class="err" style="font-size:0.8rem;margin-top:0.3rem">元数据不完整</div>
             </td>
+          </tr>
+          <tr v-if="!problems.length">
+            <td colspan="6" class="muted">暂无题目</td>
           </tr>
         </tbody>
       </table>
@@ -111,6 +115,7 @@ import { http } from '../api'
 const problems = ref<any[]>([])
 const status = ref('DRAFT')
 const error = ref('')
+const loading = ref(false)
 const busyId = ref<number | null>(null)
 const creating = ref(false)
 const editingId = ref<number | null>(null)
@@ -185,11 +190,14 @@ function statusClass(s: string) {
 
 async function load() {
   error.value = ''
+  loading.value = true
   try {
     const { data } = await http.get('/admin/problems', { params: { status: status.value || undefined } })
     problems.value = data || []
   } catch (e: any) {
     error.value = e?.message || '加载失败'
+  } finally {
+    loading.value = false
   }
 }
 

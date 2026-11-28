@@ -12,5 +12,7 @@ Write-Host "Building $tag from $dir ..."
 docker build -t $tag $dir
 if ($LASTEXITCODE -ne 0) { Write-Error 'sandbox image build failed' }
 Write-Host "SANDBOX_IMAGE_OK $tag"
-Write-Host '启用: $env:CODEPATH_JUDGE_EXECUTOR="docker"'
-Write-Host '加固: cap-drop / no-new-privileges / seccomp-profile.json；镜像内 nsjail 可用则自动包裹'
+Write-Host 'API 默认 CODEPATH_JUDGE_EXECUTOR=auto：镜像就绪后自动用 Docker 沙箱'
+Write-Host '强制沙箱: $env:CODEPATH_JUDGE_EXECUTOR="docker"'
+Write-Host '加固: cap-drop / no-new-privileges / seccomp；镜像内 nsjail 可用则自动包裹'
+Write-Host '验证: docker image inspect' $tag

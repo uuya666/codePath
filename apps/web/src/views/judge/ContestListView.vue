@@ -8,7 +8,8 @@
       </div>
     </header>
     <p v-if="error" class="notice notice--err">{{ error }}</p>
-    <p v-if="!loading && !list.length" class="muted">暂无公开比赛</p>
+    <p v-if="loading" class="muted">比赛加载中…</p>
+    <p v-else-if="!list.length" class="muted">暂无公开比赛</p>
     <div class="stack">
       <article v-for="c in list" :key="c.id" class="panel">
         <div class="row">

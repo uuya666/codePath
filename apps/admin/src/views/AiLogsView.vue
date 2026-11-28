@@ -9,10 +9,11 @@
       <p style="margin:0.4rem 0 0">{{ aiStatus.hint }}</p>
     </div>
     <div class="toolbar">
-      <button class="btn ghost" @click="load">刷新</button>
+      <button class="btn ghost" :disabled="loading" @click="load">刷新</button>
     </div>
     <p v-if="error" class="err">{{ error }}</p>
-    <div class="panel">
+    <p v-if="loading" class="muted">加载中…</p>
+    <div v-else class="panel">
       <table class="table">
         <thead>
           <tr>
@@ -61,9 +62,11 @@ const api = createApiClient({
 const rows = ref<any[]>([])
 const aiStatus = ref<any>(null)
 const error = ref('')
+const loading = ref(false)
 
 async function load() {
   error.value = ''
+  loading.value = true
   try {
     const [logs, st] = await Promise.all([
       http.get('/admin/ai-call-logs', { params: { limit: 80 } }),
@@ -73,6 +76,8 @@ async function load() {
     aiStatus.value = st
   } catch (e: any) {
     error.value = e?.message || '加载失败'
+  } finally {
+    loading.value = false
   }
 }
 

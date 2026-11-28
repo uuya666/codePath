@@ -159,7 +159,12 @@ public class InterviewService {
                 .tokenBudget(budget)
                 .persona(persona)
                 .build();
-        publishQuestionDeltas(sessionId, followup);
+        if (!next.alreadyStreamed()) {
+            publishQuestionDeltas(sessionId, followup);
+        } else {
+            // 真流式已推正文；再推带角色前缀的最终文本
+            eventHub.publish(sessionId, "delta", Map.of("text", followup, "done", true, "stream", true));
+        }
         eventHub.publish(sessionId, "question", view);
         return view;
     }
@@ -214,19 +219,10 @@ public class InterviewService {
             InterviewPlanBuilder.PlanMeta meta,
             int answers,
             LlmProvider provider) {
-        String system = """
-                你是技术面试官。只输出一个 JSON 对象（不要 Markdown），字段：
-                action（ASK 或 FINISH）,
-                question（追问原文，action=ASK 时必填，一句到三句，不要角色前缀）,
-                knowledge（知识点编码，如 java.oop / arch.layer / java.collection，可空字符串）,
-                reason（简短原因）.
-                规则：依据候选人最新回答决定深入追问或结束；追问须具体、可回答，禁止重复已问原题；
-                不得推断性别年龄等个人属性。若信息已足够评估或达到轮次上限，选 FINISH。
-                """;
         String preferred = meta.preferredKnowledge() == null || meta.preferredKnowledge().isEmpty()
                 ? "java.oop, arch.layer"
                 : String.join(", ", meta.preferredKnowledge());
-        int bankLeft = Math.max(0, meta.questionCount() - answers);
+        int bankLeft = Math.max(0, meta.questionCount() - meta.bankCursor());
         int followLeft = Math.max(0, meta.maxFollowups() - meta.followupsUsed());
         String userPrompt = "岗位：" + session.get("target_role")
                 + "\n难度：" + session.get("difficulty")
@@ -239,6 +235,83 @@ public class InterviewService {
                 + "\n题库原文（勿原样重复）：\n- " + String.join("\n- ", meta.bankTexts())
                 + "\n\n对话：\n" + loadTranscript(sessionId);
 
+        // 纯文本协议便于真流式：结束输出 [[FINISH]]；追问直接输出正文
+        String streamSystem = """
+                你是技术面试官。根据候选人最新回答决定：
+                - 若应结束面试评估：只输出字面量 [[FINISH]]（不要其它字）
+                - 若需追问：只输出追问正文（1～3 句），不要角色前缀、不要 JSON、不要 Markdown；
+                  可在最后单独一行写 [[KNOWLEDGE:编码]]（如 java.oop）。
+                追问须具体可答，禁止重复题库原题；不得推断性别年龄等个人属性。
+                """;
+
+        String traceId = aiCallLogService.newTraceId();
+        long t0 = System.currentTimeMillis();
+        String persona = meta.persona() == null ? "tech" : meta.persona();
+        try {
+            StringBuilder streamed = new StringBuilder();
+            String raw = provider.streamComplete(streamSystem, userPrompt, chunk -> {
+                if (chunk == null || chunk.isEmpty()) {
+                    return;
+                }
+                streamed.append(chunk);
+                String soFar = streamed.toString().trim();
+                if (soFar.startsWith("[[FINISH]]") || soFar.equals("[[FINISH]]")) {
+                    return;
+                }
+                String visible = stripKnowledgeTag(soFar);
+                if (!StringUtils.hasText(visible)) {
+                    return;
+                }
+                eventHub.publish(sessionId, "delta", Map.of(
+                        "text", withPersona(visible, persona),
+                        "done", false,
+                        "stream", true));
+            });
+            int pt = estimateTokens(streamSystem + userPrompt);
+            int ct = estimateTokens(raw);
+            addTokens(sessionId, pt + ct);
+            aiCallLogService.record(AiCallLogService.AiCallRecord.builder()
+                    .traceId(traceId)
+                    .userId(userId)
+                    .sessionId(sessionId)
+                    .scene("interview_followup")
+                    .provider(provider.name())
+                    .model(provider.name())
+                    .templateVersion("followup-stream-v1")
+                    .promptTokens(pt)
+                    .completionTokens(ct)
+                    .latencyMs((int) (System.currentTimeMillis() - t0))
+                    .success(true)
+                    .schemaOk(true)
+                    .degraded(false)
+                    .build());
+
+            return interpretFollowupText(raw, planJson, meta);
+        } catch (Exception streamEx) {
+            // 流式失败：回退 JSON complete
+            logFollowupFailure(traceId, userId, sessionId, provider, t0, streamEx, true);
+            return tryLlmFollowupJsonFallback(userId, sessionId, session, planJson, meta, answers, provider, userPrompt);
+        }
+    }
+
+    private InterviewPlanBuilder.NextQuestion tryLlmFollowupJsonFallback(
+            Long userId,
+            Long sessionId,
+            Map<String, Object> session,
+            String planJson,
+            InterviewPlanBuilder.PlanMeta meta,
+            int answers,
+            LlmProvider provider,
+            String userPrompt) {
+        String system = """
+                你是技术面试官。只输出一个 JSON 对象（不要 Markdown），字段：
+                action（ASK 或 FINISH）,
+                question（追问原文，action=ASK 时必填，一句到三句，不要角色前缀）,
+                knowledge（知识点编码，如 java.oop / arch.layer / java.collection，可空字符串）,
+                reason（简短原因）.
+                规则：依据候选人最新回答决定深入追问或结束；追问须具体、可回答，禁止重复已问原题；
+                不得推断性别年龄等个人属性。若信息已足够评估或达到轮次上限，选 FINISH。
+                """;
         String traceId = aiCallLogService.newTraceId();
         long t0 = System.currentTimeMillis();
         try {
@@ -261,51 +334,97 @@ public class InterviewService {
                     .latencyMs((int) (System.currentTimeMillis() - t0))
                     .success(true)
                     .schemaOk(true)
-                    .degraded(false)
+                    .degraded(true)
                     .build());
-
             if ("FINISH".equals(action)) {
                 if (meta.bankCursor() < meta.questionCount()) {
                     return planBuilder.nextBankQuestion(planJson);
                 }
                 return InterviewPlanBuilder.NextQuestion.done(meta.questionCount());
             }
-
             String q = node.path("question").asText("").trim();
-            if (!StringUtils.hasText(q) || q.length() < 8) {
-                return null;
-            }
-            // 与题库原文过度相似 → 直接出下一道题库题
-            for (String bank : meta.bankTexts()) {
-                if (bank != null && !bank.isBlank()
-                        && (q.equals(bank) || (q.length() > 20 && (q.contains(bank) || bank.contains(q))))) {
-                    if (meta.bankCursor() < meta.questionCount()) {
-                        return planBuilder.nextBankQuestion(planJson);
-                    }
-                    return InterviewPlanBuilder.NextQuestion.done(meta.questionCount());
-                }
-            }
             String knowledge = node.path("knowledge").asText("");
-            int remaining = Math.max(0, meta.questionCount() - meta.bankCursor())
-                    + Math.max(0, meta.maxFollowups() - meta.followupsUsed() - 1);
-            return InterviewPlanBuilder.NextQuestion.ask(q, knowledge, remaining, true);
+            return buildAskOrBank(q, knowledge, planJson, meta, false);
         } catch (Exception ex) {
-            aiCallLogService.record(AiCallLogService.AiCallRecord.builder()
-                    .traceId(traceId)
-                    .userId(userId)
-                    .sessionId(sessionId)
-                    .scene("interview_followup")
-                    .provider(provider.name())
-                    .model(provider.name())
-                    .templateVersion("followup-v1")
-                    .latencyMs((int) (System.currentTimeMillis() - t0))
-                    .success(false)
-                    .schemaOk(false)
-                    .degraded(true)
-                    .errorMessage(ex.getMessage())
-                    .build());
+            logFollowupFailure(traceId, userId, sessionId, provider, t0, ex, false);
             return null;
         }
+    }
+
+    private InterviewPlanBuilder.NextQuestion interpretFollowupText(
+            String raw, String planJson, InterviewPlanBuilder.PlanMeta meta) {
+        String t = raw == null ? "" : raw.trim();
+        if (t.startsWith("[[FINISH]]") || "[[FINISH]]".equalsIgnoreCase(t)) {
+            if (meta.bankCursor() < meta.questionCount()) {
+                return planBuilder.nextBankQuestion(planJson);
+            }
+            return InterviewPlanBuilder.NextQuestion.done(meta.questionCount());
+        }
+        String knowledge = "";
+        int k = t.lastIndexOf("[[KNOWLEDGE:");
+        if (k >= 0) {
+            int end = t.indexOf("]]", k);
+            if (end > k) {
+                knowledge = t.substring(k + "[[KNOWLEDGE:".length(), end).trim();
+                t = t.substring(0, k).trim();
+            }
+        }
+        return buildAskOrBank(t, knowledge, planJson, meta, true);
+    }
+
+    private InterviewPlanBuilder.NextQuestion buildAskOrBank(
+            String q, String knowledge, String planJson, InterviewPlanBuilder.PlanMeta meta, boolean streamed) {
+        if (!StringUtils.hasText(q) || q.length() < 8) {
+            return null;
+        }
+        for (String bank : meta.bankTexts()) {
+            if (bank != null && !bank.isBlank()
+                    && (q.equals(bank) || (q.length() > 20 && (q.contains(bank) || bank.contains(q))))) {
+                if (meta.bankCursor() < meta.questionCount()) {
+                    return planBuilder.nextBankQuestion(planJson);
+                }
+                return InterviewPlanBuilder.NextQuestion.done(meta.questionCount());
+            }
+        }
+        int remaining = Math.max(0, meta.questionCount() - meta.bankCursor())
+                + Math.max(0, meta.maxFollowups() - meta.followupsUsed() - 1);
+        if (streamed) {
+            return InterviewPlanBuilder.NextQuestion.askStreamed(q, knowledge, remaining);
+        }
+        return InterviewPlanBuilder.NextQuestion.ask(q, knowledge, remaining, true);
+    }
+
+    private static String stripKnowledgeTag(String text) {
+        if (text == null) {
+            return "";
+        }
+        int k = text.lastIndexOf("[[KNOWLEDGE:");
+        if (k >= 0) {
+            return text.substring(0, k).trim();
+        }
+        if (text.startsWith("[[FINISH]]")) {
+            return "";
+        }
+        return text.trim();
+    }
+
+    private void logFollowupFailure(
+            String traceId, Long userId, Long sessionId, LlmProvider provider,
+            long t0, Exception ex, boolean streaming) {
+        aiCallLogService.record(AiCallLogService.AiCallRecord.builder()
+                .traceId(traceId)
+                .userId(userId)
+                .sessionId(sessionId)
+                .scene("interview_followup")
+                .provider(provider.name())
+                .model(provider.name())
+                .templateVersion(streaming ? "followup-stream-v1" : "followup-v1")
+                .latencyMs((int) (System.currentTimeMillis() - t0))
+                .success(false)
+                .schemaOk(false)
+                .degraded(true)
+                .errorMessage(ex.getMessage())
+                .build());
     }
 
     private JsonNode parseFollowupJson(String raw) throws Exception {
@@ -324,7 +443,7 @@ public class InterviewService {
         return node;
     }
 
-    /** 按词块推送 delta，避免逐字假流；仍非模型真流式 */
+    /** 题库降级：按词块推送 delta */
     private void publishQuestionDeltas(Long sessionId, String followup) {
         if (!StringUtils.hasText(followup)) {
             return;
@@ -535,9 +654,34 @@ public class InterviewService {
             try {
                 eventHub.publish(sessionId, "progress", Map.of(
                         "stage", "model",
-                        "message", "模型调用中（第 " + (attempt + 1) + " 次）…",
+                        "message", "模型评分流式生成中（第 " + (attempt + 1) + " 次）…",
                         "attempt", attempt + 1));
-                String raw = provider.complete(system, userPrompt);
+                StringBuilder streamed = new StringBuilder();
+                final int[] lastEmit = {0};
+                String raw = provider.streamComplete(system, userPrompt, chunk -> {
+                    if (chunk == null || chunk.isEmpty()) {
+                        return;
+                    }
+                    streamed.append(chunk);
+                    int n = streamed.length();
+                    if (n - lastEmit[0] < 48 && n < 120) {
+                        return;
+                    }
+                    lastEmit[0] = n;
+                    String preview = streamed.toString();
+                    if (preview.length() > 1200) {
+                        preview = preview.substring(0, 1200) + "\n…";
+                    }
+                    eventHub.publish(sessionId, "progress", Map.of(
+                            "stage", "model_stream",
+                            "message", "报告生成中… " + n + " 字符",
+                            "chars", n,
+                            "preview", preview,
+                            "attempt", attempt + 1));
+                });
+                if (!StringUtils.hasText(raw)) {
+                    raw = streamed.toString();
+                }
                 node = reportSchemaValidator.parseAndValidate(raw);
                 int pt = estimateTokens(system + userPrompt);
                 int ct = estimateTokens(raw);

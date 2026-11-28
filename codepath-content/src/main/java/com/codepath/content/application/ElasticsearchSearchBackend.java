@@ -10,7 +10,7 @@ import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -30,10 +30,10 @@ import lombok.Builder;
 import lombok.Data;
 
 /**
- * 可选 Elasticsearch 后端；失败时由 SearchService 降级 LIKE。
+ * 可选 Elasticsearch 后端；backend=elasticsearch|auto 时注册，失败由 SearchService 降级 LIKE。
  */
 @Component
-@ConditionalOnProperty(prefix = "codepath.search", name = "backend", havingValue = "elasticsearch")
+@ConditionalOnExpression("!'like'.equalsIgnoreCase('${codepath.search.backend:auto}')")
 public class ElasticsearchSearchBackend {
 
     private static final Logger log = LoggerFactory.getLogger(ElasticsearchSearchBackend.class);

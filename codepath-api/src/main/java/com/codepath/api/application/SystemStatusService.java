@@ -7,6 +7,7 @@ import com.codepath.api.config.CodepathProperties;
 import com.codepath.content.application.SearchService;
 import com.codepath.judge.application.JudgeService;
 import com.codepath.judge.application.JudgeTaskDispatcher;
+import com.codepath.judge.sandbox.SandboxExecutorConfig;
 import lombok.Builder;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
@@ -74,20 +75,31 @@ public class SystemStatusService {
         return judgeTaskDispatcher.stats();
     }
 
-    @Value("${codepath.judge.executor:mock}")
+    @Value("${codepath.judge.executor:auto}")
     private String judgeExecutor;
 
     @Value("${codepath.judge.sandbox.image:codepath/sandbox:0.1}")
     private String sandboxImage;
 
     private Map<String, Object> sandboxStats() {
-        Map<String, Object> m = new LinkedHashMap<>();
+        Map<String, Object> m = new LinkedHashMap<>(SandboxExecutorConfig.SandboxRuntimeStatusHolder.asMap());
         m.put("executor", judgeService.sandboxName());
-        m.put("configured", judgeExecutor);
-        m.put("image", sandboxImage);
-        m.put("note", "docker".equalsIgnoreCase(judgeExecutor)
-                ? "Docker Linux 沙箱：无网络 / 内存与 CPU 限制 / 只读 rootfs"
-                : "当前为 mock 模拟；设 CODEPATH_JUDGE_EXECUTOR=docker 启用沙箱");
+        if (!m.containsKey("configured")) {
+            m.put("configured", judgeExecutor);
+        }
+        if (!m.containsKey("image")) {
+            m.put("image", sandboxImage);
+        }
+        String active = String.valueOf(m.getOrDefault("active", judgeService.sandboxName()));
+        boolean degraded = Boolean.TRUE.equals(m.get("degraded"));
+        if ("docker".equalsIgnoreCase(active) && !degraded) {
+            m.put("note", "Docker Linux 沙箱：无网络 / 内存与 CPU 限制 / 只读 rootfs");
+        } else if (degraded) {
+            m.put("note", "已降级 mock：" + m.getOrDefault("reason", "Docker 不可用")
+                    + "。构建镜像：deploy/docker/sandbox");
+        } else {
+            m.put("note", "显式 mock；可用 CODEPATH_JUDGE_EXECUTOR=auto|docker");
+        }
         return m;
     }
 

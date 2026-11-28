@@ -3,8 +3,6 @@ package com.codepath.judge.sandbox;
 import com.codepath.judge.api.JudgeDtos;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -22,24 +20,26 @@ import java.util.stream.Stream;
  * 需预先构建镜像：deploy/docker/sandbox（默认 codepath/sandbox:0.1）。
  */
 @Slf4j
-@Component
-@ConditionalOnProperty(prefix = "codepath.judge", name = "executor", havingValue = "docker")
 public class DockerSandboxExecutor implements SandboxExecutor {
 
-    @Value("${codepath.judge.sandbox.image:codepath/sandbox:0.1}")
-    private String image;
+    private final String image;
+    private final String dockerBin;
+    private final String workDirConfig;
+    private final String seccompProfile;
+    private final boolean nsjailEnabled;
 
-    @Value("${codepath.judge.sandbox.docker-bin:docker}")
-    private String dockerBin;
-
-    @Value("${codepath.judge.sandbox.work-dir:}")
-    private String workDirConfig;
-
-    @Value("${codepath.judge.sandbox.seccomp-profile:}")
-    private String seccompProfile;
-
-    @Value("${codepath.judge.sandbox.nsjail:true}")
-    private boolean nsjailEnabled;
+    public DockerSandboxExecutor(
+            @Value("${codepath.judge.sandbox.image:codepath/sandbox:0.1}") String image,
+            @Value("${codepath.judge.sandbox.docker-bin:docker}") String dockerBin,
+            @Value("${codepath.judge.sandbox.work-dir:}") String workDirConfig,
+            @Value("${codepath.judge.sandbox.seccomp-profile:}") String seccompProfile,
+            @Value("${codepath.judge.sandbox.nsjail:true}") boolean nsjailEnabled) {
+        this.image = image;
+        this.dockerBin = dockerBin;
+        this.workDirConfig = workDirConfig;
+        this.seccompProfile = seccompProfile;
+        this.nsjailEnabled = nsjailEnabled;
+    }
 
     @Override
     public String name() {

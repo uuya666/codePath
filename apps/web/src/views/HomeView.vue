@@ -474,22 +474,22 @@ onMounted(async () => {
 
 <style scoped>
 .hp {
-  --hp-bg: #fbfbfd;
-  --hp-ink: #0d1017;
-  --hp-ink2: #39404e;
-  --hp-muted: #6a7180;
-  --hp-faint: #8d94a3;
-  --hp-line: #e8eaf0;
-  --hp-line2: #f1f3f7;
-  --hp-card: #fff;
-  --hp-brand: #1677ff;
-  --hp-brand-ink: #0958d9;
-  --hp-brand-soft: #eef2fe;
-  --hp-violet: #7268d8;
-  --hp-cyan: #38a5b8;
-  --hp-rose: #e2668f;
-  --hp-sans: "Plus Jakarta Sans", -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-  --hp-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  --hp-bg: var(--bg);
+  --hp-ink: var(--ink);
+  --hp-ink2: var(--ink2);
+  --hp-muted: var(--muted);
+  --hp-faint: var(--faint);
+  --hp-line: var(--line);
+  --hp-line2: var(--line-soft);
+  --hp-card: var(--panel);
+  --hp-brand: var(--brand);
+  --hp-brand-ink: var(--brand-ink);
+  --hp-brand-soft: var(--brand-soft);
+  --hp-violet: var(--violet);
+  --hp-cyan: var(--cyan);
+  --hp-rose: var(--rose);
+  --hp-sans: var(--font-sans);
+  --hp-mono: var(--font-mono);
   --hp-r: 12px;
   --hp-r-sm: 9px;
 
@@ -522,14 +522,14 @@ onMounted(async () => {
   padding: 0 12px;
   border: 1px solid var(--hp-line);
   border-radius: 7px;
-  background: #fff;
+  background: var(--hp-card);
   color: var(--hp-ink2);
   font-size: 12px;
   cursor: pointer;
   transition: background 140ms ease, border-color 140ms ease;
 }
 .hp .retry:hover {
-  background: #fcfcfe;
+  background: var(--hp-line2);
   border-color: #d4d8e1;
 }
 .hp :is(a, button):focus-visible {
@@ -574,7 +574,7 @@ onMounted(async () => {
   margin-bottom: 20px;
   border: 1px solid var(--hp-line);
   border-radius: 999px;
-  background: #fff;
+  background: var(--hp-card);
   font-size: 11.5px;
   color: var(--hp-ink2);
   letter-spacing: 0.01em;
@@ -626,7 +626,7 @@ onMounted(async () => {
   max-width: 520px;
   height: 52px;
   padding: 0 8px 0 16px;
-  background: #fff;
+  background: var(--hp-card);
   border: 1px solid var(--hp-line);
   border-radius: 13px;
   box-shadow: 0 1px 2px rgba(16, 20, 30, 0.04), 0 12px 28px -18px rgba(16, 20, 30, 0.22);
@@ -686,14 +686,14 @@ onMounted(async () => {
   padding: 3px 10px;
   border: 1px solid var(--hp-line);
   border-radius: 999px;
-  background: #fff;
+  background: var(--hp-card);
   color: var(--hp-ink2);
   font-size: 12px;
   cursor: pointer;
   transition: background 140ms ease, border-color 140ms ease;
 }
 .hp .hot-pill:hover {
-  background: #fcfcfe;
+  background: var(--hp-line2);
   border-color: #d4d8e1;
 }
 
@@ -707,7 +707,7 @@ onMounted(async () => {
   border-radius: 24px;
   overflow: hidden;
   isolation: isolate;
-  background: #fff;
+  background: var(--hp-card);
   box-shadow: 0 1px 2px rgba(16, 20, 30, 0.05), 0 30px 60px -34px rgba(48, 40, 110, 0.42);
 }
 .hp .visual::before {
@@ -770,7 +770,7 @@ onMounted(async () => {
   padding: 3px;
   border: 1px solid rgba(255, 255, 255, 0.9);
   border-radius: 7px;
-  background: #fff;
+  background: var(--hp-card);
 }
 .hp .float .lg-sm img {
   object-fit: contain;
@@ -901,7 +901,7 @@ onMounted(async () => {
   padding: 16px 15px 15px;
   border: 1px solid var(--hp-line);
   border-radius: var(--hp-r);
-  background: #fff;
+  background: var(--hp-card);
   color: var(--hp-ink);
   text-decoration: none;
   overflow: hidden;
@@ -1063,7 +1063,7 @@ onMounted(async () => {
   padding: 1px 6px;
   border: 1px solid var(--hp-line);
   border-radius: 5px;
-  background: #fcfcfe;
+  background: var(--hp-line2);
   font-family: var(--hp-mono);
   font-size: 10.5px;
   color: var(--hp-ink2);
@@ -1168,7 +1168,7 @@ onMounted(async () => {
   height: 40px;
   padding: 0 18px;
   border-radius: 10px;
-  background: #fff;
+  background: var(--hp-card);
   color: #0a0c12;
   font-size: 13.5px;
   font-weight: 600;

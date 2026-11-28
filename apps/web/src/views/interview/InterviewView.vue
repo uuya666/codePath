@@ -17,14 +17,21 @@
         <h2>开始一场面试</h2>
         <span class="tag plain">未登录不可开始</span>
       </div>
+      <div v-if="error" class="notice notice--err">
+        <div class="err-row">
+          <span>{{ error }}</span>
+          <button class="btn ghost sm" type="button" @click="error = ''">知道了</button>
+        </div>
+      </div>
+      <p v-if="starting" class="empty setup-loading">正在创建会话并出题…</p>
       <div class="fields">
         <label class="field">
           <span>岗位方向</span>
-          <input class="input" v-model="form.targetRole" placeholder="如：Java 后端" />
+          <input class="input" v-model="form.targetRole" placeholder="如：Java 后端" :disabled="starting" />
         </label>
         <label class="field">
           <span>难度</span>
-          <select class="select" v-model="form.difficulty">
+          <select class="select" v-model="form.difficulty" :disabled="starting">
             <option value="EASY">简单</option>
             <option value="MEDIUM">中等</option>
             <option value="HARD">困难</option>
@@ -32,11 +39,11 @@
         </label>
         <label class="field wide">
           <span>面试主题</span>
-          <input class="input" v-model="form.topic" placeholder="如：面向对象与分层" />
+          <input class="input" v-model="form.topic" placeholder="如：面向对象与分层" :disabled="starting" />
         </label>
         <label class="field wide">
           <span>面试官角色</span>
-          <select class="select" v-model="form.persona">
+          <select class="select" v-model="form.persona" :disabled="starting">
             <option value="tech">技术面试官</option>
             <option value="hr">HR 面试官</option>
             <option value="manager">业务/团队负责人</option>
@@ -66,6 +73,10 @@
 
       <section class="panel qa">
         <div v-if="streamHint" class="stream">{{ streamHint }}</div>
+        <details v-if="reportPreview" class="report-preview" open>
+          <summary class="muted">报告 JSON 预览（生成中）</summary>
+          <pre class="mono pre">{{ reportPreview }}</pre>
+        </details>
         <div v-if="liveQuestion || session.currentQuestion" class="q">
           <div class="q-head">
             <span class="who">面试官</span>
@@ -110,7 +121,12 @@
         </template>
 
         <p v-if="voiceHint" class="hint">{{ voiceHint }}</p>
-        <div v-if="error" class="notice notice--err">{{ error }}</div>
+        <div v-if="error" class="notice notice--err">
+          <div class="err-row">
+            <span>{{ error }}</span>
+            <button class="btn ghost sm" type="button" @click="error = ''">知道了</button>
+          </div>
+        </div>
       </section>
 
       <!-- 报告 -->
@@ -139,11 +155,17 @@
         <div class="report-grid">
           <div class="rep-block">
             <h3>证据</h3>
-            <p class="mono pre">{{ session.report.evidenceJson }}</p>
+            <ul v-if="evidenceItems.length" class="rep-list">
+              <li v-for="(e, i) in evidenceItems" :key="'e'+i">{{ e }}</li>
+            </ul>
+            <p v-else class="mono pre">{{ session.report.evidenceJson }}</p>
           </div>
           <div class="rep-block">
             <h3>建议</h3>
-            <p class="mono pre">{{ session.report.suggestionsJson }}</p>
+            <ul v-if="suggestionItems.length" class="rep-list">
+              <li v-for="(s, i) in suggestionItems" :key="'s'+i">{{ s }}</li>
+            </ul>
+            <p v-else class="mono pre">{{ session.report.suggestionsJson }}</p>
           </div>
         </div>
 
@@ -185,7 +207,7 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, onUnmounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onUnmounted, reactive, ref, watch } from 'vue'
 import type { ECharts } from 'echarts'
 import { createLiveVoice } from '../../composables/useLiveVoice'
 import { createInterviewRtc } from '../../composables/useInterviewRtc'
@@ -207,7 +229,23 @@ const sending = ref(false)
 const finishing = ref(false)
 const exporting = ref(false)
 const exportHint = ref('')
+const reportPreview = ref('')
 const error = ref('')
+
+function parseJsonList(raw: unknown): string[] {
+  if (Array.isArray(raw)) {
+    return raw.map((x) => String(x)).filter(Boolean)
+  }
+  if (typeof raw !== 'string' || !raw.trim()) return []
+  try {
+    const v = JSON.parse(raw)
+    if (Array.isArray(v)) return v.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).filter(Boolean)
+  } catch { /* ignore */ }
+  return []
+}
+
+const evidenceItems = computed(() => parseJsonList(session.value?.report?.evidenceJson))
+const suggestionItems = computed(() => parseJsonList(session.value?.report?.suggestionsJson))
 const streamHint = ref('')
 const liveQuestion = ref('')
 const voiceHint = ref('')
@@ -337,7 +375,14 @@ function openSse(sessionId: number) {
   es.addEventListener('progress', (ev) => {
     try {
       const data = JSON.parse((ev as MessageEvent).data)
-      streamHint.value = data.message || '处理中…'
+      if (data.stage === 'model_stream') {
+        streamHint.value = data.message || `报告生成中… ${data.chars || ''} 字符`
+        if (typeof data.preview === 'string' && data.preview) {
+          reportPreview.value = data.preview
+        }
+      } else {
+        streamHint.value = data.message || '处理中…'
+      }
     } catch { /* ignore */ }
   })
   es.addEventListener('delta', (ev) => {
@@ -376,6 +421,7 @@ function openSse(sessionId: number) {
       session.value = data
       liveQuestion.value = ''
       streamHint.value = ''
+      reportPreview.value = ''
       finishing.value = false
     } catch { /* ignore */ }
   })
@@ -626,10 +672,12 @@ async function finish() {
   finishing.value = true
   error.value = ''
   streamHint.value = '正在生成报告…'
+  reportPreview.value = ''
   try {
     const { data } = await http.post(`/interviews/${session.value.sessionId}/finish`)
     session.value = data
     streamHint.value = ''
+    reportPreview.value = ''
   } catch (e: any) {
     error.value = e?.message || '报告生成失败，请稍后重试'
   } finally {
@@ -672,6 +720,14 @@ onUnmounted(() => {
   font-style: italic;
 }
 .setup { padding: 18px 20px 20px; }
+.setup-loading { margin: 0 0 12px; }
+.err-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .field > span { font-size: 12.5px; font-weight: 600; color: var(--ink2); }
 .field.wide { grid-column: 1 / -1; }
@@ -705,6 +761,24 @@ onUnmounted(() => {
   border-radius: 50%;
   background: linear-gradient(135deg, var(--violet), var(--cyan));
 }
+.report-preview {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 8px);
+  padding: 8px 10px;
+  background: #fcfcfe;
+}
+.report-preview summary { cursor: pointer; font-size: 12.5px; margin-bottom: 6px; }
+.report-preview pre {
+  margin: 0;
+  max-height: 220px;
+  overflow: auto;
+  font-size: 11.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.rep-list { margin: 0; padding-left: 1.1rem; font-size: 13px; line-height: 1.65; color: var(--ink2); }
+.rep-list li { margin: 4px 0; }
 .q { display: grid; gap: 6px; }
 .q-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .q .who { font-size: 11px; letter-spacing: 0.05em; color: var(--faint); }

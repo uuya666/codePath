@@ -15,6 +15,15 @@
 
       <div class="top-actions">
         <RouterLink class="icon-btn" to="/growth" title="成长中心">★</RouterLink>
+        <button
+          type="button"
+          class="icon-btn theme-toggle"
+          :title="theme.label"
+          :aria-label="theme.label"
+          @click="theme.toggle()"
+        >
+          <span aria-hidden="true">{{ theme.isDark ? '☀' : '☾' }}</span>
+        </button>
         <template v-if="auth.token">
           <span class="top-user">{{ auth.displayName }}</span>
           <button type="button" class="btn ghost" @click="auth.logout()">退出</button>
@@ -62,8 +71,10 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import HomeFooter from './components/home/HomeFooter.vue'
 import { useAuthStore } from './stores/auth'
+import { useThemeStore } from './stores/theme'
 
 const auth = useAuthStore()
+const theme = useThemeStore()
 const router = useRouter()
 const route = useRoute()
 const q = ref('')

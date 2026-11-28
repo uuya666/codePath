@@ -29,6 +29,11 @@
       <button class="btn ghost sm drawer-toggle" type="button" @click="drawerOpen = !drawerOpen">目录</button>
 
       <p v-if="loading" class="empty">正文加载中…</p>
+      <div v-else-if="notFound" class="panel not-found">
+        <h1>章节不存在</h1>
+        <p class="sub">课程或章节链接可能无效，或尚未发布。</p>
+        <RouterLink class="btn ghost" to="/learn">返回学习站</RouterLink>
+      </div>
       <div v-else-if="error" class="notice notice--err">
         <div class="row">
           <span>{{ error }}</span>
@@ -194,10 +199,18 @@ const route = useRoute()
 const auth = useAuthStore()
 const lesson = ref<LessonDetail | null>(null)
 const loading = ref(false)
+const notFound = ref(false)
 const error = ref('')
 const catalogError = ref('')
 const completing = ref(false)
 const drawerOpen = ref(false)
+
+function isNotFoundError(e: any) {
+  const status = e?.response?.status ?? e?.status
+  if (status === 404) return true
+  const msg = String(e?.message || '')
+  return /不存在|未找到|not\s*found/i.test(msg)
+}
 
 const question = ref('')
 const asking = ref(false)
@@ -250,17 +263,30 @@ function simpleTable(md: string) {
 async function reload() {
   loading.value = true
   error.value = ''
+  notFound.value = false
   catalogError.value = ''
+  lesson.value = null
   askResult.value = null
   askError.value = ''
   question.value = ''
   cancelEdit()
   try {
-    lesson.value = await fetchLesson(courseSlug.value, lessonSlug.value)
+    const data = await fetchLesson(courseSlug.value, lessonSlug.value)
+    if (!data) {
+      notFound.value = true
+      catalogError.value = '目录不可用'
+      return
+    }
+    lesson.value = data
     await loadNotes()
   } catch (e: any) {
-    error.value = e?.message || '正文加载失败'
-    catalogError.value = '目录加载失败'
+    if (isNotFoundError(e)) {
+      notFound.value = true
+      catalogError.value = '目录不可用'
+    } else {
+      error.value = e?.message || '正文加载失败'
+      catalogError.value = '目录加载失败'
+    }
   } finally {
     loading.value = false
   }
@@ -364,6 +390,23 @@ watch(() => [courseSlug.value, lessonSlug.value], reload, { immediate: true })
 </script>
 
 <style scoped>
+.not-found {
+  padding: 28px 24px;
+  text-align: center;
+  max-width: 420px;
+  margin: 24px auto;
+}
+.not-found h1 {
+  margin: 0 0 8px;
+  font-size: 22px;
+  letter-spacing: -0.4px;
+}
+.not-found .sub {
+  margin: 0 0 18px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
 .back {
   display: inline-flex;
   align-items: center;

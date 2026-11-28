@@ -3,11 +3,12 @@
     <h2 style="font-family:var(--serif);margin-top:0">数据保留</h2>
     <p class="muted">对齐 mvp-defaults：面试对话 90 天、报告 365 天、简历/JD 30 天</p>
     <div class="toolbar">
-      <button class="btn ghost" @click="load">刷新状态</button>
-      <button class="btn" :disabled="running" @click="runCleanup">立即清理</button>
+      <button class="btn ghost" :disabled="loading || running" @click="load">刷新状态</button>
+      <button class="btn" :disabled="running || loading" @click="runCleanup">立即清理</button>
     </div>
     <p v-if="error" class="err">{{ error }}</p>
-    <div v-if="status" class="panel">
+    <p v-if="loading" class="muted">加载中…</p>
+    <div v-else-if="status" class="panel">
       <p><strong>上次执行</strong>：{{ status.ranAt || '尚未执行' }}</p>
       <p class="muted">消息截止：{{ status.messageCutoff }}</p>
       <p class="muted">报告截止：{{ status.reportCutoff }}</p>
@@ -36,14 +37,18 @@ import { http } from '../api'
 const status = ref<any>(null)
 const error = ref('')
 const running = ref(false)
+const loading = ref(false)
 
 async function load() {
   error.value = ''
+  loading.value = true
   try {
     const { data } = await http.get('/admin/retention/status')
     status.value = data
   } catch (e: any) {
     error.value = e?.message || '加载失败'
+  } finally {
+    loading.value = false
   }
 }
 

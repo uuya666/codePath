@@ -125,6 +125,106 @@ class MvpApiTest {
                 .andExpect(jsonPath("$.data.problems", hasSize(greaterThanOrEqualTo(1))));
     }
 
+    /** 登录 → 学/练/面旁路：赛、社区、成长、简历/JD、检索 */
+    @Test
+    void platformJourneySmoke() throws Exception {
+        String token = login("demo", "demo123");
+
+        mockMvc.perform(get("/api/v1/courses").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(greaterThanOrEqualTo(1)));
+
+        mockMvc.perform(get("/api/v1/problems"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(greaterThanOrEqualTo(1))));
+
+        mockMvc.perform(get("/api/v1/search").param("q", "Java"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0));
+
+        mockMvc.perform(get("/api/v1/contests"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(greaterThanOrEqualTo(1))));
+
+        mockMvc.perform(get("/api/v1/contests/demo-warmup").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.slug").value("demo-warmup"));
+
+        mockMvc.perform(post("/api/v1/contests/demo-warmup/register")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.registered").value(true));
+
+        mockMvc.perform(get("/api/v1/contests/demo-warmup/standings").param("limit", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0));
+
+        mockMvc.perform(get("/api/v1/community/posts").param("limit", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(greaterThanOrEqualTo(1))));
+
+        MvcResult post = mockMvc.perform(post("/api/v1/community/posts")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"冒烟帖\",\"body\":\"journey smoke\",\"categoryCode\":\"backend\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").isNumber())
+                .andReturn();
+        long postId = extractLong(post.getResponse().getContentAsString(), "id");
+
+        mockMvc.perform(get("/api/v1/community/posts/" + postId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.title").value("冒烟帖"));
+
+        mockMvc.perform(post("/api/v1/community/posts/" + postId + "/comments")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"body\":\"冒烟评论\"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/growth/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0));
+
+        mockMvc.perform(get("/api/v1/growth/leaderboard").param("type", "points").param("limit", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").isArray());
+
+        MvcResult checkin = mockMvc.perform(post("/api/v1/growth/checkin")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn();
+        String checkinBody = checkin.getResponse().getContentAsString();
+        if (!(checkinBody.contains("\"code\":0") || checkinBody.contains("今日已打卡"))) {
+            throw new AssertionError("unexpected checkin response: " + checkinBody);
+        }
+
+        mockMvc.perform(post("/api/v1/resumes")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"冒烟简历\",\"content\":\"Java Spring Boot\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0));
+
+        mockMvc.perform(get("/api/v1/resumes").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(greaterThanOrEqualTo(1))));
+
+        mockMvc.perform(post("/api/v1/jds")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"冒烟 JD\",\"content\":\"需要 Java 与 Spring\"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/jds").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(greaterThanOrEqualTo(1))));
+
+        mockMvc.perform(get("/api/v1/training/dashboard").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").isMap());
+    }
+
     @Test
     void adminDashboardOverview() throws Exception {
         String adminToken = login("admin", "admin123");

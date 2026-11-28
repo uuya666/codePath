@@ -15,25 +15,25 @@
           <b>内容</b>
           <RouterLink to="/learn">课程中心</RouterLink>
           <RouterLink to="/problems">题库</RouterLink>
-          <RouterLink to="/learn">知识图谱</RouterLink>
-          <RouterLink to="/community">社区</RouterLink>
+          <RouterLink to="/contests">比赛</RouterLink>
+          <RouterLink to="/search">知识检索</RouterLink>
         </nav>
 
         <nav class="hf-col" aria-label="产品">
           <b>产品</b>
           <RouterLink to="/path">学习路径</RouterLink>
-          <RouterLink to="/search">站内检索</RouterLink>
+          <RouterLink to="/interview">模拟面试</RouterLink>
           <RouterLink to="/mistakes">错题本</RouterLink>
           <RouterLink to="/growth">成长</RouterLink>
-          <RouterLink to="/interview">模拟面试</RouterLink>
+          <RouterLink to="/community">社区</RouterLink>
         </nav>
 
-        <nav class="hf-col" aria-label="关于">
-          <b>关于</b>
+        <nav class="hf-col" aria-label="工具">
+          <b>工具</b>
           <RouterLink to="/training">训练反馈</RouterLink>
           <RouterLink to="/resume">简历 / JD</RouterLink>
-          <RouterLink to="/growth">成长记录</RouterLink>
-          <RouterLink to="/community">社区讨论</RouterLink>
+          <RouterLink to="/plan">学习计划</RouterLink>
+          <RouterLink to="/search">站内检索</RouterLink>
         </nav>
       </div>
 
@@ -100,7 +100,7 @@ const totalText = computed(() =>
   border: 1px solid var(--hp-line, #e8eaf0);
   border-radius: 999px;
   padding: 1px 7px;
-  background: #fff;
+  background: var(--hp-card, var(--panel));
   font-variant-numeric: tabular-nums;
 }
 .hf-brand p {

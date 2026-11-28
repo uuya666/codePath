@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -14,7 +15,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 站内检索：可选 Elasticsearch，失败或未启用时降级 MySQL LIKE。
+ * 站内检索：auto/elasticsearch 优先 ES hybrid，失败或 like 时降级 MySQL LIKE。
  */
 @Service
 @RequiredArgsConstructor
@@ -24,6 +25,9 @@ public class SearchService {
 
     private final JdbcTemplate jdbcTemplate;
     private final ObjectProvider<ElasticsearchSearchBackend> elasticsearchProvider;
+
+    @Value("${codepath.search.backend:auto}")
+    private String searchBackend;
 
     public SearchResult search(String q, int limit) {
         String keyword = q == null ? "" : q.trim();
@@ -37,6 +41,9 @@ public class SearchService {
                     .problems(List.of())
                     .build();
         }
+        if (forceLike()) {
+            return searchLike(keyword, lim);
+        }
         ElasticsearchSearchBackend es = elasticsearchProvider.getIfAvailable();
         if (es != null && es.isReady()) {
             try {
@@ -46,6 +53,10 @@ public class SearchService {
             }
         }
         return searchLike(keyword, lim);
+    }
+
+    private boolean forceLike() {
+        return "like".equalsIgnoreCase(searchBackend == null ? "" : searchBackend.trim());
     }
 
     /**
@@ -66,17 +77,24 @@ public class SearchService {
     }
 
     public Map<String, Object> searchBackendStatus() {
+        String configured = searchBackend == null ? "auto" : searchBackend.trim();
         ElasticsearchSearchBackend es = elasticsearchProvider.getIfAvailable();
-        if (es == null) {
+        if (forceLike() || es == null) {
             return Map.of(
                     "backend", "like",
-                    "configured", false,
+                    "configured", configured,
                     "ready", false,
-                    "hint", "设置 CODEPATH_SEARCH_BACKEND=elasticsearch 并启动 ES（compose profile es）");
+                    "hint", forceLike()
+                            ? "显式 LIKE；可用 CODEPATH_SEARCH_BACKEND=auto|elasticsearch"
+                            : "ES 未注册；启动 ES 后设 CODEPATH_SEARCH_BACKEND=auto（compose profile es）");
         }
         Map<String, Object> st = new java.util.LinkedHashMap<>(es.status());
+        st.put("configured", configured);
         st.put("backend", es.isReady() ? "elasticsearch" : "like-fallback");
-        st.put("configured", true);
+        st.put("ready", es.isReady());
+        if (!es.isReady()) {
+            st.put("hint", "ES 未就绪，查询降级 LIKE；检查 " + st.getOrDefault("url", "CODEPATH_ES_URL"));
+        }
         return st;
     }
 

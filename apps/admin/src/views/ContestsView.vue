@@ -3,10 +3,11 @@
     <h2 style="font-family:var(--serif);margin-top:0">比赛</h2>
     <p class="muted">创建草稿比赛并挂题，发布后用户可报名；提交需带 contestId</p>
     <div class="toolbar">
-      <button class="btn ghost" @click="load">刷新</button>
+      <button class="btn ghost" :disabled="loading" @click="load">刷新</button>
     </div>
     <p v-if="error" class="err">{{ error }}</p>
     <p v-if="ok" class="muted">{{ ok }}</p>
+    <p v-if="loading" class="muted">加载中…</p>
 
     <div class="panel">
       <h3 style="margin-top:0">新建草稿</h3>
@@ -22,7 +23,7 @@
       </div>
     </div>
 
-    <div class="panel">
+    <div v-if="!loading" class="panel">
       <table class="table">
         <thead>
           <tr><th>ID</th><th>比赛</th><th>状态</th><th>封榜(分)</th><th>时间</th><th></th></tr>
@@ -52,6 +53,9 @@
               >发布</button>
             </td>
           </tr>
+          <tr v-if="!rows.length">
+            <td colspan="6" class="muted">暂无比赛</td>
+          </tr>
         </tbody>
       </table>
     </div>
@@ -67,6 +71,7 @@ const error = ref('')
 const ok = ref('')
 const busy = ref(false)
 const busyId = ref<number | null>(null)
+const loading = ref(false)
 const form = reactive({
   slug: '',
   title: '',
@@ -79,11 +84,14 @@ const form = reactive({
 
 async function load() {
   error.value = ''
+  loading.value = true
   try {
     const { data } = await http.get('/admin/contests')
     rows.value = data || []
   } catch (e: any) {
     error.value = e?.message || '加载失败'
+  } finally {
+    loading.value = false
   }
 }
 

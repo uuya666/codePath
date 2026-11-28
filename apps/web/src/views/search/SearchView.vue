@@ -24,8 +24,10 @@
     </form>
 
     <div v-if="error" class="notice notice--err">{{ error }}</div>
+    <p v-if="loading" class="muted">搜索中…</p>
+    <p v-else-if="!q.trim() && !result" class="muted">输入关键词开始检索</p>
 
-    <template v-if="result">
+    <template v-if="result && !loading">
       <p v-if="result.backend" class="muted" style="margin:0 0 12px;font-size:12px">
         检索后端：{{ backendLabel(result.backend) }}
       </p>
@@ -86,7 +88,7 @@
       </section>
 
       <p
-        v-if="!result.courses?.length && !result.lessons?.length && !result.problems?.length"
+        v-if="q.trim() && !result.courses?.length && !result.lessons?.length && !result.problems?.length"
         class="empty"
       >无匹配结果，换个关键词试试。</p>
     </template>
@@ -103,11 +105,13 @@ const router = useRouter()
 const q = ref(String(route.query.q || ''))
 const result = ref<any>(null)
 const error = ref('')
+const loading = ref(false)
 
 function backendLabel(b: string) {
   if (b === 'elasticsearch-hybrid') return 'Elasticsearch（关键词 + knn）'
   if (b === 'elasticsearch') return 'Elasticsearch'
   if (b === 'like') return 'MySQL LIKE'
+  if (b === 'none') return '未查询'
   return b
 }
 
@@ -116,14 +120,18 @@ async function load() {
   const query = q.value.trim()
   router.replace({ query: query ? { q: query } : {} })
   if (!query) {
-    result.value = { courses: [], lessons: [], problems: [] }
+    result.value = null
     return
   }
+  loading.value = true
   try {
     const { data } = await http.get('/search', { params: { q: query, limit: 12 } })
     result.value = data
   } catch (e: any) {
     error.value = e?.message || '搜索失败'
+    result.value = null
+  } finally {
+    loading.value = false
   }
 }
 

@@ -10,10 +10,11 @@
         <option value="REJECTED">已驳回</option>
         <option value="PUBLISHED">已发布</option>
       </select>
-      <button class="btn ghost" @click="load">刷新</button>
+      <button class="btn ghost" :disabled="loading" @click="load">刷新</button>
     </div>
     <p v-if="error" class="err">{{ error }}</p>
-    <div class="panel">
+    <p v-if="loading" class="muted">加载中…</p>
+    <div v-else class="panel">
       <table class="table">
         <thead>
           <tr>
@@ -60,6 +61,9 @@
               >下架</button>
               <div v-if="!l.publishable && l.status !== 'PUBLISHED'" class="err" style="font-size:0.8rem;margin-top:0.3rem">元数据不完整</div>
             </td>
+          </tr>
+          <tr v-if="!lessons.length">
+            <td colspan="6" class="muted">暂无章节</td>
           </tr>
         </tbody>
       </table>
@@ -143,6 +147,7 @@ type BlockDraft = {
 const lessons = ref<any[]>([])
 const status = ref('DRAFT')
 const error = ref('')
+const loading = ref(false)
 const busyId = ref<number | null>(null)
 const creating = ref(false)
 const saving = ref(false)
@@ -235,11 +240,14 @@ async function saveEdit() {
 
 async function load() {
   error.value = ''
+  loading.value = true
   try {
     const { data } = await http.get('/admin/lessons', { params: { status: status.value || undefined } })
     lessons.value = data || []
   } catch (e: any) {
     error.value = e?.message || '加载失败'
+  } finally {
+    loading.value = false
   }
 }
 

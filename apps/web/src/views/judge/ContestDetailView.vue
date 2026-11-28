@@ -1,8 +1,19 @@
 <template>
   <div class="page page--narrow">
     <p class="muted"><RouterLink to="/contests">← 比赛列表</RouterLink></p>
-    <p v-if="error" class="notice notice--err">{{ error }}</p>
-    <template v-if="c">
+    <p v-if="loading" class="empty">比赛加载中…</p>
+    <div v-else-if="notFound" class="panel not-found">
+      <h1>比赛不存在</h1>
+      <p class="sub">链接可能无效，或比赛尚未发布。</p>
+      <RouterLink class="btn ghost" to="/contests">返回比赛列表</RouterLink>
+    </div>
+    <div v-else-if="error" class="notice notice--err">
+      <div class="err-row">
+        <span>{{ error }}</span>
+        <button class="btn ghost sm" @click="load">重试</button>
+      </div>
+    </div>
+    <template v-else-if="c">
       <header class="page-head">
         <div>
           <span class="eyebrow">{{ c.status }}</span>
@@ -112,6 +123,8 @@ const auth = useAuthStore()
 const c = ref<any>(null)
 const board = ref<any>(null)
 const error = ref('')
+const loading = ref(false)
+const notFound = ref(false)
 const busy = ref(false)
 const liveFrozen = ref(false)
 const liveHint = ref('')
@@ -209,14 +222,29 @@ function openSse() {
 
 async function load() {
   error.value = ''
+  notFound.value = false
+  loading.value = true
   try {
     const { data } = await http.get(`/contests/${route.params.slug}`)
+    if (!data) {
+      notFound.value = true
+      c.value = null
+      return
+    }
     c.value = data
     liveFrozen.value = !!data.frozen
     await loadStandings()
     openSse()
   } catch (e: any) {
-    error.value = e?.message || '加载失败'
+    const status = e?.response?.status ?? e?.status
+    if (status === 404) {
+      notFound.value = true
+      c.value = null
+    } else {
+      error.value = e?.message || '加载失败'
+    }
+  } finally {
+    loading.value = false
   }
 }
 
@@ -251,6 +279,27 @@ onUnmounted(closeSse)
 </script>
 
 <style scoped>
+.not-found {
+  padding: 28px 24px;
+  text-align: center;
+}
+.not-found h1 {
+  margin: 0 0 8px;
+  font-size: 22px;
+  letter-spacing: -0.4px;
+}
+.not-found .sub {
+  margin: 0 0 18px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.err-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
 .plist { margin: 0; padding-left: 1.1rem; }
 .plist li { margin: 6px 0; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
