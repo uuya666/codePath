@@ -465,6 +465,18 @@ a.avatar { text-decoration: none; }
 /* 顶栏动作区与全局同语汇，唯一差别是 32px 高 */
 .top-actions .btn { --btn-h: 32px; padding: 0 14px; }
 
+/* 顶栏"注册"：StarBorder 星轨描边按钮，尺寸与 hover 区对齐 .btn */
+.top-actions .top-register {
+  --star-border-pad: 0 14px;
+  --star-border-focus: var(--brand);
+  height: 32px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  transition: background-color 160ms var(--ease);
+}
+.top-actions .top-register:hover { background: #161a22; }
+
 /* —— 表单 —— */
 .input, .select, .textarea {
   width: 100%;
@@ -824,4 +836,5 @@ a.avatar { text-decoration: none; }
   .icon-btn.theme-toggle { display: grid; }
   .top-actions { gap: 0.4rem; }
   .top-actions .btn { --btn-h: 32px; padding: 0 11px; }
+  .top-actions .top-register { --star-border-pad: 0 11px; }
 }

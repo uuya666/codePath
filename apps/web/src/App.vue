@@ -21,16 +21,16 @@
 
       <div class="top-actions">
         <RouterLink class="icon-btn" to="/growth" title="成长中心" aria-label="成长中心">
-          <AppIcon name="trend" :size="16" />
+          <AppIcon name="calendar" :size="16" />
         </RouterLink>
         <button
           type="button"
           class="icon-btn theme-toggle"
           :title="theme.label"
           :aria-label="theme.label"
-          @click="theme.toggle()"
+          @click="theme.openPicker()"
         >
-          <span aria-hidden="true">{{ theme.isDark ? '☀' : '☾' }}</span>
+          <AppIcon name="palette" :size="16" />
         </button>
         <template v-if="auth.token">
           <RouterLink class="top-user" to="/account" :title="auth.displayName || '我的资料'">
@@ -41,7 +41,22 @@
         </template>
         <template v-else>
           <RouterLink class="btn ghost" :to="authTo('/login')">登录</RouterLink>
-          <RouterLink class="btn" :to="authTo('/register')">注册</RouterLink>
+          <StarBorder
+            :as="RouterLink"
+            :to="authTo('/register')"
+            class="top-register"
+            theme="dark"
+            background-color="#0d1017"
+            :radius="9"
+            :thickness="1"
+            :bleed="8"
+            :duration="5"
+            :trail-length="0.55"
+            :glow="0.7"
+            hover="lap"
+          >
+            注册
+          </StarBorder>
         </template>
       </div>
     </header>
@@ -73,13 +88,16 @@
     </main>
 
     <HomeFooter v-if="showFooter" />
+    <ThemePicker />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppIcon from './components/AppIcon.vue'
+import StarBorder from './components/StarBorder.vue'
+import ThemePicker from './components/ThemePicker.vue'
 import HomeFooter from './components/home/HomeFooter.vue'
 import { useAuthStore } from './stores/auth'
 import { useFavoritesStore } from './stores/favorites'

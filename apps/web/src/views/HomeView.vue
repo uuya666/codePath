@@ -41,25 +41,10 @@
 
         <div class="visual">
           <IridescenceCanvas variant="hero" />
-          <div v-if="heroCourse" class="float">
-            <div class="cap"><i class="live" aria-hidden="true" />最近更新 · {{ relativeTime(heroCourse.updatedAt) }}</div>
-            <div class="row">
-              <span class="lg-sm">
-                <img
-                  :src="iconSrc(heroCourse.categoryCode)"
-                  :alt="heroCourse.categoryName || '课程'"
-                  width="20"
-                  height="20"
-                  loading="lazy"
-                  decoding="async"
-                />
-              </span>
-              <span class="t">
-                <b>{{ heroCourse.title }}</b>
-                <i>{{ heroCourse.categoryName || '课程' }} · {{ heroCourse.slug }}</i>
-              </span>
-              <span v-if="heroCourse.progressPercent" class="n">{{ heroCourse.progressPercent }}%</span>
-            </div>
+          <div class="float float--quote">
+            <blockquote class="quote">
+              <p>{{ dailyQuote.quote.text }}</p>
+            </blockquote>
           </div>
         </div>
       </div>
@@ -77,31 +62,46 @@
 
     <!-- ③ 按方向浏览 -->
     <section id="cats" class="wrap section">
-      <div class="sec-head">
-        <div>
-          <h2>按方向浏览</h2>
+      <div class="sec-head split">
+        <h2>按方向浏览</h2>
+        <div class="split-side">
           <p>内容域都在这里，每个方向都有配套课程与练习。</p>
+          <RouterLink class="more" to="/learn">
+            全部课程
+            <AppIcon name="arrow-right" :size="14" />
+          </RouterLink>
         </div>
-        <RouterLink class="more" to="/learn">
-          全部课程
-          <AppIcon name="arrow-right" :size="14" />
-        </RouterLink>
       </div>
 
-      <div v-if="categories.length" class="cats">
-        <RouterLink
-          v-for="cat in categories.slice(0, 6)"
-          :key="cat.code"
-          class="cat"
-          :data-cat="cat.code"
-          :to="{ path: '/learn', query: { category: cat.code } }"
+      <div v-if="categories.length" class="wall">
+        <div
+          v-for="(row, i) in wallRows"
+          :key="i"
+          class="marquee"
+          :data-direction="i === 0 ? 'left' : 'right'"
         >
-          <span class="ic">
-            <img :src="iconSrc(cat.code)" :alt="cat.name" width="18" height="18" loading="lazy" decoding="async" />
-          </span>
-          <b>{{ cat.name }}</b>
-          <span class="cnt mono">{{ catCount(cat.code) }}</span>
-        </RouterLink>
+          <div class="track" :style="`--dur: ${i === 0 ? '58s' : '76s'}`">
+            <div v-for="copy in 2" :key="copy" class="half" :aria-hidden="copy === 2 ? 'true' : undefined">
+              <template v-for="(item, k) in row" :key="k">
+                <RouterLink
+                  v-if="item.cat"
+                  class="pill"
+                  :to="{ path: '/learn', query: { category: item.cat.code } }"
+                  :style="`--h: ${hueOf(item.cat.code)}`"
+                >
+                  <span class="mark">
+                    <img :src="iconSrc(item.cat.code)" alt="" width="14" height="14" loading="lazy" decoding="async" />
+                  </span>
+                  <span class="nm">{{ item.cat.name }}</span>
+                </RouterLink>
+                <span v-else class="pill pill--ghost" aria-hidden="true">
+                  <i class="ghost-sq" />
+                  <i class="ghost-bar" />
+                </span>
+              </template>
+            </div>
+          </div>
+        </div>
       </div>
       <p v-else class="empty">分类数据暂不可用，可直接进入课程中心浏览。</p>
     </section>
@@ -155,10 +155,10 @@
 
           <div class="tags">
             <span class="tag">{{ course.categoryName || '课程' }}</span>
-            <span class="tag">{{ difficultyLabel(course.difficulty) }}</span>
+            <span class="tag tag--lv">{{ difficultyLabel(course.difficulty) }}</span>
           </div>
 
-          <div class="meta mono">
+          <div class="meta">
             <span class="st">{{ progressText(course) }}</span>
             <i class="sep" aria-hidden="true" />
             <span>课程</span>
@@ -203,16 +203,6 @@
             </RouterLink>
           </div>
         </div>
-        <div v-if="daily" class="cta-card">
-          <div class="cap"><i class="live" aria-hidden="true" />今日一题</div>
-          <div class="row">
-            <div class="t">
-              <b>{{ daily.title }}</b>
-              <i class="mono">{{ daily.slug }}</i>
-            </div>
-            <span class="diff mono" :data-d="daily ? levelOf(daily.difficulty) : 0">{{ difficultyLabel(daily.difficulty) }}</span>
-          </div>
-        </div>
       </div>
     </section>
 
@@ -229,6 +219,7 @@ import IridescenceCanvas from '../components/home/IridescenceCanvas.vue'
 import { fetchCategories, type Category, type CourseCard } from '../api/content'
 import { http } from '../api/http'
 import { useFavoritesStore } from '../stores/favorites'
+import { dailyQuoteMeta } from '../data/dailyQuotes'
 import { categoryIconSrc } from '../utils/categoryIcons'
 
 interface ProblemBrief {
@@ -236,6 +227,11 @@ interface ProblemBrief {
   slug: string
   title: string
   difficulty: string
+}
+
+/* 方向墙里的一个格子：真实分类，或补位空框 */
+interface WallItem {
+  cat?: Category
 }
 
 const DASH = '—'
@@ -288,19 +284,8 @@ const statItems = computed(() => [
 
 const hotTags = computed(() => categories.value.slice(0, 5).map((c) => c.name))
 
-/* 最近更新的一门课，用于 hero 玻璃卡 */
-const heroCourse = computed<CourseCard | null>(() => {
-  let best: CourseCard | null = null
-  let bestAt = -1
-  for (const course of courses.value) {
-    const t = Date.parse(String(course.updatedAt || ''))
-    if (!Number.isNaN(t) && t > bestAt) {
-      bestAt = t
-      best = course
-    }
-  }
-  return best
-})
+/* Hero 浮卡：按本地日期固定推送一条编程鸡汤 */
+const dailyQuote = dailyQuoteMeta()
 
 /* 本周精选：优先有学习进度的，其次按更新时间倒序 */
 const featured = computed(() =>
@@ -316,19 +301,36 @@ const featured = computed(() =>
 
 const featuredEmpty = computed(() => (loading.value ? '课程加载中…' : '暂无已发布课程，可先去题库练两道。'))
 
-const catCounts = computed(() => {
-  const map: Record<string, number> = {}
-  for (const course of courses.value) {
-    if (!course.categoryCode) continue
-    map[course.categoryCode] = (map[course.categoryCode] || 0) + 1
-  }
-  return map
-})
-
-function catCount(code: string): string {
-  const n = catCounts.value[code]
-  return n ? `${n} 门` : DASH
+/* —— 方向墙：两行跑马灯，分类不足时用空框补足长度 —— */
+const HUES: Record<string, number> = {
+  frontend: 246,
+  backend: 191,
+  interview: 333,
+  api: 155,
+  middleware: 33,
+  ops: 262,
+  testing: 173,
+  ai: 268,
 }
+/* 所有格子等宽等高，空框数量按需补位 */
+const GHOST_COUNT = 5
+
+function hueOf(code?: string | null): number {
+  return (code && HUES[code]) || 220
+}
+
+const wallRows = computed<WallItem[][]>(() => {
+  const list = categories.value
+  if (!list.length) return []
+  const rotate = (offset: number) => {
+    const at = list.length ? offset % list.length : 0
+    return [...list.slice(at), ...list.slice(0, at)]
+  }
+  return [rotate(0), rotate(3)].map((cats) => [
+    ...cats.map((cat) => ({ cat })),
+    ...Array.from({ length: GHOST_COUNT }, () => ({})),
+  ])
+})
 
 function difficultyLabel(value?: string): string {
   const v = (value || '').toUpperCase()
@@ -717,83 +719,35 @@ onMounted(async () => {
   right: 16px;
   bottom: 16px;
   z-index: 2;
-  padding: 13px 14px;
-  border: 1px solid rgba(255, 255, 255, 0.7);
-  border-radius: 15px;
-  background: rgba(255, 255, 255, 0.78);
-  backdrop-filter: blur(18px) saturate(118%);
-  box-shadow: 0 12px 30px -18px rgba(20, 22, 40, 0.45);
+  padding: 16px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(20px) saturate(120%);
+  box-shadow: 0 14px 32px -20px rgba(20, 22, 40, 0.5);
 }
-.hp .float .cap {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin-bottom: 9px;
-  font-size: 11px;
-  color: #4b5160;
-  letter-spacing: 0.02em;
+.hp .float--quote .quote {
+  margin: 0;
+  position: relative;
+  padding-left: 14px;
 }
-.hp .live {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #22a06b;
-  box-shadow: 0 0 0 3px rgba(34, 160, 107, 0.16);
+.hp .float--quote .quote::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 3px;
+  bottom: 3px;
+  width: 3px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--brand), color-mix(in srgb, var(--brand) 35%, #9b8cff));
 }
-.hp .float .row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.hp .float .lg-sm {
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  width: 26px;
-  height: 26px;
-  padding: 3px;
-  border: 1px solid rgba(255, 255, 255, 0.9);
-  border-radius: 7px;
-  background: var(--hp-card);
-}
-.hp .float .lg-sm img {
-  object-fit: contain;
-  display: block;
-}
-.hp .float .t {
-  flex: 1;
-  min-width: 0;
-}
-.hp .float .t b {
-  display: block;
-  font-size: 13px;
+.hp .float--quote .quote p {
+  margin: 0;
+  font-size: 14px;
   font-weight: 600;
-  letter-spacing: -0.1px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.6;
+  letter-spacing: -0.2px;
   color: var(--hp-ink);
-}
-.hp .float .t i {
-  font-style: normal;
-  font-family: var(--hp-mono);
-  font-size: 10.5px;
-  color: #5d6472;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: block;
-}
-.hp .float .n {
-  flex: 0 0 auto;
-  padding: 2px 7px;
-  border: 1px solid rgba(255, 255, 255, 0.9);
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.8);
-  font-family: var(--hp-mono);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  color: #3d4453;
 }
 
 /* ---------------- ② 数据条 ---------------- */
@@ -876,76 +830,150 @@ onMounted(async () => {
   color: var(--hp-brand-ink);
 }
 
-/* ---------------- ③ 分类卡 ---------------- */
-.hp .cats {
+/* ---------------- ③ 方向墙（跑马灯） ---------------- */
+/* 头部：标题靠左、说明与入口右对齐，底部对齐（参考稿版式） */
+.hp .sec-head.split {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: minmax(220px, 0.62fr) minmax(0, 1fr);
+  gap: 36px;
+  align-items: end;
 }
-.hp .cat {
-  --cat: var(--hp-muted);
-  position: relative;
+.hp .split-side {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 16px 15px 15px;
-  border: 1px solid var(--hp-line);
-  border-radius: var(--hp-r);
-  background: var(--hp-card);
-  color: var(--hp-ink);
-  text-decoration: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 20px;
+  text-align: right;
+}
+.hp .split-side p {
+  margin: 0;
+  max-width: 30em;
+}
+
+.hp .wall {
+  position: relative;
+  display: grid;
+  gap: 14px;
+  padding: 4px 0;
+}
+/* 两侧渐隐用背景色渐变兜底：mask-image 在部分软件渲染下不生效 */
+.hp .wall::before,
+.hp .wall::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 56px;
+  z-index: 2;
+  pointer-events: none;
+}
+.hp .wall::before {
+  left: 0;
+  background: linear-gradient(90deg, var(--hp-bg) 0%, rgba(251, 251, 253, 0) 100%);
+}
+.hp .wall::after {
+  right: 0;
+  background: linear-gradient(270deg, var(--hp-bg) 0%, rgba(251, 251, 253, 0) 100%);
+}
+.hp .marquee {
+  display: flex;
   overflow: hidden;
-  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
 }
-.hp .cat:hover {
-  border-color: var(--link-hover-border);
-  transform: translateY(-2px);
-  box-shadow: 0 14px 28px -20px rgba(16, 20, 30, 0.4);
+.hp .track {
+  display: flex;
+  width: max-content;
+  animation: hp-slide var(--dur, 60s) linear infinite;
+  will-change: transform;
 }
-.hp .cat .ic {
+.hp .marquee[data-direction="right"] .track {
+  animation-direction: reverse;
+}
+/* 第二行错开起步位置，两行不会整齐对缝 */
+.hp .marquee:nth-child(2) .track {
+  margin-left: -70px;
+}
+.hp .marquee:hover .track {
+  animation-play-state: paused;
+}
+.hp .half {
+  display: flex;
+}
+@keyframes hp-slide {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-50%, 0, 0); }
+}
+
+.hp .pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 128px;
+  height: 46px;
+  padding: 0 14px;
+  margin-right: 14px;
+  border: 1px solid var(--hp-line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--hp-ink2);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease, color 160ms ease;
+}
+.hp .pill:hover {
+  border-color: #cfd4de;
+  color: var(--hp-ink);
+  box-shadow: 0 2px 8px -4px rgba(16, 20, 30, 0.25);
+}
+.hp .mark {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
-  background: var(--surface-soft);
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: hsl(var(--h, 220) 72% 52% / 0.1);
 }
-.hp .cat .ic img {
+.hp .mark img {
   object-fit: contain;
   display: block;
 }
-.hp .cat b {
-  font-size: 13.5px;
-  font-weight: 600;
+.hp .pill .nm {
   letter-spacing: -0.1px;
-  color: var(--hp-ink);
 }
-.hp .cat .cnt {
-  font-size: 11px;
-  color: var(--hp-muted);
+/* 补位空框：虚线 + 骨架块，不抢真实内容 */
+.hp .pill--ghost {
+  gap: 10px;
+  padding: 0 14px;
+  border-style: dashed;
+  border-color: #ebeef4;
+  background: #fcfcfe;
+  pointer-events: none;
 }
-.hp .cat::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 2px;
-  background: var(--cat);
-  opacity: 0;
-  transition: opacity 200ms ease;
+.hp .ghost-sq {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #f1f3f8;
 }
-.hp .cat:hover::after,
-.hp .cat:focus-visible::after {
-  opacity: 1;
+.hp .ghost-bar {
+  width: 46px;
+  height: 9px;
+  border-radius: 5px;
+  background: #f1f3f8;
 }
-.hp .cat[data-cat="frontend"] { --cat: #5b4bff; }
-.hp .cat[data-cat="backend"] { --cat: #0f9fc0; }
-.hp .cat[data-cat="api"] { --cat: #22a06b; }
-.hp .cat[data-cat="middleware"] { --cat: #e08a1e; }
-.hp .cat[data-cat="ops"] { --cat: #6b46c1; }
-.hp .cat[data-cat="interview"] { --cat: #e0478c; }
-.hp .cat[data-cat="testing"] { --cat: #2f9e8f; }
+@media (prefers-reduced-motion: reduce) {
+  .hp .track {
+    animation: none;
+  }
+  .hp .marquee {
+    overflow-x: auto;
+  }
+}
 
 /* ---------------- ④ 课程卡 ---------------- */
 .hp .grid {
@@ -1045,18 +1073,33 @@ onMounted(async () => {
 .hp .tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
-  margin: 11px 0 2px;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0 2px;
   min-height: 21px;
 }
+/* 标签走正文字体：等宽字体会把中文压成点阵感，字距也被拉散 */
 .hp .tag {
-  padding: 1px 6px;
-  border: 1px solid var(--hp-line);
-  border-radius: 5px;
-  background: var(--hp-line2);
-  font-family: var(--hp-mono);
-  font-size: 10.5px;
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 21px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: #f4f5f9;
+  font-family: var(--hp-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0;
   color: var(--hp-ink2);
+  white-space: nowrap;
+}
+.hp .tag--lv {
+  border-color: #e9ebf2;
+  background: #fff;
+  color: var(--hp-muted);
 }
 .hp .meta {
   display: flex;
@@ -1065,7 +1108,10 @@ onMounted(async () => {
   margin: auto -17px 0;
   padding: 10px 17px;
   border-top: 1px solid var(--hp-line2);
-  font-size: 11.5px;
+  font-family: var(--hp-sans);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
   color: var(--hp-muted);
 }
 .hp .meta .st {
@@ -1186,69 +1232,6 @@ onMounted(async () => {
   background: rgba(255, 255, 255, 0.08);
   color: #fff;
 }
-.hp .cta-card {
-  position: absolute;
-  right: 22px;
-  bottom: 22px;
-  z-index: 2;
-  width: 320px;
-  padding: 13px 14px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 15px;
-  background: rgba(8, 10, 16, 0.55);
-  backdrop-filter: blur(16px) saturate(120%);
-  box-shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.85);
-}
-.hp .cta-card .cap {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin-bottom: 9px;
-  font-size: 11px;
-  color: rgba(255, 255, 255, 0.66);
-  letter-spacing: 0.02em;
-}
-.hp .cta-card .row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.hp .cta-card .t {
-  flex: 1;
-  min-width: 0;
-}
-.hp .cta-card .t b {
-  display: block;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: -0.1px;
-  color: #fff;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.hp .cta-card .t i {
-  display: block;
-  font-style: normal;
-  font-size: 10.5px;
-  color: rgba(255, 255, 255, 0.58);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-/* 深色面板上不用红字表达难度，改用左竖条 */
-.hp .cta-card .diff {
-  flex: 0 0 auto;
-  padding-left: 6px;
-  border-left: 2px solid #58b8ff;
-  font-size: 10.5px;
-  color: #fff;
-  white-space: nowrap;
-}
-.hp .cta-card .diff[data-d="1"] { border-left-color: #4ed3a0; }
-.hp .cta-card .diff[data-d="2"] { border-left-color: #f0bd63; }
-.hp .cta-card .diff[data-d="3"] { border-left-color: #ff8a7a; }
-
 /* ---------------- 响应式 ---------------- */
 @media (max-width: 1180px) {
   .hp .hero-inner {
@@ -1277,20 +1260,25 @@ onMounted(async () => {
     max-width: 360px;
     height: 360px;
   }
-  .hp .cats {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .hp .sec-head.split {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    align-items: start;
+  }
+  .hp .split-side {
+    justify-content: flex-start;
+    gap: 14px;
+    flex-wrap: wrap;
+    text-align: left;
+  }
+  .hp .split-side p {
+    max-width: none;
   }
   .hp .cta {
     grid-template-columns: minmax(0, 1fr);
   }
   .hp .cta-inner {
     max-width: none;
-  }
-  .hp .cta-card {
-    position: static;
-    width: auto;
-    margin: 0 44px 32px;
-    justify-self: start;
   }
 }
 @media (max-width: 900px) {
@@ -1330,9 +1318,6 @@ onMounted(async () => {
   .hp .stat:nth-child(4) {
     padding-top: 22px;
   }
-  .hp .cta-card {
-    margin: 0 22px 26px;
-  }
 }
 @media (max-width: 680px) {
   .hp .wrap {
@@ -1362,8 +1347,8 @@ onMounted(async () => {
   .hp .section {
     padding-top: 44px;
   }
-  .hp .cats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .hp .wall {
+    gap: 10px;
   }
   .hp .grid {
     grid-template-columns: minmax(0, 1fr);
@@ -1376,9 +1361,6 @@ onMounted(async () => {
   }
   .hp .cta h2 {
     font-size: 23px;
-  }
-  .hp .cta-card {
-    margin: 0 22px 22px;
   }
   .hp .float {
     left: 12px;
