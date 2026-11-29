@@ -7,6 +7,7 @@
         <p class="sub">受控流程：出题 → 追问（SSE）→ 结构化报告（模板降级会明确标注）</p>
       </div>
       <div class="page-actions">
+        <button v-if="session" class="btn ghost" type="button" @click="backToSetup">返回列表</button>
         <span class="tag">结构化评分</span>
       </div>
     </header>
@@ -55,6 +56,38 @@
           {{ starting ? '正在出题…' : '开始面试' }}
         </button>
         <p v-if="!auth.token" class="notice notice--warn login-hint">请先登录后再开始面试</p>
+      </div>
+    </section>
+
+    <section v-if="!session && auth.token" class="panel history">
+      <div class="section-head">
+        <h2>历史面试</h2>
+        <button class="btn ghost sm" type="button" :disabled="historyLoading" @click="loadHistory">
+          {{ historyLoading ? '加载中…' : '刷新' }}
+        </button>
+      </div>
+      <p v-if="historyLoading" class="empty">加载历史…</p>
+      <p v-else-if="!history.length" class="empty">暂无历史，开始第一场面试。</p>
+      <div v-else class="hist-list">
+        <button
+          v-for="h in history"
+          :key="h.sessionId"
+          type="button"
+          class="hist-item"
+          :disabled="openingId === h.sessionId"
+          @click="openSession(h.sessionId)"
+        >
+          <div class="hist-top">
+            <b>#{{ h.sessionId }} · {{ h.topic || '未命名主题' }}</b>
+            <span class="tag">{{ h.status }}</span>
+          </div>
+          <p class="hist-meta">
+            {{ h.targetRole || '—' }} · {{ h.difficulty || '—' }}
+            <template v-if="h.hasReport"> · 总分 {{ h.totalScore }}</template>
+            <template v-if="h.templateResult"> · 模板降级</template>
+          </p>
+          <p class="hist-meta mono">{{ h.finishedAt || h.createdAt }}</p>
+        </button>
       </div>
     </section>
 
@@ -207,7 +240,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onUnmounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import type { ECharts } from 'echarts'
 import { createLiveVoice } from '../../composables/useLiveVoice'
 import { createInterviewRtc } from '../../composables/useInterviewRtc'
@@ -231,6 +264,61 @@ const exporting = ref(false)
 const exportHint = ref('')
 const reportPreview = ref('')
 const error = ref('')
+const history = ref<any[]>([])
+const historyLoading = ref(false)
+const openingId = ref<number | null>(null)
+
+async function loadHistory() {
+  if (!auth.token) {
+    history.value = []
+    return
+  }
+  historyLoading.value = true
+  try {
+    const { data } = await http.get('/interviews', { params: { limit: 20 } })
+    history.value = Array.isArray(data) ? data : []
+  } catch {
+    history.value = []
+  } finally {
+    historyLoading.value = false
+  }
+}
+
+async function openSession(id: number) {
+  openingId.value = id
+  error.value = ''
+  try {
+    const { data } = await http.get(`/interviews/${id}`)
+    session.value = data
+    liveQuestion.value = data.currentQuestion || ''
+    if (data.status === 'ACTIVE') {
+      openSse(data.sessionId)
+      if (data.currentQuestion) speakQuestion(data.currentQuestion)
+    } else {
+      closeSse()
+    }
+  } catch (e: any) {
+    error.value = e?.message || '打开会话失败'
+  } finally {
+    openingId.value = null
+  }
+}
+
+function backToSetup() {
+  closeSse()
+  interviewTts.stop()
+  stopServerAudio()
+  void interviewRtc.stop()
+  cleanupMic()
+  session.value = null
+  answer.value = ''
+  liveQuestion.value = ''
+  streamHint.value = ''
+  reportPreview.value = ''
+  exportHint.value = ''
+  error.value = ''
+  void loadHistory()
+}
 
 function parseJsonList(raw: unknown): string[] {
   if (Array.isArray(raw)) {
@@ -485,6 +573,7 @@ async function start() {
     liveQuestion.value = data.currentQuestion || ''
     openSse(data.sessionId)
     if (data.currentQuestion) speakQuestion(data.currentQuestion)
+    void loadHistory()
   } catch (e: any) {
     error.value = e?.message || '无法开始面试，请稍后重试'
   } finally {
@@ -678,6 +767,7 @@ async function finish() {
     session.value = data
     streamHint.value = ''
     reportPreview.value = ''
+    void loadHistory()
   } catch (e: any) {
     error.value = e?.message || '报告生成失败，请稍后重试'
   } finally {
@@ -686,6 +776,7 @@ async function finish() {
 }
 
 watch(() => session.value?.report, () => { void renderChart() })
+onMounted(() => { void loadHistory() })
 onUnmounted(() => {
   closeSse()
   interviewTts.stop()
@@ -728,6 +819,31 @@ onUnmounted(() => {
   gap: 12px;
   flex-wrap: wrap;
 }
+.history { margin-top: 14px; padding: 18px 20px 20px; }
+.hist-list { display: grid; gap: 8px; }
+.hist-item {
+  appearance: none;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted, var(--panel));
+  padding: 12px 14px;
+  cursor: pointer;
+  color: inherit;
+  transition: border-color 160ms var(--ease), background 160ms var(--ease);
+}
+.hist-item:hover { border-color: var(--link-hover-border, var(--line)); background: var(--ghost-hover, var(--line-soft)); }
+.hist-item:disabled { opacity: 0.6; cursor: wait; }
+.hist-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.hist-top b { font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.hist-meta { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .field > span { font-size: 12.5px; font-weight: 600; color: var(--ink2); }
 .field.wide { grid-column: 1 / -1; }
@@ -750,7 +866,7 @@ onUnmounted(() => {
   padding: 0 10px;
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: #fcfcfe;
+  background: var(--surface-muted);
   font-size: 11.5px;
   color: var(--muted);
 }
@@ -765,7 +881,7 @@ onUnmounted(() => {
   border: 1px solid var(--line);
   border-radius: var(--radius-sm, 8px);
   padding: 8px 10px;
-  background: #fcfcfe;
+  background: var(--surface-muted);
 }
 .report-preview summary { cursor: pointer; font-size: 12.5px; margin-bottom: 6px; }
 .report-preview pre {
@@ -813,7 +929,7 @@ onUnmounted(() => {
 .score-chart { height: 210px; margin: 12px 0 18px; }
 
 .report-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.rep-block { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 12px 14px; background: #fcfcfe; }
+.rep-block { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 12px 14px; background: var(--surface-muted); }
 .rep-block h3 { margin: 0 0 6px; font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--faint); font-weight: 600; }
 .rep-block .pre {
   margin: 0;
@@ -833,7 +949,7 @@ onUnmounted(() => {
   padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  background: #fff;
+  background: var(--panel);
 }
 .w-head { display: flex; align-items: baseline; gap: 8px; }
 .w-head b { font-size: 13.5px; font-weight: 600; color: var(--ink); }
@@ -841,7 +957,7 @@ onUnmounted(() => {
 .w-tip { margin: 4px 0 8px; font-size: 12.8px; line-height: 1.7; color: var(--muted); }
 .w-links { display: flex; flex-wrap: wrap; gap: 6px; }
 .w-links .link { transition: border-color 160ms var(--ease), color 160ms var(--ease), background 160ms var(--ease); }
-.w-links .link:hover { border-color: #d8dce6; background: #fbfbfd; color: var(--ink); }
+.w-links .link:hover { border-color: var(--link-hover-border); background: var(--ghost-hover); color: var(--ink); }
 
 @media (max-width: 900px) {
   .fields { grid-template-columns: minmax(0, 1fr); }

@@ -25,9 +25,11 @@
           <span aria-hidden="true">{{ theme.isDark ? '☀' : '☾' }}</span>
         </button>
         <template v-if="auth.token">
-          <span class="top-user">{{ auth.displayName }}</span>
+          <RouterLink class="top-user" to="/account" :title="auth.displayName || '我的资料'">
+            {{ auth.displayName || '账户' }}
+          </RouterLink>
           <button type="button" class="btn ghost" @click="auth.logout()">退出</button>
-          <span class="avatar">{{ initials }}</span>
+          <RouterLink class="avatar" to="/account" :title="'我的资料'">{{ initials }}</RouterLink>
         </template>
         <template v-else>
           <RouterLink class="btn ghost" to="/login">登录</RouterLink>

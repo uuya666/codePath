@@ -21,6 +21,7 @@ Assert-Ok $login "login"
 $token = $login.data.token
 $auth = @{ Authorization = "Bearer $token" }
 
+Assert-Ok (Invoke-RestMethod -Uri "$api/auth/me" -Headers $auth) "auth me"
 Assert-Ok (Invoke-RestMethod -Uri "$api/courses" -Headers $auth) "courses"
 Assert-Ok (Invoke-RestMethod -Uri "$api/problems") "problems"
 Assert-Ok (Invoke-RestMethod -Uri "$api/search?q=Java") "search"
@@ -32,5 +33,6 @@ Assert-Ok (Invoke-RestMethod -Uri "$api/growth/me" -Headers $auth) "growth me"
 Assert-Ok (Invoke-RestMethod -Uri "$api/growth/leaderboard?type=points&limit=5") "growth board"
 Assert-Ok (Invoke-RestMethod -Uri "$api/resumes" -Headers $auth) "resumes"
 Assert-Ok (Invoke-RestMethod -Uri "$api/training/dashboard" -Headers $auth) "training"
+Assert-Ok (Invoke-RestMethod -Uri "$api/interviews?limit=5" -Headers $auth) "interview history"
 
 Write-Host "Smoke passed."

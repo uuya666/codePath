@@ -8,6 +8,7 @@ const router = createRouter({
     { path: '/plan', component: () => import('../views/learning/LearningPlanView.vue') },
     { path: '/login', component: () => import('../views/auth/LoginView.vue') },
     { path: '/register', component: () => import('../views/auth/RegisterView.vue') },
+    { path: '/account', component: () => import('../views/auth/AccountView.vue') },
     { path: '/search', component: () => import('../views/search/SearchView.vue') },
     { path: '/knowledge/:code', component: () => import('../views/knowledge/KnowledgeView.vue') },
     { path: '/learn', component: () => import('../views/learning/CourseCenterView.vue') },

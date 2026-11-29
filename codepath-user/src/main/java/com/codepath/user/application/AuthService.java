@@ -66,12 +66,49 @@ public class AuthService {
         return toAuth(user);
     }
 
+    public AuthDtos.ProfileView me(Long userId) {
+        return toProfile(requireUser(userId));
+    }
+
+    @Transactional
+    public AuthDtos.AuthResponse updateProfile(Long userId, AuthDtos.UpdateProfileRequest req) {
+        User user = requireUser(userId);
+        if (req.getDisplayName() != null && !req.getDisplayName().isBlank()) {
+            user.setDisplayName(req.getDisplayName().trim());
+        }
+        if (req.getTargetRole() != null) {
+            user.setTargetRole(req.getTargetRole().isBlank() ? null : req.getTargetRole().trim());
+        }
+        if (req.getPrepareWeeks() != null) {
+            int weeks = Math.max(1, Math.min(52, req.getPrepareWeeks()));
+            user.setPrepareWeeks(weeks);
+        }
+        user.setUpdatedAt(LocalDateTime.now());
+        userMapper.updateById(user);
+        return toAuth(user);
+    }
+
     public User requireUser(Long userId) {
+        if (userId == null) {
+            throw new BizException(ErrorCode.UNAUTHORIZED);
+        }
         User user = userMapper.selectById(userId);
         if (user == null) {
             throw new BizException(ErrorCode.NOT_FOUND, "用户不存在");
         }
         return user;
+    }
+
+    private AuthDtos.ProfileView toProfile(User user) {
+        return AuthDtos.ProfileView.builder()
+                .userId(user.getId())
+                .username(user.getUsername())
+                .displayName(user.getDisplayName())
+                .role(user.getRole())
+                .targetRole(user.getTargetRole())
+                .prepareWeeks(user.getPrepareWeeks())
+                .learningPathId(user.getLearningPathId())
+                .build();
     }
 
     private AuthDtos.AuthResponse toAuth(User user) {

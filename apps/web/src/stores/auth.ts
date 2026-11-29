@@ -19,6 +19,10 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.setItem(PROFILE_KEY, JSON.stringify({ displayName: payload.displayName, userId: payload.userId }))
   }
 
+  function applySession(data: { token: string; displayName: string; userId: number }) {
+    persist(data)
+  }
+
   async function login(username: string, password: string) {
     const { data } = await http.post('/auth/login', { username, password })
     persist(data)
@@ -43,5 +47,5 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.removeItem(PROFILE_KEY)
   }
 
-  return { token, displayName, userId, login, register, logout }
+  return { token, displayName, userId, login, register, logout, applySession, persist }
 })

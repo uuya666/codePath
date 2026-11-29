@@ -6,7 +6,9 @@ import com.codepath.user.api.AuthDtos;
 import com.codepath.user.application.AuthService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -26,6 +28,16 @@ public class AuthController {
     @PostMapping("/login")
     public ApiResponse<AuthDtos.AuthResponse> login(@Valid @RequestBody AuthDtos.LoginRequest req) {
         return ApiResponse.ok(authService.login(req));
+    }
+
+    @GetMapping("/me")
+    public ApiResponse<AuthDtos.ProfileView> me() {
+        return ApiResponse.ok(authService.me(WebConfig.currentUserId()));
+    }
+
+    @PutMapping("/profile")
+    public ApiResponse<AuthDtos.AuthResponse> updateProfile(@Valid @RequestBody AuthDtos.UpdateProfileRequest req) {
+        return ApiResponse.ok(authService.updateProfile(WebConfig.currentUserId(), req));
     }
 
     @PostMapping("/learning-path")

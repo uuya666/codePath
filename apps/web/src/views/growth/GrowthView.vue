@@ -211,7 +211,7 @@ onMounted(async () => {
   transition: background 160ms var(--ease), color 160ms var(--ease);
 }
 .seg button:hover { color: var(--ink); }
-.seg button.on { background: var(--ink); color: #fff; }
+.seg button.on { background: var(--ink); color: var(--on-ink); }
 
 .board-loading { margin: 0; padding: 22px 16px; text-align: center; }
 .table .right { text-align: right; }

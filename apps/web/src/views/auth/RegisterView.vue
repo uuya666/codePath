@@ -1,7 +1,18 @@
 <template>
   <div class="auth-page">
     <form class="auth-card" @submit.prevent="onSubmit">
-      <img class="mark" src="/favicon.svg" alt="" width="34" height="34" aria-hidden="true" />
+      <div class="auth-top">
+        <img class="mark" src="/favicon.svg" alt="" width="34" height="34" aria-hidden="true" />
+        <button
+          type="button"
+          class="icon-btn"
+          :title="theme.label"
+          :aria-label="theme.label"
+          @click="theme.toggle()"
+        >
+          <span aria-hidden="true">{{ theme.isDark ? '☀' : '☾' }}</span>
+        </button>
+      </div>
       <h1>注册并选择路线</h1>
       <p class="sub">MVP-01：注册登录并选择一条学习路线</p>
 
@@ -39,8 +50,10 @@
 import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../../stores/auth'
+import { useThemeStore } from '../../stores/theme'
 
 const auth = useAuthStore()
+const theme = useThemeStore()
 const router = useRouter()
 const error = ref('')
 const loading = ref(false)
@@ -57,7 +70,7 @@ async function onSubmit() {
   error.value = ''
   try {
     await auth.register(form)
-    router.push('/learn')
+    router.push('/path')
   } catch (e: any) {
     error.value = e?.message || '注册失败'
   } finally {

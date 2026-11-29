@@ -50,4 +50,24 @@ public final class AuthDtos {
         private Integer prepareWeeks;
         private Long learningPathId;
     }
+
+    @Data
+    public static class UpdateProfileRequest {
+        @Size(min = 1, max = 64)
+        private String displayName;
+        private String targetRole;
+        private Integer prepareWeeks;
+    }
+
+    @Data
+    @Builder
+    public static class ProfileView {
+        private Long userId;
+        private String username;
+        private String displayName;
+        private String role;
+        private String targetRole;
+        private Integer prepareWeeks;
+        private Long learningPathId;
+    }
 }

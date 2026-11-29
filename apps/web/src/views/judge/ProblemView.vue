@@ -80,7 +80,16 @@
         <div class="panel history">
           <p v-if="!auth.token" class="empty">登录后可查看本题历史提交</p>
           <ul v-else-if="history.length" class="hist">
-            <li v-for="h in history" :key="h.submissionId">
+            <li
+              v-for="h in history"
+              :key="h.submissionId"
+              class="hist-row"
+              :class="{ on: status?.submissionId === h.submissionId }"
+              role="button"
+              tabindex="0"
+              @click="openSubmission(h.submissionId)"
+              @keydown.enter.prevent="openSubmission(h.submissionId)"
+            >
               <span class="mono id">#{{ h.submissionId }}</span>
               <span class="mono">{{ h.language }}</span>
               <span class="st">{{ h.status }}</span>
@@ -124,6 +133,12 @@
                 <span v-if="c.message" class="err msg">{{ c.message }}</span>
               </li>
             </ul>
+            <div v-if="canAddMistake" class="mistake-act">
+              <button class="btn ghost sm" type="button" :disabled="addingMistake" @click="addMistake">
+                {{ addingMistake ? '加入中…' : (mistakeAdded ? '已加入错题本' : '加入错题本') }}
+              </button>
+              <RouterLink v-if="mistakeAdded" class="btn ghost sm" to="/mistakes">查看错题本 →</RouterLink>
+            </div>
           </template>
         </div>
       </section>
@@ -132,16 +147,23 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useRoute } from 'vue-router'
 import type * as Monaco from 'monaco-editor'
 import type { LanguageMeta, ProblemDetail, SubmissionStatus, SubmissionSummary } from '@codepath/api'
 import { StatusTag } from '@codepath/ui'
 import { api } from '../../api/client'
+import { http } from '../../api/http'
 import { useAuthStore } from '../../stores/auth'
+import { useThemeStore } from '../../stores/theme'
 
 const route = useRoute()
 const auth = useAuthStore()
+const { isDark } = storeToRefs(useThemeStore())
+function monacoTheme() {
+  return isDark.value ? 'vs-dark' : 'vs'
+}
 const problem = ref<ProblemDetail | null>(null)
 const loading = ref(false)
 const notFound = ref(false)
@@ -227,6 +249,33 @@ if __name__ == "__main__":
 const code = ref('')
 const submitting = ref(false)
 const status = ref<SubmissionStatus | null>(null)
+const addingMistake = ref(false)
+const mistakeAdded = ref(false)
+
+const canAddMistake = computed(() => {
+  if (!auth.token || !problem.value || !status.value) return false
+  if (status.value.status !== 'COMPLETED') return false
+  const v = String(status.value.verdictSummary || '')
+  return v !== '' && v !== 'AC'
+})
+
+async function addMistake() {
+  if (!problem.value || !status.value?.submissionId || !canAddMistake.value) return
+  addingMistake.value = true
+  error.value = ''
+  try {
+    await http.post('/mistakes', {
+      problemId: problem.value.id,
+      submissionId: status.value.submissionId,
+      codeHash: null,
+    })
+    mistakeAdded.value = true
+  } catch (e: any) {
+    error.value = e?.message || '加入错题本失败'
+  } finally {
+    addingMistake.value = false
+  }
+}
 const history = ref<SubmissionSummary[]>([])
 let lastSubmitAt = 0
 const editorEl = ref<HTMLElement | null>(null)
@@ -251,7 +300,7 @@ async function ensureEditor() {
     editor = monacoApi.editor.create(editorEl.value, {
       value: code.value,
       language: langMap[language.value] || 'java',
-      theme: 'vs-dark',
+      theme: monacoTheme(),
       automaticLayout: true,
       minimap: { enabled: false },
       fontSize: 14,
@@ -334,6 +383,19 @@ async function loadHistory() {
   }
 }
 
+async function openSubmission(id: number) {
+  if (!auth.token || !id) return
+  error.value = ''
+  mistakeAdded.value = false
+  try {
+    status.value = await api.getSubmission(id)
+    const el = document.querySelector('.result')
+    el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  } catch (e: any) {
+    error.value = e?.message || '加载提交详情失败'
+  }
+}
+
 async function submit() {
   if (!problem.value) return
   const now = Date.now()
@@ -345,6 +407,7 @@ async function submit() {
   code.value = editor?.getValue() || code.value
   submitting.value = true
   error.value = ''
+  mistakeAdded.value = false
   try {
     const contestIdRaw = route.query.contestId
     const contestId = contestIdRaw != null && String(contestIdRaw) !== ''
@@ -419,6 +482,9 @@ function poll(id: number) {
 }
 
 watch(() => route.params.slug, load)
+watch(isDark, () => {
+  monacoApi?.editor.setTheme(monacoTheme())
+})
 onMounted(load)
 onUnmounted(() => {
   stopWatch()
@@ -481,7 +547,7 @@ onUnmounted(() => {
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #fbfbfd;
+  background: var(--bg);
   font-family: var(--font-mono);
   font-size: 12.5px;
   line-height: 1.6;
@@ -497,7 +563,7 @@ onUnmounted(() => {
   flex-wrap: wrap;
   padding: 11px 14px;
   border-bottom: 1px solid var(--line);
-  background: #fcfcfe;
+  background: var(--surface-muted);
 }
 .runbar .lang { width: auto; min-width: 200px; }
 .runbar .hint { margin-left: auto; font-size: 12px; color: var(--faint); }
@@ -510,7 +576,7 @@ onUnmounted(() => {
 .history { padding: 4px 0; }
 .history .empty { padding: 14px 18px; }
 .hist { list-style: none; margin: 0; padding: 0; }
-.hist li {
+.hist li, .hist-row {
   display: flex;
   align-items: baseline;
   gap: 12px;
@@ -519,7 +585,14 @@ onUnmounted(() => {
   font-size: 12.5px;
   color: var(--ink2);
 }
-.hist li:last-child { border-bottom: 0; }
+.hist-row {
+  width: 100%;
+  cursor: pointer;
+  transition: background 140ms var(--ease);
+}
+.hist-row:hover, .hist-row:focus-visible { background: var(--surface-muted, var(--line-soft)); outline: none; }
+.hist-row.on { background: var(--brand-soft, var(--line-soft)); }
+.hist li:last-child, .hist-row:last-child { border-bottom: 0; }
 .hist .id { color: var(--faint); }
 .hist .st { font-weight: 600; color: var(--ink); }
 .hist .time { margin-left: auto; color: var(--faint); }
@@ -547,6 +620,13 @@ onUnmounted(() => {
 }
 .cases .verdict { font-weight: 600; color: var(--ink); }
 .cases .msg { margin-left: auto; }
+.mistake-act {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
 
 @media (max-width: 900px) {
   .samples { grid-template-columns: minmax(0, 1fr); }

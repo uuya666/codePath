@@ -33,7 +33,7 @@
           <RouterLink to="/training">训练反馈</RouterLink>
           <RouterLink to="/resume">简历 / JD</RouterLink>
           <RouterLink to="/plan">学习计划</RouterLink>
-          <RouterLink to="/search">站内检索</RouterLink>
+          <RouterLink to="/account">我的资料</RouterLink>
         </nav>
       </div>
 

@@ -826,6 +826,115 @@ public class InterviewService {
         loadOwnedSession(userId, sessionId);
     }
 
+    /** 当前用户面试历史（新 → 旧） */
+    public List<SessionSummary> listSessions(Long userId, int limit) {
+        if (userId == null) {
+            throw new BizException(ErrorCode.UNAUTHORIZED);
+        }
+        int lim = Math.min(Math.max(limit, 1), 50);
+        return jdbcTemplate.query(
+                """
+                SELECT s.id, s.target_role, s.difficulty, s.topic, s.status, s.created_at, s.finished_at,
+                       r.total_score, r.is_template
+                FROM interview_session s
+                LEFT JOIN interview_report r ON r.session_id = s.id
+                WHERE s.user_id = ?
+                ORDER BY s.id DESC
+                LIMIT ?
+                """,
+                (rs, i) -> SessionSummary.builder()
+                        .sessionId(rs.getLong("id"))
+                        .targetRole(rs.getString("target_role"))
+                        .difficulty(rs.getString("difficulty"))
+                        .topic(rs.getString("topic"))
+                        .status(rs.getString("status"))
+                        .createdAt(rs.getTimestamp("created_at") == null ? null : rs.getTimestamp("created_at").toLocalDateTime().toString())
+                        .finishedAt(rs.getTimestamp("finished_at") == null ? null : rs.getTimestamp("finished_at").toLocalDateTime().toString())
+                        .totalScore(rs.getBigDecimal("total_score"))
+                        .templateResult(rs.getObject("is_template") != null && rs.getBoolean("is_template"))
+                        .hasReport(rs.getObject("total_score") != null)
+                        .build(),
+                userId, lim);
+    }
+
+    /** 打开已有会话：进行中可续答，已完成带回报告 */
+    public SessionView openSession(Long userId, Long sessionId) {
+        Map<String, Object> session = loadOwnedSession(userId, sessionId);
+        String status = String.valueOf(session.get("status"));
+        String persona = extractPersona(session.get("plan_json"));
+        String currentQuestion = loadLastAssistantMessage(sessionId);
+        int remaining = estimateRemaining(session.get("plan_json"), sessionId);
+        SessionView.SessionViewBuilder builder = SessionView.builder()
+                .sessionId(sessionId)
+                .status(status)
+                .currentQuestion(currentQuestion)
+                .remainingQuestions(Math.max(0, remaining))
+                .tokenUsed(intVal(session.get("token_used")))
+                .tokenBudget(intVal(session.get("token_budget")))
+                .persona(persona);
+        if ("COMPLETED".equals(status)) {
+            try {
+                builder.report(getReport(userId, sessionId));
+            } catch (BizException ignored) {
+                /* 报告尚未落库时仍允许打开会话摘要 */
+            }
+        }
+        return builder.build();
+    }
+
+    private String loadLastAssistantMessage(Long sessionId) {
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                """
+                SELECT content FROM interview_message
+                WHERE session_id=? AND role='ASSISTANT'
+                ORDER BY id DESC LIMIT 1
+                """,
+                sessionId);
+        if (rows.isEmpty()) {
+            return null;
+        }
+        Object content = rows.get(0).get("content");
+        return content == null ? null : String.valueOf(content);
+    }
+
+    private int estimateRemaining(Object planJson, Long sessionId) {
+        int planned = 0;
+        try {
+            if (planJson != null && StringUtils.hasText(String.valueOf(planJson))) {
+                JsonNode root = objectMapper.readTree(String.valueOf(planJson));
+                JsonNode qs = root.path("questions");
+                if (qs.isArray()) {
+                    planned = qs.size();
+                } else if (root.path("remaining").isNumber()) {
+                    return Math.max(0, root.path("remaining").asInt());
+                }
+            }
+        } catch (Exception ignored) {
+            /* fall through */
+        }
+        if (planned <= 0) {
+            return 0;
+        }
+        Integer asked = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM interview_message WHERE session_id=? AND role='ASSISTANT'",
+                Integer.class,
+                sessionId);
+        return Math.max(0, planned - (asked == null ? 0 : asked));
+    }
+
+    private String extractPersona(Object planJson) {
+        try {
+            if (planJson == null || !StringUtils.hasText(String.valueOf(planJson))) {
+                return "tech";
+            }
+            JsonNode root = objectMapper.readTree(String.valueOf(planJson));
+            String p = root.path("persona").asText(null);
+            return normalizePersona(p);
+        } catch (Exception e) {
+            return "tech";
+        }
+    }
+
     /** 导出报告到对象存储（MinIO）；未启用时仅返回 JSON 正文 */
     public ExportResult exportReport(Long userId, Long sessionId) {
         ReportView report = getReport(userId, sessionId);
@@ -1078,6 +1187,21 @@ public class InterviewService {
         private String transcript;
         private boolean transcribed;
         private String note;
+    }
+
+    @Data
+    @Builder
+    public static class SessionSummary {
+        private Long sessionId;
+        private String targetRole;
+        private String difficulty;
+        private String topic;
+        private String status;
+        private String createdAt;
+        private String finishedAt;
+        private BigDecimal totalScore;
+        private boolean templateResult;
+        private boolean hasReport;
     }
 
     @Data

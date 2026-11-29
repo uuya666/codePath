@@ -504,7 +504,7 @@ watch(() => [courseSlug.value, lessonSlug.value], reload, { immediate: true })
   margin-bottom: 8px;
   padding: 8px 10px;
   border-radius: 8px;
-  background: #fff8ea;
+  background: var(--warn-soft-bg);
   border: 1px solid #e0c48a;
   color: #5c4518;
   font-size: 12.5px;

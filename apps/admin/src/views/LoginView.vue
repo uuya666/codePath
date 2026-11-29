@@ -1,6 +1,15 @@
 <template>
   <form class="panel form" @submit.prevent="submit">
-    <h2 style="font-family:var(--serif);margin:0">运营后台登录</h2>
+    <div class="head">
+      <h2 style="font-family:var(--serif);margin:0">运营后台登录</h2>
+      <button
+        type="button"
+        class="btn ghost sm"
+        :title="theme.label"
+        :aria-label="theme.label"
+        @click="theme.toggle()"
+      >{{ theme.isDark ? '☀' : '☾' }}</button>
+    </div>
     <p class="muted">演示管理员 admin / admin123</p>
     <input class="input" v-model="username" placeholder="用户名" />
     <input class="input" v-model="password" type="password" placeholder="密码" />
@@ -13,8 +22,10 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { login } from '../api'
+import { useThemeStore } from '../stores/theme'
 
 const router = useRouter()
+const theme = useThemeStore()
 const username = ref('admin')
 const password = ref('admin123')
 const error = ref('')
@@ -33,3 +44,13 @@ async function submit() {
   }
 }
 </script>
+
+<style scoped>
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.btn.sm { padding: 0.3rem 0.55rem; }
+</style>

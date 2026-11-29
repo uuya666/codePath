@@ -153,7 +153,7 @@ onMounted(load)
   margin-bottom: 26px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: #fff;
+  background: var(--panel);
   box-shadow: 0 1px 2px rgba(16, 20, 30, 0.04), 0 12px 28px -22px rgba(16, 20, 30, 0.3);
   transition: border-color 180ms var(--ease), box-shadow 180ms var(--ease);
 }
@@ -185,7 +185,7 @@ onMounted(load)
   transition: transform 180ms var(--ease), box-shadow 180ms var(--ease), border-color 180ms var(--ease);
 }
 .hit:hover {
-  border-color: #d8dce6;
+  border-color: var(--link-hover-border);
   transform: translateY(-2px);
   box-shadow: var(--shadow-md);
   color: inherit;

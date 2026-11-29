@@ -143,7 +143,7 @@ onMounted(load)
 .w-tip { margin: 6px 0 10px; font-size: 12.8px; line-height: 1.72; color: var(--muted); }
 .w-links { display: flex; flex-wrap: wrap; gap: 6px; }
 .w-links .link { transition: border-color 160ms var(--ease), background 160ms var(--ease), color 160ms var(--ease); }
-.w-links .link:hover { border-color: #d8dce6; background: #fbfbfd; color: var(--ink); }
+.w-links .link:hover { border-color: var(--link-hover-border); background: var(--ghost-hover); color: var(--ink); }
 
 .rec-grid {
   display: grid;

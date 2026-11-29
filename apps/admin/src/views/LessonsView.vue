@@ -334,7 +334,7 @@ onMounted(load)
   border-radius: 8px;
   padding: 0.75rem;
   margin-bottom: 0.65rem;
-  background: #fff;
+  background: var(--surface-input);
   display: grid;
   gap: 0.45rem;
 }
