@@ -30,7 +30,22 @@
         </template>
         <template v-else>
           <RouterLink class="btn ghost" to="/login">登录</RouterLink>
-          <RouterLink class="btn" to="/register">注册</RouterLink>
+          <StarBorder
+            :as="RouterLink"
+            to="/register"
+            class="top-register"
+            theme="dark"
+            background-color="#0d1017"
+            :radius="9"
+            :thickness="1"
+            :bleed="8"
+            :duration="5"
+            :trail-length="0.55"
+            :glow="0.7"
+            hover="lap"
+          >
+            注册
+          </StarBorder>
         </template>
       </div>
     </header>
@@ -67,8 +82,9 @@
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppIcon from './components/AppIcon.vue'
+import StarBorder from './components/StarBorder.vue'
 import HomeFooter from './components/home/HomeFooter.vue'
 import { useAuthStore } from './stores/auth'
 
