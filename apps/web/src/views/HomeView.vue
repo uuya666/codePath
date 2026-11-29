@@ -530,7 +530,7 @@ onMounted(async () => {
 }
 .hp .retry:hover {
   background: var(--hp-line2);
-  border-color: #d4d8e1;
+  border-color: var(--ghost-border-hover);
 }
 .hp :is(a, button):focus-visible {
   outline: 2px solid var(--hp-brand);
@@ -694,7 +694,7 @@ onMounted(async () => {
 }
 .hp .hot-pill:hover {
   background: var(--hp-line2);
-  border-color: #d4d8e1;
+  border-color: var(--ghost-border-hover);
 }
 
 /* 虹彩面板：尺寸由 .visual 控制，canvas 由子组件铺满 */
@@ -908,7 +908,7 @@ onMounted(async () => {
   transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
 }
 .hp .cat:hover {
-  border-color: #d8dce6;
+  border-color: var(--link-hover-border);
   transform: translateY(-2px);
   box-shadow: 0 14px 28px -20px rgba(16, 20, 30, 0.4);
 }
@@ -918,7 +918,7 @@ onMounted(async () => {
   width: 32px;
   height: 32px;
   border-radius: 9px;
-  background: #f5f6fa;
+  background: var(--surface-soft);
 }
 .hp .cat .ic img {
   object-fit: contain;
@@ -974,7 +974,7 @@ onMounted(async () => {
   transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
 }
 .hp .card:hover {
-  border-color: #d8dce6;
+  border-color: var(--link-hover-border);
   transform: translateY(-2px);
   box-shadow: 0 16px 32px -22px rgba(16, 20, 30, 0.45);
 }
@@ -991,7 +991,7 @@ onMounted(async () => {
   height: 40px;
   border: 1px solid #eef0f5;
   border-radius: 11px;
-  background: #f6f7fa;
+  background: var(--surface-soft);
 }
 .hp .card .lg img {
   object-fit: contain;
@@ -1035,7 +1035,7 @@ onMounted(async () => {
   transition: color 140ms ease, background 140ms ease;
 }
 .hp .fav:hover {
-  background: #f3f4f8;
+  background: var(--surface-chip);
   color: var(--hp-ink2);
 }
 .hp .fav.on {
@@ -1176,7 +1176,7 @@ onMounted(async () => {
   transition: background 160ms ease;
 }
 .hp .cta .b1:hover {
-  background: #f0f2f7;
+  background: var(--surface-chip);
   color: #0a0c12;
 }
 .hp .cta .b2 {

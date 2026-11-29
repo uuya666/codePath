@@ -1,7 +1,18 @@
 <template>
   <div class="auth-page">
     <form class="auth-card" @submit.prevent="onSubmit">
-      <img class="mark" src="/favicon.svg" alt="" width="34" height="34" aria-hidden="true" />
+      <div class="auth-top">
+        <img class="mark" src="/favicon.svg" alt="" width="34" height="34" aria-hidden="true" />
+        <button
+          type="button"
+          class="icon-btn"
+          :title="theme.label"
+          :aria-label="theme.label"
+          @click="theme.toggle()"
+        >
+          <span aria-hidden="true">{{ theme.isDark ? '☀' : '☾' }}</span>
+        </button>
+      </div>
       <h1>登录 CodePath</h1>
       <p class="sub">演示账号 demo / demo123</p>
 
@@ -27,8 +38,10 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../../stores/auth'
+import { useThemeStore } from '../../stores/theme'
 
 const auth = useAuthStore()
+const theme = useThemeStore()
 const router = useRouter()
 const username = ref('demo')
 const password = ref('demo123')

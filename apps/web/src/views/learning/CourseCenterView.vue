@@ -222,7 +222,7 @@ watch(
   height: 40px;
   border: 1px solid #eef0f5;
   border-radius: 11px;
-  background: #f6f7fa;
+  background: var(--surface-soft);
 }
 .icbox img { width: 22px; height: 22px; object-fit: contain; display: block; }
 

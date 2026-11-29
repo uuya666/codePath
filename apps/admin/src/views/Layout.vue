@@ -14,7 +14,19 @@
       <RouterLink to="/link-check">外链巡检</RouterLink>
       <RouterLink to="/growth">成长值配置</RouterLink>
       <RouterLink to="/system">系统状态</RouterLink>
-      <button class="btn ghost" style="margin-top:1rem;color:#dce8e3;border-color:#4a6b61" @click="onLogout">退出</button>
+      <div class="side-foot">
+        <button
+          type="button"
+          class="btn ghost theme-toggle"
+          :title="theme.label"
+          :aria-label="theme.label"
+          @click="theme.toggle()"
+        >
+          <span aria-hidden="true">{{ theme.isDark ? '☀' : '☾' }}</span>
+          {{ theme.isDark ? '浅色' : '深色' }}
+        </button>
+        <button class="btn ghost" @click="onLogout">退出</button>
+      </div>
     </aside>
     <main class="main">
       <RouterView />
@@ -25,7 +37,11 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
 import { logout } from '../api'
+import { useThemeStore } from '../stores/theme'
+
 const router = useRouter()
+const theme = useThemeStore()
+
 function onLogout() {
   logout()
   router.push('/login')

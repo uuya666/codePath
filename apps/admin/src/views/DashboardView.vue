@@ -134,7 +134,7 @@ onMounted(load)
   border-radius: 10px;
   padding: 1rem 0.85rem;
 }
-.card.warn { border-color: #e0c48a; background: #fffaf0; }
+.card.warn { border-color: var(--card-warn-border); background: var(--card-warn-bg); }
 .n { font-size: 1.6rem; font-weight: 700; font-family: var(--serif); }
 .l { color: var(--muted); font-size: 0.85rem; margin-top: 0.25rem; }
 

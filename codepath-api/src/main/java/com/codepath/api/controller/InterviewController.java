@@ -32,6 +32,16 @@ public class InterviewController {
     private final InterviewEventHub eventHub;
     private final InterviewRtcService interviewRtcService;
 
+    @GetMapping
+    public ApiResponse<?> list(@RequestParam(defaultValue = "20") int limit) {
+        return ApiResponse.ok(interviewService.listSessions(WebConfig.currentUserId(), limit));
+    }
+
+    @GetMapping("/{id}")
+    public ApiResponse<InterviewService.SessionView> open(@PathVariable Long id) {
+        return ApiResponse.ok(interviewService.openSession(WebConfig.currentUserId(), id));
+    }
+
     @PostMapping
     public ApiResponse<InterviewService.SessionView> start(@RequestBody InterviewService.StartRequest req) {
         return ApiResponse.ok(interviewService.start(WebConfig.currentUserId(), req));

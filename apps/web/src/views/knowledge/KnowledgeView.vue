@@ -141,7 +141,7 @@ watch(code, load, { immediate: true })
   transition: transform 180ms var(--ease), box-shadow 180ms var(--ease), border-color 180ms var(--ease);
 }
 .chip:hover {
-  border-color: #d8dce6;
+  border-color: var(--link-hover-border);
   transform: translateY(-2px);
   box-shadow: var(--shadow-md);
   color: inherit;

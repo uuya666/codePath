@@ -95,11 +95,12 @@ async function confirm() {
   saving.value = true
   error.value = ''
   try {
-    await http.post('/auth/learning-path', {
+    const { data } = await http.post('/auth/learning-path', {
       targetRole: targetRole.value,
       prepareWeeks: weeks.value,
       learningPathId: selected.value,
     })
+    auth.applySession(data)
     try {
       await http.post('/learning-plan/refresh')
     } catch {
@@ -125,10 +126,10 @@ async function confirm() {
   padding: 16px 17px;
   text-align: left;
   cursor: pointer;
-  background: #fff;
+  background: var(--panel);
   transition: transform 180ms var(--ease), box-shadow 180ms var(--ease), border-color 180ms var(--ease);
 }
-.path-card:hover { border-color: #d8dce6; transform: translateY(-2px); box-shadow: var(--shadow-md); }
+.path-card:hover { border-color: var(--link-hover-border); transform: translateY(-2px); box-shadow: var(--shadow-md); }
 .path-card.active { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
 .path-card h3 {
   margin: 0 0 6px;
@@ -159,11 +160,11 @@ async function confirm() {
   display: grid;
   place-items: center;
   font-size: 10px;
-  color: #fff;
-  background: #fff;
+  color: var(--on-ink);
+  background: var(--panel);
   transition: background 160ms var(--ease), border-color 160ms var(--ease);
 }
-.path-card.active .mark { background: var(--ink); border-color: var(--ink); }
+.path-card.active .mark { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
 
 .confirm { margin-top: 14px; padding: 18px 20px 20px; }
 .fields { display: flex; gap: 14px; flex-wrap: wrap; }

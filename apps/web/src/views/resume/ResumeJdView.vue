@@ -310,7 +310,7 @@ onMounted(load)
   padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  background: #fcfcfe;
+  background: var(--surface-muted);
   font-size: 11.5px;
   line-height: 1.7;
   color: var(--ink2);

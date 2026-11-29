@@ -58,6 +58,25 @@ class MvpApiTest {
     }
 
     @Test
+    void authMeAndUpdateProfile() throws Exception {
+        String token = login("demo", "demo123");
+        mockMvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.username").value("demo"))
+                .andExpect(jsonPath("$.data.displayName").isNotEmpty());
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .put("/api/v1/auth/profile")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"displayName\":\"演示用户\",\"targetRole\":\"Java后端\",\"prepareWeeks\":6}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.displayName").value("演示用户"))
+                .andExpect(jsonPath("$.data.targetRole").value("Java后端"))
+                .andExpect(jsonPath("$.data.token").isNotEmpty());
+    }
+
+    @Test
     void judgeSubmitAndTrainingDashboard() throws Exception {
         String token = login("demo", "demo123");
 
@@ -107,14 +126,27 @@ class MvpApiTest {
     @Test
     void interviewSessionExposesTokenBudget() throws Exception {
         String token = login("demo", "demo123");
-        mockMvc.perform(post("/api/v1/interviews")
+        MvcResult created = mockMvc.perform(post("/api/v1/interviews")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"targetRole\":\"Java后端\",\"difficulty\":\"EASY\",\"topic\":\"基础\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.sessionId").isNumber())
                 .andExpect(jsonPath("$.data.tokenBudget").value(8000))
-                .andExpect(jsonPath("$.data.tokenUsed").isNumber());
+                .andExpect(jsonPath("$.data.tokenUsed").isNumber())
+                .andReturn();
+        long sessionId = extractLong(created.getResponse().getContentAsString(), "sessionId");
+
+        mockMvc.perform(get("/api/v1/interviews").header("Authorization", "Bearer " + token)
+                        .param("limit", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(greaterThanOrEqualTo(1))))
+                .andExpect(jsonPath("$.data[0].sessionId").isNumber());
+
+        mockMvc.perform(get("/api/v1/interviews/" + sessionId).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.sessionId").value((int) sessionId))
+                .andExpect(jsonPath("$.data.status").value("ACTIVE"));
     }
 
     @Test
