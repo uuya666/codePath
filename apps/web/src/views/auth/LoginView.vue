@@ -29,31 +29,41 @@
 
       <button class="btn lg block" :disabled="loading">{{ loading ? '登录中…' : '登录' }}</button>
 
-      <p class="foot">没有账号？<RouterLink to="/register">注册并选择学习路线</RouterLink></p>
+      <p class="foot">
+        没有账号？
+        <RouterLink :to="registerTo">注册并选择学习路线</RouterLink>
+      </p>
     </form>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../../stores/auth'
 import { useThemeStore } from '../../stores/theme'
+import { safeRedirect } from '../../utils/redirect'
 
 const auth = useAuthStore()
 const theme = useThemeStore()
+const route = useRoute()
 const router = useRouter()
 const username = ref('demo')
 const password = ref('demo123')
 const error = ref('')
 const loading = ref(false)
 
+const registerTo = computed(() => {
+  const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
+  return redirect ? { path: '/register', query: { redirect } } : '/register'
+})
+
 async function onSubmit() {
   loading.value = true
   error.value = ''
   try {
     await auth.login(username.value, password.value)
-    router.push('/learn')
+    router.push(safeRedirect(route.query.redirect, '/learn'))
   } catch (e: any) {
     error.value = e?.message || '登录失败'
   } finally {

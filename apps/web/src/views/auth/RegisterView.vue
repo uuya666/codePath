@@ -41,19 +41,23 @@
 
       <button class="btn lg block" :disabled="loading">{{ loading ? '提交中…' : '完成注册' }}</button>
 
-      <p class="foot">已有账号？<RouterLink to="/login">直接登录</RouterLink></p>
+      <p class="foot">
+        已有账号？
+        <RouterLink :to="loginTo">直接登录</RouterLink>
+      </p>
     </form>
   </div>
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../../stores/auth'
 import { useThemeStore } from '../../stores/theme'
 
 const auth = useAuthStore()
 const theme = useThemeStore()
+const route = useRoute()
 const router = useRouter()
 const error = ref('')
 const loading = ref(false)
@@ -65,12 +69,18 @@ const form = reactive({
   prepareWeeks: 12,
 })
 
+const loginTo = computed(() => {
+  const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
+  return redirect ? { path: '/login', query: { redirect } } : '/login'
+})
+
 async function onSubmit() {
   loading.value = true
   error.value = ''
   try {
     await auth.register(form)
-    router.push('/path')
+    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
+    router.push(redirect ? { path: '/path', query: { redirect } } : '/path')
   } catch (e: any) {
     error.value = e?.message || '注册失败'
   } finally {

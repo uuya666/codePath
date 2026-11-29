@@ -7,6 +7,9 @@
         <p class="sub">受控流程：出题 → 追问（SSE）→ 结构化报告（模板降级会明确标注）</p>
       </div>
       <div class="page-actions">
+        <button v-if="session" class="btn ghost" type="button" @click="copySessionLink">
+          {{ linkCopied ? '已复制链接' : '复制本场链接' }}
+        </button>
         <button v-if="session" class="btn ghost" type="button" @click="backToSetup">返回列表</button>
         <span class="tag">结构化评分</span>
       </div>
@@ -55,7 +58,11 @@
         <button class="btn" :disabled="!auth.token || starting" @click="start">
           {{ starting ? '正在出题…' : '开始面试' }}
         </button>
-        <p v-if="!auth.token" class="notice notice--warn login-hint">请先登录后再开始面试</p>
+        <p v-if="!auth.token" class="notice notice--warn login-hint">
+          请先
+          <RouterLink :to="{ path: '/login', query: { redirect: '/interview' } }">登录</RouterLink>
+          后再开始面试
+        </p>
       </div>
     </section>
 
@@ -69,25 +76,35 @@
       <p v-if="historyLoading" class="empty">加载历史…</p>
       <p v-else-if="!history.length" class="empty">暂无历史，开始第一场面试。</p>
       <div v-else class="hist-list">
-        <button
+        <div
           v-for="h in history"
           :key="h.sessionId"
-          type="button"
           class="hist-item"
-          :disabled="openingId === h.sessionId"
-          @click="openSession(h.sessionId)"
         >
-          <div class="hist-top">
-            <b>#{{ h.sessionId }} · {{ h.topic || '未命名主题' }}</b>
-            <span class="tag">{{ h.status }}</span>
-          </div>
-          <p class="hist-meta">
-            {{ h.targetRole || '—' }} · {{ h.difficulty || '—' }}
-            <template v-if="h.hasReport"> · 总分 {{ h.totalScore }}</template>
-            <template v-if="h.templateResult"> · 模板降级</template>
-          </p>
-          <p class="hist-meta mono">{{ h.finishedAt || h.createdAt }}</p>
-        </button>
+          <button
+            type="button"
+            class="hist-main"
+            :disabled="openingId === h.sessionId"
+            @click="openSession(h.sessionId)"
+          >
+            <div class="hist-top">
+              <b>#{{ h.sessionId }} · {{ h.topic || '未命名主题' }}</b>
+              <span class="tag">{{ h.status }}</span>
+            </div>
+            <p class="hist-meta">
+              {{ h.targetRole || '—' }} · {{ h.difficulty || '—' }}
+              <template v-if="h.hasReport"> · 总分 {{ h.totalScore }}</template>
+              <template v-if="h.templateResult"> · 模板降级</template>
+            </p>
+            <p class="hist-meta mono">{{ h.finishedAt || h.createdAt }}</p>
+          </button>
+          <button
+            type="button"
+            class="btn ghost sm hist-del"
+            :disabled="deletingId === h.sessionId"
+            @click="removeSession(h.sessionId)"
+          >{{ deletingId === h.sessionId ? '删除中…' : '删除' }}</button>
+        </div>
       </div>
     </section>
 
@@ -207,7 +224,14 @@
           <ul>
             <li v-for="w in session.report.weaknesses || []" :key="w.weaknessId">
               <div class="w-head">
-                <b>{{ w.knowledgeName }}</b>
+                <RouterLink
+                  v-if="w.knowledgeCode"
+                  class="w-name"
+                  :to="`/knowledge/${encodeURIComponent(w.knowledgeCode)}`"
+                >
+                  <b>{{ w.knowledgeName }}</b>
+                </RouterLink>
+                <b v-else>{{ w.knowledgeName }}</b>
                 <span class="mono">{{ w.knowledgeCode }}</span>
               </div>
               <p class="w-tip">{{ w.suggestion }}</p>
@@ -242,6 +266,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import type { ECharts } from 'echarts'
+import { useRoute, useRouter } from 'vue-router'
 import { createLiveVoice } from '../../composables/useLiveVoice'
 import { createInterviewRtc } from '../../composables/useInterviewRtc'
 import { createInterviewTts } from '../../composables/useInterviewTts'
@@ -249,12 +274,74 @@ import { http } from '../../api/http'
 import { useAuthStore } from '../../stores/auth'
 
 const auth = useAuthStore()
+const route = useRoute()
+const router = useRouter()
+const linkCopied = ref(false)
+
+function syncSessionQuery(id: number | null) {
+  const query = { ...route.query } as Record<string, string>
+  if (id == null) delete query.session
+  else query.session = String(id)
+  void router.replace({ query })
+}
+
+async function copySessionLink() {
+  if (!session.value?.sessionId) return
+  try {
+    const url = new URL(window.location.href)
+    url.searchParams.set('session', String(session.value.sessionId))
+    await navigator.clipboard.writeText(url.toString())
+    linkCopied.value = true
+    window.setTimeout(() => {
+      linkCopied.value = false
+    }, 1600)
+  } catch {
+    error.value = '复制链接失败'
+  }
+}
+const INTERVIEW_FORM_KEY = 'codepath.interview.form'
+function loadSavedForm() {
+  try {
+    const raw = localStorage.getItem(INTERVIEW_FORM_KEY)
+    if (!raw) return null
+    return JSON.parse(raw) as Partial<{
+      targetRole: string
+      difficulty: string
+      topic: string
+      persona: string
+    }>
+  } catch {
+    return null
+  }
+}
+const savedForm = loadSavedForm()
 const form = reactive({
-  targetRole: 'Java后端',
-  difficulty: 'MEDIUM',
-  topic: '面向对象与分层',
-  persona: 'tech',
+  targetRole: savedForm?.targetRole || 'Java后端',
+  difficulty: savedForm?.difficulty || 'MEDIUM',
+  topic: savedForm?.topic || '面向对象与分层',
+  persona: savedForm?.persona || 'tech',
 })
+
+function persistForm() {
+  try {
+    localStorage.setItem(INTERVIEW_FORM_KEY, JSON.stringify({ ...form }))
+  } catch {
+    /* ignore */
+  }
+}
+
+async function prefillFromProfile() {
+  if (!auth.token) return
+  try {
+    const { data } = await http.get('/auth/me')
+    if (data?.targetRole && (!savedForm?.targetRole || form.targetRole === 'Java后端')) {
+      form.targetRole = data.targetRole
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
 const session = ref<any>(null)
 const answer = ref('')
 const starting = ref(false)
@@ -267,6 +354,7 @@ const error = ref('')
 const history = ref<any[]>([])
 const historyLoading = ref(false)
 const openingId = ref<number | null>(null)
+const deletingId = ref<number | null>(null)
 
 async function loadHistory() {
   if (!auth.token) {
@@ -291,6 +379,7 @@ async function openSession(id: number) {
     const { data } = await http.get(`/interviews/${id}`)
     session.value = data
     liveQuestion.value = data.currentQuestion || ''
+    syncSessionQuery(id)
     if (data.status === 'ACTIVE') {
       openSse(data.sessionId)
       if (data.currentQuestion) speakQuestion(data.currentQuestion)
@@ -299,8 +388,25 @@ async function openSession(id: number) {
     }
   } catch (e: any) {
     error.value = e?.message || '打开会话失败'
+    syncSessionQuery(null)
   } finally {
     openingId.value = null
+  }
+}
+
+async function removeSession(id: number) {
+  if (!auth.token || deletingId.value) return
+  if (!window.confirm('确定删除这场面试记录？删除后不可恢复。')) return
+  deletingId.value = id
+  error.value = ''
+  try {
+    await http.delete(`/interviews/${id}`)
+    history.value = history.value.filter((h) => h.sessionId !== id)
+    if (session.value?.sessionId === id) backToSetup()
+  } catch (e: any) {
+    error.value = e?.message || '删除失败'
+  } finally {
+    deletingId.value = null
   }
 }
 
@@ -317,6 +423,7 @@ function backToSetup() {
   reportPreview.value = ''
   exportHint.value = ''
   error.value = ''
+  syncSessionQuery(null)
   void loadHistory()
 }
 
@@ -567,10 +674,12 @@ async function renderChart() {
 async function start() {
   starting.value = true
   error.value = ''
+  persistForm()
   try {
     const { data } = await http.post('/interviews', form)
     session.value = data
     liveQuestion.value = data.currentQuestion || ''
+    syncSessionQuery(data.sessionId)
     openSse(data.sessionId)
     if (data.currentQuestion) speakQuestion(data.currentQuestion)
     void loadHistory()
@@ -776,7 +885,15 @@ async function finish() {
 }
 
 watch(() => session.value?.report, () => { void renderChart() })
-onMounted(() => { void loadHistory() })
+onMounted(async () => {
+  await prefillFromProfile()
+  await loadHistory()
+  const raw = route.query.session
+  const sid = typeof raw === 'string' ? Number(raw) : NaN
+  if (auth.token && Number.isFinite(sid) && sid > 0) {
+    await openSession(sid)
+  }
+})
 onUnmounted(() => {
   closeSse()
   interviewTts.stop()
@@ -822,19 +939,29 @@ onUnmounted(() => {
 .history { margin-top: 14px; padding: 18px 20px 20px; }
 .hist-list { display: grid; gap: 8px; }
 .hist-item {
-  appearance: none;
-  width: 100%;
-  text-align: left;
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--surface-muted, var(--panel));
-  padding: 12px 14px;
-  cursor: pointer;
-  color: inherit;
+  padding: 8px 10px 8px 4px;
   transition: border-color 160ms var(--ease), background 160ms var(--ease);
 }
 .hist-item:hover { border-color: var(--link-hover-border, var(--line)); background: var(--ghost-hover, var(--line-soft)); }
-.hist-item:disabled { opacity: 0.6; cursor: wait; }
+.hist-main {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  padding: 6px 10px;
+  cursor: pointer;
+  color: inherit;
+}
+.hist-main:disabled { opacity: 0.6; cursor: wait; }
+.hist-del { flex-shrink: 0; align-self: center; }
 .hist-top {
   display: flex;
   align-items: center;
@@ -953,6 +1080,8 @@ onUnmounted(() => {
 }
 .w-head { display: flex; align-items: baseline; gap: 8px; }
 .w-head b { font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.w-head .w-name { text-decoration: none; }
+.w-head .w-name:hover b { color: var(--brand-ink); }
 .w-head span { font-size: 11px; color: var(--faint); }
 .w-tip { margin: 4px 0 8px; font-size: 12.8px; line-height: 1.7; color: var(--muted); }
 .w-links { display: flex; flex-wrap: wrap; gap: 6px; }

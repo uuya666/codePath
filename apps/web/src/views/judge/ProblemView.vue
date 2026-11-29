@@ -1,6 +1,9 @@
 <template>
   <div class="page page--narrow">
-    <RouterLink class="crumb" to="/problems">← 题库</RouterLink>
+    <RouterLink class="crumb" to="/problems">
+      <AppIcon name="arrow-left" :size="13" />
+      题库
+    </RouterLink>
 
     <p v-if="loading" class="empty">题目加载中…</p>
     <div v-else-if="notFound" class="panel not-found">
@@ -23,6 +26,12 @@
           <p class="sub mono">
             {{ problem.slug }} · 时间限制 {{ problem.timeLimitMs }}ms · 内存 {{ problem.memoryLimitMb }}MB
           </p>
+        </div>
+        <div class="page-actions">
+          <RouterLink class="btn ghost" to="/submissions">提交记录</RouterLink>
+          <button class="btn ghost" type="button" @click="copyLink">
+            {{ linkCopied ? '已复制链接' : '复制本页链接' }}
+          </button>
         </div>
       </header>
 
@@ -78,7 +87,10 @@
           <button class="btn ghost sm" type="button" :disabled="!auth.token" @click="loadHistory">刷新</button>
         </div>
         <div class="panel history">
-          <p v-if="!auth.token" class="empty">登录后可查看本题历史提交</p>
+          <p v-if="!auth.token" class="empty">
+            <RouterLink :to="{ path: '/login', query: { redirect: route.fullPath } }">登录</RouterLink>
+            后可查看本题历史提交
+          </p>
           <ul v-else-if="history.length" class="hist">
             <li
               v-for="h in history"
@@ -92,8 +104,7 @@
             >
               <span class="mono id">#{{ h.submissionId }}</span>
               <span class="mono">{{ h.language }}</span>
-              <span class="st">{{ h.status }}</span>
-              <span v-if="h.verdictSummary" class="muted">{{ h.verdictSummary }}</span>
+              <span class="verdict" :data-v="histVerdictKey(h)">{{ histVerdictLabel(h) }}</span>
               <span class="mono time">{{ h.createdAt }}</span>
             </li>
           </ul>
@@ -149,7 +160,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
-import { useRoute } from 'vue-router'
+import AppIcon from '../../components/AppIcon.vue'
+import { useRoute, useRouter } from 'vue-router'
 import type * as Monaco from 'monaco-editor'
 import type { LanguageMeta, ProblemDetail, SubmissionStatus, SubmissionSummary } from '@codepath/api'
 import { StatusTag } from '@codepath/ui'
@@ -159,6 +171,7 @@ import { useAuthStore } from '../../stores/auth'
 import { useThemeStore } from '../../stores/theme'
 
 const route = useRoute()
+const router = useRouter()
 const auth = useAuthStore()
 const { isDark } = storeToRefs(useThemeStore())
 function monacoTheme() {
@@ -168,13 +181,34 @@ const problem = ref<ProblemDetail | null>(null)
 const loading = ref(false)
 const notFound = ref(false)
 const error = ref('')
-const language = ref('java')
+const LANG_KEY = 'codepath.judge.language'
+const savedLang = (() => {
+  try {
+    return localStorage.getItem(LANG_KEY) || 'java'
+  } catch {
+    return 'java'
+  }
+})()
+const language = ref(savedLang)
+const linkCopied = ref(false)
 
 function isNotFoundError(e: any) {
   const status = e?.response?.status ?? e?.status
   if (status === 404) return true
   const msg = String(e?.message || '')
   return /不存在|未找到|not\s*found/i.test(msg)
+}
+
+async function copyLink() {
+  try {
+    await navigator.clipboard.writeText(window.location.href)
+    linkCopied.value = true
+    window.setTimeout(() => {
+      linkCopied.value = false
+    }, 1600)
+  } catch {
+    error.value = '复制链接失败'
+  }
 }
 const languages = ref<LanguageMeta[]>([
   { id: 'java', label: 'Java 17', runtime: 'OpenJDK 17' },
@@ -184,6 +218,23 @@ const languages = ref<LanguageMeta[]>([
 
 function diffLabel(d?: string) {
   return d === 'EASY' ? '简单' : d === 'MEDIUM' ? '中等' : d === 'HARD' ? '困难' : d || '—'
+}
+
+function histVerdictKey(h: SubmissionSummary) {
+  return (h.verdictSummary || h.status || '').toUpperCase()
+}
+
+function histVerdictLabel(h: SubmissionSummary) {
+  const v = histVerdictKey(h)
+  if (v === 'AC') return '通过'
+  if (v === 'WA') return '答案错误'
+  if (v === 'TLE') return '超时'
+  if (v === 'MLE') return '超内存'
+  if (v === 'RE') return '运行错误'
+  if (v === 'CE') return '编译错误'
+  if (v === 'PENDING' || v === 'RUNNING' || v === 'QUEUED') return '判题中'
+  if (v === 'COMPLETED') return h.verdictSummary || '已完成'
+  return h.verdictSummary || h.status || '—'
 }
 
 function commentBlock(lang: string, lines: string[]): string {
@@ -317,6 +368,11 @@ async function ensureEditor() {
 }
 
 function onLanguageChange() {
+  try {
+    localStorage.setItem(LANG_KEY, language.value)
+  } catch {
+    /* ignore */
+  }
   if (!dirty || confirm('切换语言将加载该语言模板，是否继续？')) {
     resetTemplate()
   }
@@ -368,6 +424,11 @@ async function load() {
   await nextTick()
   await ensureEditor()
   await loadHistory()
+  const sidRaw = route.query.submissionId
+  const sid = sidRaw != null && String(sidRaw) !== '' ? Number(sidRaw) : NaN
+  if (auth.token && Number.isFinite(sid) && sid > 0) {
+    await openSubmission(sid)
+  }
 }
 
 async function loadHistory() {
@@ -383,12 +444,21 @@ async function loadHistory() {
   }
 }
 
+function syncSubmissionQuery(id: number | null) {
+  const query = { ...route.query } as Record<string, string>
+  if (id == null) delete query.submissionId
+  else query.submissionId = String(id)
+  if (String(route.query.submissionId || '') === String(id ?? '')) return
+  void router.replace({ query })
+}
+
 async function openSubmission(id: number) {
   if (!auth.token || !id) return
   error.value = ''
   mistakeAdded.value = false
   try {
     status.value = await api.getSubmission(id)
+    syncSubmissionQuery(id)
     const el = document.querySelector('.result')
     el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
   } catch (e: any) {
@@ -409,17 +479,13 @@ async function submit() {
   error.value = ''
   mistakeAdded.value = false
   try {
-    const contestIdRaw = route.query.contestId
-    const contestId = contestIdRaw != null && String(contestIdRaw) !== ''
-      ? Number(contestIdRaw)
-      : undefined
     const data = await api.submit({
       problemId: problem.value.id,
       language: language.value,
       code: code.value,
-      ...(contestId && !Number.isNaN(contestId) ? { contestId } : {}),
     })
     status.value = { submissionId: data.submissionId, status: data.status }
+    syncSubmissionQuery(data.submissionId)
     watchStatus(data.submissionId)
     await loadHistory()
   } catch (e: any) {
@@ -482,6 +548,21 @@ function poll(id: number) {
 }
 
 watch(() => route.params.slug, load)
+watch(
+  () => problem.value?.title,
+  (title) => {
+    if (title) document.title = `${title} · CodePath`
+  },
+)
+watch(
+  () => route.query.submissionId,
+  (raw) => {
+    const sid = raw != null && String(raw) !== '' ? Number(raw) : NaN
+    if (auth.token && problem.value && Number.isFinite(sid) && sid > 0) {
+      void openSubmission(sid)
+    }
+  },
+)
 watch(isDark, () => {
   monacoApi?.editor.setTheme(monacoTheme())
 })
@@ -497,6 +578,7 @@ onUnmounted(() => {
 .crumb {
   display: inline-flex;
   align-items: center;
+  gap: 4px;
   margin-bottom: 18px;
   font-size: 12.5px;
   color: var(--muted);
@@ -594,7 +676,29 @@ onUnmounted(() => {
 .hist-row.on { background: var(--brand-soft, var(--line-soft)); }
 .hist li:last-child, .hist-row:last-child { border-bottom: 0; }
 .hist .id { color: var(--faint); }
-.hist .st { font-weight: 600; color: var(--ink); }
+.hist .verdict {
+  font-size: 11.5px;
+  font-weight: 650;
+  border-radius: 999px;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  color: var(--ink2);
+  background: var(--surface-soft, var(--panel));
+}
+.hist .verdict[data-v="AC"] {
+  color: #1b7a4e;
+  border-color: color-mix(in srgb, #1b7a4e 30%, var(--line));
+  background: color-mix(in srgb, #1b7a4e 10%, transparent);
+}
+.hist .verdict[data-v="WA"],
+.hist .verdict[data-v="RE"],
+.hist .verdict[data-v="CE"],
+.hist .verdict[data-v="TLE"],
+.hist .verdict[data-v="MLE"] {
+  color: #b42318;
+  border-color: color-mix(in srgb, #b42318 28%, var(--line));
+  background: color-mix(in srgb, #b42318 8%, transparent);
+}
 .hist .time { margin-left: auto; color: var(--faint); }
 
 .result { padding: 16px 18px; display: grid; gap: 12px; }

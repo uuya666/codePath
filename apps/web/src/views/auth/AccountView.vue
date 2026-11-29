@@ -8,34 +8,60 @@
       </div>
       <div class="page-actions">
         <RouterLink class="btn ghost" to="/path">学习路线</RouterLink>
+        <RouterLink class="btn ghost" to="/submissions">提交记录</RouterLink>
+        <RouterLink class="btn ghost" to="/favorites">我的收藏</RouterLink>
       </div>
     </header>
 
-    <p v-if="!auth.token" class="notice notice--warn">请先登录</p>
+    <p v-if="!auth.token" class="notice notice--warn">
+      请先
+      <RouterLink :to="{ path: '/login', query: { redirect: '/account' } }">登录</RouterLink>
+    </p>
     <p v-if="error" class="notice notice--err">{{ error }}</p>
     <p v-if="ok" class="notice notice--info">{{ ok }}</p>
     <p v-if="loading" class="empty">资料加载中…</p>
 
-    <form v-else-if="auth.token" class="panel form" @submit.prevent="save">
-      <label class="field">
-        <span>用户名</span>
-        <input class="input" :value="profile?.username || ''" disabled />
-      </label>
-      <label class="field">
-        <span>展示名</span>
-        <input class="input" v-model="displayName" maxlength="64" required />
-      </label>
-      <label class="field">
-        <span>目标岗位</span>
-        <input class="input" v-model="targetRole" placeholder="如：Java 后端" />
-      </label>
-      <label class="field">
-        <span>准备周数</span>
-        <input class="input" type="number" min="1" max="52" v-model.number="prepareWeeks" />
-      </label>
-      <p class="muted meta">学习路线 ID：{{ profile?.learningPathId ?? '—' }} · 角色 {{ profile?.role || 'USER' }}</p>
-      <button class="btn" type="submit" :disabled="saving">{{ saving ? '保存中…' : '保存资料' }}</button>
-    </form>
+    <template v-else-if="auth.token">
+      <form class="panel form" @submit.prevent="save">
+        <label class="field">
+          <span>用户名</span>
+          <input class="input" :value="profile?.username || ''" disabled />
+        </label>
+        <label class="field">
+          <span>展示名</span>
+          <input class="input" v-model="displayName" maxlength="64" required />
+        </label>
+        <label class="field">
+          <span>目标岗位</span>
+          <input class="input" v-model="targetRole" placeholder="如：Java 后端" />
+        </label>
+        <label class="field">
+          <span>准备周数</span>
+          <input class="input" type="number" min="1" max="52" v-model.number="prepareWeeks" />
+        </label>
+        <p class="muted meta">学习路线 ID：{{ profile?.learningPathId ?? '—' }} · 角色 {{ profile?.role || 'USER' }}</p>
+        <button class="btn" type="submit" :disabled="saving">{{ saving ? '保存中…' : '保存资料' }}</button>
+      </form>
+
+      <form class="panel form pwd" @submit.prevent="changePassword">
+        <h2 class="block-title">修改密码</h2>
+        <label class="field">
+          <span>当前密码</span>
+          <input class="input" v-model="currentPassword" type="password" autocomplete="current-password" required />
+        </label>
+        <label class="field">
+          <span>新密码</span>
+          <input class="input" v-model="newPassword" type="password" autocomplete="new-password" minlength="6" required />
+        </label>
+        <label class="field">
+          <span>确认新密码</span>
+          <input class="input" v-model="confirmPassword" type="password" autocomplete="new-password" minlength="6" required />
+        </label>
+        <p v-if="pwdError" class="notice notice--err">{{ pwdError }}</p>
+        <p v-if="pwdOk" class="notice notice--info">{{ pwdOk }}</p>
+        <button class="btn ghost" type="submit" :disabled="pwdSaving">{{ pwdSaving ? '提交中…' : '更新密码' }}</button>
+      </form>
+    </template>
   </div>
 </template>
 
@@ -53,6 +79,13 @@ const loading = ref(false)
 const saving = ref(false)
 const error = ref('')
 const ok = ref('')
+
+const currentPassword = ref('')
+const newPassword = ref('')
+const confirmPassword = ref('')
+const pwdSaving = ref(false)
+const pwdError = ref('')
+const pwdOk = ref('')
 
 async function load() {
   if (!auth.token) return
@@ -98,6 +131,30 @@ async function save() {
   }
 }
 
+async function changePassword() {
+  pwdError.value = ''
+  pwdOk.value = ''
+  if (newPassword.value !== confirmPassword.value) {
+    pwdError.value = '两次输入的新密码不一致'
+    return
+  }
+  pwdSaving.value = true
+  try {
+    await http.put('/auth/password', {
+      currentPassword: currentPassword.value,
+      newPassword: newPassword.value,
+    })
+    currentPassword.value = ''
+    newPassword.value = ''
+    confirmPassword.value = ''
+    pwdOk.value = '密码已更新'
+  } catch (e: any) {
+    pwdError.value = e?.message || '修改失败'
+  } finally {
+    pwdSaving.value = false
+  }
+}
+
 onMounted(load)
 </script>
 
@@ -107,6 +164,13 @@ onMounted(load)
   display: grid;
   gap: 14px;
   max-width: 480px;
+}
+.pwd { margin-top: 16px; }
+.block-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.2px;
 }
 .field { display: grid; gap: 6px; }
 .field > span { font-size: 12.5px; font-weight: 600; color: var(--ink2); }

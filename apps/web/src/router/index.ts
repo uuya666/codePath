@@ -1,31 +1,38 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+
+const routes: RouteRecordRaw[] = [
+  { path: '/', component: () => import('../views/HomeView.vue'), meta: { title: '首页' } },
+  { path: '/path', component: () => import('../views/auth/PathSelectView.vue'), meta: { title: '学习路线' } },
+  { path: '/plan', component: () => import('../views/learning/LearningPlanView.vue'), meta: { title: '学习计划' } },
+  { path: '/login', component: () => import('../views/auth/LoginView.vue'), meta: { title: '登录' } },
+  { path: '/register', component: () => import('../views/auth/RegisterView.vue'), meta: { title: '注册' } },
+  { path: '/account', component: () => import('../views/auth/AccountView.vue'), meta: { title: '我的资料' } },
+  { path: '/search', component: () => import('../views/search/SearchView.vue'), meta: { title: '站内检索' } },
+  { path: '/knowledge/:code', component: () => import('../views/knowledge/KnowledgeView.vue'), meta: { title: '知识点' } },
+  { path: '/learn', component: () => import('../views/learning/CourseCenterView.vue'), meta: { title: '学习站' } },
+  { path: '/favorites', component: () => import('../views/learning/FavoritesView.vue'), meta: { title: '我的收藏' } },
+  { path: '/learn/:courseSlug/:lessonSlug', component: () => import('../views/learning/LessonView.vue'), meta: { title: '章节阅读' } },
+  { path: '/problems', component: () => import('../views/judge/ProblemListView.vue'), meta: { title: '题库' } },
+  { path: '/submissions', component: () => import('../views/judge/SubmissionsView.vue'), meta: { title: '提交记录' } },
+  { path: '/problems/:slug', component: () => import('../views/judge/ProblemView.vue'), meta: { title: '题目' } },
+  { path: '/mistakes', component: () => import('../views/mistakes/MistakeView.vue'), meta: { title: '错题本' } },
+  { path: '/training', component: () => import('../views/training/TrainingView.vue'), meta: { title: '训练反馈' } },
+  { path: '/interview', component: () => import('../views/interview/InterviewView.vue'), meta: { title: 'AI 面试' } },
+  { path: '/resume', component: () => import('../views/resume/ResumeJdView.vue'), meta: { title: '简历 / JD' } },
+  { path: '/community', component: () => import('../views/community/CommunityView.vue'), meta: { title: '社区' } },
+  { path: '/community/:id', component: () => import('../views/community/CommunityPostView.vue'), meta: { title: '帖子' } },
+  { path: '/growth', component: () => import('../views/growth/GrowthView.vue'), meta: { title: '成长中心' } },
+]
 
 const router = createRouter({
   history: createWebHistory(),
-  routes: [
-    { path: '/', component: () => import('../views/HomeView.vue') },
-    { path: '/path', component: () => import('../views/auth/PathSelectView.vue') },
-    { path: '/plan', component: () => import('../views/learning/LearningPlanView.vue') },
-    { path: '/login', component: () => import('../views/auth/LoginView.vue') },
-    { path: '/register', component: () => import('../views/auth/RegisterView.vue') },
-    { path: '/account', component: () => import('../views/auth/AccountView.vue') },
-    { path: '/search', component: () => import('../views/search/SearchView.vue') },
-    { path: '/knowledge/:code', component: () => import('../views/knowledge/KnowledgeView.vue') },
-    { path: '/learn', component: () => import('../views/learning/CourseCenterView.vue') },
-    { path: '/learn/:courseSlug/:lessonSlug', component: () => import('../views/learning/LessonView.vue') },
-    { path: '/problems', component: () => import('../views/judge/ProblemListView.vue') },
-    { path: '/problems/:slug', component: () => import('../views/judge/ProblemView.vue') },
-    { path: '/contests', component: () => import('../views/judge/ContestListView.vue') },
-    { path: '/contests/:slug', component: () => import('../views/judge/ContestDetailView.vue') },
-    { path: '/mistakes', component: () => import('../views/mistakes/MistakeView.vue') },
-    { path: '/training', component: () => import('../views/training/TrainingView.vue') },
-    { path: '/interview', component: () => import('../views/interview/InterviewView.vue') },
-    { path: '/resume', component: () => import('../views/resume/ResumeJdView.vue') },
-    { path: '/community', component: () => import('../views/community/CommunityView.vue') },
-    { path: '/community/:id', component: () => import('../views/community/CommunityPostView.vue') },
-    { path: '/growth', component: () => import('../views/growth/GrowthView.vue') },
-  ],
+  routes,
   scrollBehavior: () => ({ top: 0 }),
+})
+
+router.afterEach((to) => {
+  const page = typeof to.meta.title === 'string' ? to.meta.title : ''
+  document.title = page ? `${page} · CodePath` : 'CodePath'
 })
 
 export default router

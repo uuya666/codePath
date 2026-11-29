@@ -12,7 +12,11 @@
       </div>
     </header>
 
-    <p v-if="!auth.token" class="notice notice--warn">请先登录后查看个性化计划</p>
+    <p v-if="!auth.token" class="notice notice--warn">
+      请先
+      <RouterLink :to="{ path: '/login', query: { redirect: '/plan' } }">登录</RouterLink>
+      后查看个性化计划
+    </p>
     <p v-if="error" class="notice notice--err">{{ error }}</p>
     <p v-else-if="loading" class="empty">计划生成中…</p>
 

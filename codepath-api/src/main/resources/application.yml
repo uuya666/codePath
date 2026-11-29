@@ -65,13 +65,6 @@ codepath:
       # 分离 Worker 时：API 订阅、Worker 发布（均需 CODEPATH_REDIS_ENABLED=true）
       redis-publish: ${CODEPATH_JUDGE_SSE_PUBLISH:false}
       redis-subscribe: ${CODEPATH_JUDGE_SSE_SUBSCRIBE:true}
-  contest:
-    freeze-watch-ms: ${CODEPATH_CONTEST_FREEZE_WATCH_MS:15000}
-    sse:
-      heartbeat-ms: ${CODEPATH_CONTEST_SSE_HEARTBEAT_MS:20000}
-      # 与 judge SSE 对齐：API 默认可订阅；发布需显式打开（多实例 + CODEPATH_REDIS_ENABLED）
-      redis-publish: ${CODEPATH_CONTEST_SSE_PUBLISH:false}
-      redis-subscribe: ${CODEPATH_CONTEST_SSE_SUBSCRIBE:true}
     queue:
       # in-memory | rocketmq | direct-async
       mode: ${CODEPATH_JUDGE_QUEUE_MODE:in-memory}

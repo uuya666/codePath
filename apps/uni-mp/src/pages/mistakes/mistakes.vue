@@ -1,18 +1,37 @@
 <template>
-  <view class="page-pad">
-    <view class="title">错题本</view>
-    <view class="muted" style="margin:0 24rpx">最近错题</view>
-    <view v-if="!auth.token" class="err" style="margin:16rpx 24rpx">
-      请先登录 ·
-      <navigator url="/pages/login/login" style="display:inline;color:#2f6f5e">去登录</navigator>
+  <view class="page">
+    <view class="page-head">
+      <view class="page-head__main">
+        <view class="page-title">错题本</view>
+        <view class="page-sub">最近做错的题，按更新时间排列</view>
+      </view>
+      <text v-if="items.length" class="section-note mono">{{ items.length }} 题</text>
     </view>
-    <view v-if="error" class="err" style="margin:16rpx 24rpx">{{ error }}</view>
-    <view v-else-if="loading" class="muted" style="margin:16rpx 24rpx">加载中…</view>
-    <view v-for="m in items" :key="m.id || m.problemId" class="card">
-      <view style="font-weight:600">{{ m.problemTitle || ('题目 #' + (m.problemId || m.id)) }}</view>
-      <view class="muted">{{ m.knowledgeNames || '—' }} · {{ m.updatedAt || '' }}</view>
+
+    <view v-if="!auth.token" class="notice notice--warn">
+      <text>登录后可查看错题记录。</text>
+      <view class="notice__row">
+        <navigator url="/pages/login/login" class="btn btn--sm">去登录</navigator>
+      </view>
     </view>
-    <view v-if="auth.token && !loading && !items.length" class="muted" style="margin:16rpx 24rpx">暂无错题</view>
+
+    <view v-if="error" class="notice notice--err">{{ error }}</view>
+
+    <template v-if="auth.token">
+      <view v-if="loading" class="empty">加载中…</view>
+      <view v-else-if="!items.length" class="empty">暂无错题</view>
+      <view v-else class="rows">
+        <view v-for="m in items" :key="m.id || m.problemId" class="row">
+          <view class="row__main">
+            <view class="row__title">{{ m.problemTitle || ('题目 #' + (m.problemId || m.id)) }}</view>
+            <view class="row__meta">
+              <text class="tag">{{ m.knowledgeNames || '—' }}</text>
+              <text v-if="m.updatedAt" class="mistake__time mono">{{ m.updatedAt }}</text>
+            </view>
+          </view>
+        </view>
+      </view>
+    </template>
   </view>
 </template>
 
@@ -42,3 +61,8 @@ async function load() {
 
 onMounted(load)
 </script>
+
+<style scoped>
+.row__meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mistake__time { font-size: 11.5px; color: var(--faint); }
+</style>

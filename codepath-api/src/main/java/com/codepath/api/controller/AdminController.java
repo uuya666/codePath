@@ -13,7 +13,6 @@ import com.codepath.api.config.WebConfig;
 import com.codepath.common.api.ApiResponse;
 import com.codepath.community.application.GrowthService;
 import com.codepath.content.application.SearchService;
-import com.codepath.judge.application.ContestService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -42,7 +41,6 @@ public class AdminController {
     private final GrowthService growthService;
     private final SearchService searchService;
     private final ContentEmbeddingService contentEmbeddingService;
-    private final ContestService contestService;
 
     @GetMapping("/dashboard")
     public ApiResponse<?> dashboard() {
@@ -260,33 +258,5 @@ public class AdminController {
         auditService.record(WebConfig.currentUserId(), "EMBEDDING_REINDEX", "content_block_embedding", null,
                 String.valueOf(result));
         return ApiResponse.ok(result);
-    }
-
-    @GetMapping("/contests")
-    public ApiResponse<?> contests() {
-        return ApiResponse.ok(contestService.adminList());
-    }
-
-    @PostMapping("/contests")
-    public ApiResponse<?> createContest(@RequestBody ContestService.CreateContestRequest req) {
-        Long id = contestService.adminCreate(req);
-        auditService.record(WebConfig.currentUserId(), "CREATE_CONTEST", "Contest", id, req.getSlug());
-        return ApiResponse.ok(Map.of("contestId", id));
-    }
-
-    @PostMapping("/contests/{id}/publish")
-    public ApiResponse<?> publishContest(@PathVariable Long id) {
-        contestService.adminPublish(id);
-        auditService.record(WebConfig.currentUserId(), "PUBLISH_CONTEST", "Contest", id, null);
-        return ApiResponse.ok(null);
-    }
-
-    @PutMapping("/contests/{id}/freeze")
-    public ApiResponse<?> updateContestFreeze(@PathVariable Long id, @RequestBody Map<String, Integer> body) {
-        int minutes = body == null || body.get("freezeMinutesBeforeEnd") == null
-                ? 0 : body.get("freezeMinutesBeforeEnd");
-        contestService.adminUpdateFreeze(id, minutes);
-        auditService.record(WebConfig.currentUserId(), "CONTEST_FREEZE", "Contest", id, String.valueOf(minutes));
-        return ApiResponse.ok(null);
     }
 }

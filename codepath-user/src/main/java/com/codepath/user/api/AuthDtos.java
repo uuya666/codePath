@@ -60,6 +60,15 @@ public final class AuthDtos {
     }
 
     @Data
+    public static class ChangePasswordRequest {
+        @NotBlank
+        private String currentPassword;
+        @NotBlank
+        @Size(min = 6, max = 64)
+        private String newPassword;
+    }
+
+    @Data
     @Builder
     public static class ProfileView {
         private Long userId;

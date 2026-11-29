@@ -658,6 +658,7 @@ public class InterviewService {
                         "attempt", attempt + 1));
                 StringBuilder streamed = new StringBuilder();
                 final int[] lastEmit = {0};
+                final int attemptNo = attempt + 1;
                 String raw = provider.streamComplete(system, userPrompt, chunk -> {
                     if (chunk == null || chunk.isEmpty()) {
                         return;
@@ -677,7 +678,7 @@ public class InterviewService {
                             "message", "报告生成中… " + n + " 字符",
                             "chars", n,
                             "preview", preview,
-                            "attempt", attempt + 1));
+                            "attempt", attemptNo));
                 });
                 if (!StringUtils.hasText(raw)) {
                     raw = streamed.toString();
@@ -838,7 +839,7 @@ public class InterviewService {
                        r.total_score, r.is_template
                 FROM interview_session s
                 LEFT JOIN interview_report r ON r.session_id = s.id
-                WHERE s.user_id = ?
+                WHERE s.user_id = ? AND s.status <> 'DELETED'
                 ORDER BY s.id DESC
                 LIMIT ?
                 """,
@@ -857,10 +858,27 @@ public class InterviewService {
                 userId, lim);
     }
 
+    /** 作者软删除面试历史（status → DELETED）。 */
+    public void deleteOwn(Long userId, Long sessionId) {
+        Map<String, Object> session = loadOwnedSession(userId, sessionId);
+        if ("DELETED".equals(String.valueOf(session.get("status")))) {
+            return;
+        }
+        int n = jdbcTemplate.update(
+                "UPDATE interview_session SET status='DELETED' WHERE id=? AND user_id=?",
+                sessionId, userId);
+        if (n == 0) {
+            throw new BizException(ErrorCode.NOT_FOUND, "会话不存在");
+        }
+    }
+
     /** 打开已有会话：进行中可续答，已完成带回报告 */
     public SessionView openSession(Long userId, Long sessionId) {
         Map<String, Object> session = loadOwnedSession(userId, sessionId);
         String status = String.valueOf(session.get("status"));
+        if ("DELETED".equals(status)) {
+            throw new BizException(ErrorCode.NOT_FOUND, "会话不存在");
+        }
         String persona = extractPersona(session.get("plan_json"));
         String currentQuestion = loadLastAssistantMessage(sessionId);
         int remaining = estimateRemaining(session.get("plan_json"), sessionId);
@@ -1013,6 +1031,9 @@ public class InterviewService {
         Map<String, Object> session = rows.get(0);
         if (!userId.equals(((Number) session.get("user_id")).longValue())) {
             throw new BizException(ErrorCode.FORBIDDEN, "无权访问他人面试会话");
+        }
+        if ("DELETED".equals(String.valueOf(session.get("status")))) {
+            throw new BizException(ErrorCode.NOT_FOUND, "会话不存在");
         }
         return session;
     }

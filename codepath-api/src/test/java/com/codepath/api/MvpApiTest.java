@@ -74,6 +74,83 @@ class MvpApiTest {
                 .andExpect(jsonPath("$.data.displayName").value("演示用户"))
                 .andExpect(jsonPath("$.data.targetRole").value("Java后端"))
                 .andExpect(jsonPath("$.data.token").isNotEmpty());
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .put("/api/v1/auth/password")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"demo123\",\"newPassword\":\"demo1234\"}"))
+                .andExpect(status().isOk());
+        // 改回原密码，避免干扰其它用例
+        String token2 = login("demo", "demo1234");
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .put("/api/v1/auth/password")
+                        .header("Authorization", "Bearer " + token2)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"demo1234\",\"newPassword\":\"demo123\"}"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void dailyProblemRotatesByDate() throws Exception {
+        mockMvc.perform(get("/api/v1/problems/daily"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.slug").isNotEmpty())
+                .andExpect(jsonPath("$.data.date").isNotEmpty())
+                .andExpect(jsonPath("$.data.title").isNotEmpty());
+    }
+
+    @Test
+    void problemProgressReflectsAttempts() throws Exception {
+        String token = login("demo", "demo123");
+        mockMvc.perform(get("/api/v1/problems/progress").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data").isArray());
+
+        MvcResult submit = mockMvc.perform(post("/api/v1/submissions")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"problemId\":1,\"language\":\"java\",\"code\":\"// progress smoke\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        long submissionId = extractLong(submit.getResponse().getContentAsString(), "submissionId");
+        awaitVerdict(token, submissionId, "WA");
+
+        mockMvc.perform(get("/api/v1/problems/progress").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(greaterThanOrEqualTo(1))))
+                .andExpect(jsonPath("$.data[0].slug").isNotEmpty())
+                .andExpect(jsonPath("$.data[0].attempts").value(greaterThanOrEqualTo(1)));
+    }
+
+    @Test
+    void courseFavoritesCloudSync() throws Exception {
+        String token = login("demo", "demo123");
+        mockMvc.perform(post("/api/v1/favorites/courses/java-backend-basics")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/favorites/courses").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(greaterThanOrEqualTo(1))))
+                .andExpect(jsonPath("$.data[0]").value("java-backend-basics"));
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .put("/api/v1/favorites/courses")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"slugs\":[\"java-backend-basics\",\"http-rest-basics\"]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(2)));
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .delete("/api/v1/favorites/courses/http-rest-basics")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/favorites/courses").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(1)))
+                .andExpect(jsonPath("$.data[0]").value("java-backend-basics"));
     }
 
     @Test
@@ -107,10 +184,17 @@ class MvpApiTest {
                 .andExpect(jsonPath("$.data", hasSize(greaterThanOrEqualTo(1))))
                 .andExpect(jsonPath("$.data[0].submissionId").isNumber());
 
-        mockMvc.perform(get("/api/v1/mistakes").header("Authorization", "Bearer " + token))
+        MvcResult mistakes = mockMvc.perform(get("/api/v1/mistakes").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data", hasSize(greaterThanOrEqualTo(1))))
-                .andExpect(jsonPath("$.data[0].lastCode").isNotEmpty());
+                .andExpect(jsonPath("$.data[0].lastCode").isNotEmpty())
+                .andExpect(jsonPath("$.data[0].knowledgePoints").isArray())
+                .andReturn();
+        long mistakeId = extractLong(mistakes.getResponse().getContentAsString(), "id");
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .delete("/api/v1/mistakes/" + mistakeId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
 
         mockMvc.perform(get("/api/v1/knowledge-points/java.oop/related"))
                 .andExpect(status().isOk())
@@ -147,6 +231,16 @@ class MvpApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.sessionId").value((int) sessionId))
                 .andExpect(jsonPath("$.data.status").value("ACTIVE"));
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .delete("/api/v1/interviews/" + sessionId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0));
+
+        mockMvc.perform(get("/api/v1/interviews/" + sessionId).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(40400));
     }
 
     @Test
@@ -174,23 +268,6 @@ class MvpApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0));
 
-        mockMvc.perform(get("/api/v1/contests"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data", hasSize(greaterThanOrEqualTo(1))));
-
-        mockMvc.perform(get("/api/v1/contests/demo-warmup").header("Authorization", "Bearer " + token))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.slug").value("demo-warmup"));
-
-        mockMvc.perform(post("/api/v1/contests/demo-warmup/register")
-                        .header("Authorization", "Bearer " + token))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.registered").value(true));
-
-        mockMvc.perform(get("/api/v1/contests/demo-warmup/standings").param("limit", "10"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(0));
-
         mockMvc.perform(get("/api/v1/community/posts").param("limit", "10"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data", hasSize(greaterThanOrEqualTo(1))));
@@ -213,6 +290,18 @@ class MvpApiTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"body\":\"冒烟评论\"}"))
                 .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/community/posts").param("category", "backend").param("limit", "20"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(greaterThanOrEqualTo(1))));
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .delete("/api/v1/community/posts/" + postId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/community/posts/" + postId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(40400));
 
         mockMvc.perform(get("/api/v1/growth/me").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())

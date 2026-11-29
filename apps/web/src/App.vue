@@ -8,13 +8,21 @@
       </RouterLink>
 
       <form class="top-search" @submit.prevent="goSearch">
-        <span aria-hidden="true">⌕</span>
-        <input v-model="q" type="search" placeholder="搜索课程、题目、知识点、社区…" />
-        <kbd>⌘K</kbd>
+        <input
+          v-model="q"
+          type="search"
+          placeholder="搜索课程、题目、知识点、社区…"
+          aria-label="搜索"
+        />
+        <button class="top-search__go" type="submit" title="搜索（⌘K 聚焦）" aria-label="搜索">
+          <AppIcon name="search" :size="14" />
+        </button>
       </form>
 
       <div class="top-actions">
-        <RouterLink class="icon-btn" to="/growth" title="成长中心">★</RouterLink>
+        <RouterLink class="icon-btn" to="/growth" title="成长中心" aria-label="成长中心">
+          <AppIcon name="trend" :size="16" />
+        </RouterLink>
         <button
           type="button"
           class="icon-btn theme-toggle"
@@ -32,8 +40,8 @@
           <RouterLink class="avatar" to="/account" :title="'我的资料'">{{ initials }}</RouterLink>
         </template>
         <template v-else>
-          <RouterLink class="btn ghost" to="/login">登录</RouterLink>
-          <RouterLink class="btn" to="/register">注册</RouterLink>
+          <RouterLink class="btn ghost" :to="authTo('/login')">登录</RouterLink>
+          <RouterLink class="btn" :to="authTo('/register')">注册</RouterLink>
         </template>
       </div>
     </header>
@@ -48,7 +56,7 @@
       </RouterLink>
       <RouterLink to="/learn">学习站</RouterLink>
       <RouterLink to="/problems">刷题</RouterLink>
-      <RouterLink to="/contests">比赛</RouterLink>
+      <RouterLink to="/submissions">提交记录</RouterLink>
       <RouterLink to="/interview">AI 面试</RouterLink>
       <RouterLink to="/path">学习路线</RouterLink>
       <RouterLink to="/plan">学习计划</RouterLink>
@@ -71,11 +79,14 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import AppIcon from './components/AppIcon.vue'
 import HomeFooter from './components/home/HomeFooter.vue'
 import { useAuthStore } from './stores/auth'
+import { useFavoritesStore } from './stores/favorites'
 import { useThemeStore } from './stores/theme'
 
 const auth = useAuthStore()
+const favorites = useFavoritesStore()
 const theme = useThemeStore()
 const router = useRouter()
 const route = useRoute()
@@ -90,6 +101,11 @@ const initials = computed(() => {
   return n.slice(0, 1).toUpperCase()
 })
 
+function authTo(path: string) {
+  if (route.path === '/login' || route.path === '/register') return path
+  return { path, query: { redirect: route.fullPath } }
+}
+
 function goSearch() {
   const keyword = q.value.trim()
   router.push(keyword ? { path: '/search', query: { q: keyword } } : '/search')
@@ -103,6 +119,9 @@ function onKey(e: KeyboardEvent) {
   }
 }
 
-onMounted(() => window.addEventListener('keydown', onKey))
+onMounted(() => {
+  window.addEventListener('keydown', onKey)
+  if (auth.token) void favorites.syncWithCloud()
+})
 onUnmounted(() => window.removeEventListener('keydown', onKey))
 </script>

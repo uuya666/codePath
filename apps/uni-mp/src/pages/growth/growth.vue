@@ -1,21 +1,54 @@
 <template>
-  <view class="page-pad">
-    <view class="title">成长</view>
-    <view v-if="!auth.token" class="err" style="margin:0 24rpx">请先到「我的」登录</view>
-    <view v-if="error" class="err" style="margin:0 24rpx">{{ error }}</view>
-    <view v-if="profile" class="card">
-      <view>成长值 <text style="font-weight:700">{{ profile.totalPoints }}</text></view>
-      <view>连续打卡 <text style="font-weight:700">{{ profile.checkinStreak }}</text> 天</view>
-      <button
-        class="btn"
-        style="margin-top:16rpx"
-        :disabled="profile.checkedInToday || busy"
-        @click="checkin"
-      >{{ profile.checkedInToday ? '今日已打卡' : '立即打卡' }}</button>
+  <view class="page">
+    <view class="page-head">
+      <view class="page-head__main">
+        <view class="page-title">成长</view>
+        <view class="page-sub">每日打卡与本周排行榜</view>
+      </view>
     </view>
-    <view class="title" style="font-size:32rpx">排行榜</view>
-    <view v-for="e in board" :key="e.userId" class="card">
-      #{{ e.rank }} {{ e.displayName || e.username }} · {{ e.score }}
+
+    <view v-if="!auth.token" class="notice notice--warn">
+      <text>请先到「我的」登录后再打卡。</text>
+      <view class="notice__row">
+        <navigator url="/pages/login/login" class="btn btn--sm">去登录</navigator>
+      </view>
+    </view>
+
+    <view v-if="error" class="notice notice--err">{{ error }}</view>
+
+    <view v-if="profile" class="card growth">
+      <view class="kpis">
+        <view class="kpi">
+          <view class="kpi__num">{{ profile.totalPoints ?? 0 }}</view>
+          <view class="kpi__label">成长值</view>
+        </view>
+        <view class="kpi">
+          <view class="kpi__num">{{ profile.checkinStreak ?? 0 }}<text class="growth__unit">天</text></view>
+          <view class="kpi__label">连续打卡</view>
+        </view>
+      </view>
+      <button
+        class="btn btn--block growth__btn"
+        :disabled="profile.checkedInToday || busy"
+        hover-class="btn--press"
+        @click="checkin"
+      >{{ profile.checkedInToday ? '今日已打卡' : (busy ? '打卡中…' : '立即打卡') }}</button>
+    </view>
+
+    <view class="section-head">
+      <view class="section-title">排行榜</view>
+      <text v-if="board.length" class="section-note mono">TOP {{ board.length }}</text>
+    </view>
+
+    <view v-if="!board.length" class="empty">暂无排行数据</view>
+    <view v-else class="rows">
+      <view v-for="e in board" :key="e.userId" class="row">
+        <view class="rank" :class="{ 'rank--top': e.rank <= 3 }">{{ e.rank }}</view>
+        <view class="row__main">
+          <view class="row__title">{{ e.displayName || e.username }}</view>
+        </view>
+        <text class="row__num">{{ e.score }}</text>
+      </view>
     </view>
   </view>
 </template>
@@ -59,3 +92,26 @@ async function checkin() {
 
 onMounted(load)
 </script>
+
+<style scoped>
+.growth { padding-bottom: 14px; }
+.growth__unit { font-size: 13px; font-weight: 600; margin-left: 2px; }
+.growth__btn { margin-top: 14px; }
+
+.rank {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fbfcfe;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.rank--top { border-color: var(--ink); background: var(--ink); color: #fff; }
+</style>

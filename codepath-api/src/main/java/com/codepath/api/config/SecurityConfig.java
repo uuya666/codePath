@@ -47,15 +47,12 @@ public class SecurityConfig {
                 .cors(Customizer.withDefaults())
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/", "/api/v1/auth/**", "/actuator/health", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+                        .requestMatchers("/", "/actuator/health", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+                        .requestMatchers("/api/v1/auth/register", "/api/v1/auth/login").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/v1/categories/**",
                                 "/api/v1/courses/**",
                                 "/api/v1/problems/**",
-                                "/api/v1/contests",
-                                "/api/v1/contests/*",
-                                "/api/v1/contests/*/standings",
-                                "/api/v1/contests/*/events",
                                 "/api/v1/learning-paths/**",
                                 "/api/v1/knowledge-points/**",
                                 "/api/v1/search/**",

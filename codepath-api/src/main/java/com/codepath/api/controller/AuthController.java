@@ -40,6 +40,12 @@ public class AuthController {
         return ApiResponse.ok(authService.updateProfile(WebConfig.currentUserId(), req));
     }
 
+    @PutMapping("/password")
+    public ApiResponse<Void> changePassword(@Valid @RequestBody AuthDtos.ChangePasswordRequest req) {
+        authService.changePassword(WebConfig.currentUserId(), req);
+        return ApiResponse.ok(null);
+    }
+
     @PostMapping("/learning-path")
     public ApiResponse<AuthDtos.AuthResponse> selectPath(@Valid @RequestBody AuthDtos.SelectPathRequest req) {
         return ApiResponse.ok(authService.selectPath(WebConfig.currentUserId(), req));

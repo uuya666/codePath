@@ -23,6 +23,28 @@ public final class JudgeDtos {
 
     @Data
     @Builder
+    public static class DailyProblem {
+        /** yyyy-MM-dd（Asia/Shanghai） */
+        private String date;
+        private Long id;
+        private String slug;
+        private String title;
+        private String difficulty;
+    }
+
+    @Data
+    @Builder
+    public static class ProblemAttempt {
+        private Long problemId;
+        private String slug;
+        private int attempts;
+        private boolean solved;
+        /** 优先 AC，否则最近一次 verdict */
+        private String verdictSummary;
+    }
+
+    @Data
+    @Builder
     public static class ProblemView {
         private Long id;
         private String slug;
@@ -49,8 +71,6 @@ public final class JudgeDtos {
         private String language;
         @NotBlank
         private String code;
-        /** 可选：在比赛中提交时传入 */
-        private Long contestId;
     }
 
     @Data
