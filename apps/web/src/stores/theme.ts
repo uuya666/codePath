@@ -1,38 +1,586 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
-export type ThemeMode = 'light' | 'dark'
+export type ThemeBase = 'light' | 'dark'
+export type ThemePresetId = 'default' | 'forest' | 'sunset' | 'violet' | 'custom'
+export type WallpaperId = 'none' | 'mist' | 'paper' | 'dusk' | 'aurora' | 'custom'
 
-const STORAGE_KEY = 'cp_theme'
+export type OfficialPreset = {
+  id: Exclude<ThemePresetId, 'custom'>
+  name: string
+  desc: string
+  brand: string
+  brandInk: string
+  brandSoftLight: string
+  brandSoftDark: string
+}
 
-function readStored(): ThemeMode {
-  const raw = localStorage.getItem(STORAGE_KEY)
+export type WallpaperPreset = {
+  id: Exclude<WallpaperId, 'custom'>
+  name: string
+  desc: string
+  /** CSS background-image value；none 为空 */
+  image: string
+  preview: string
+}
+
+const STORAGE_KEY = 'cp_theme_v2'
+const LEGACY_KEY = 'cp_theme'
+const WALLPAPER_DATA_KEY = 'cp_wallpaper_data'
+const MAX_WALLPAPER_CHARS = 450_000
+
+export const OFFICIAL_PRESETS: OfficialPreset[] = [
+  {
+    id: 'default',
+    name: '码路蓝',
+    desc: '默认官方主题',
+    brand: '#1677ff',
+    brandInk: '#0958d9',
+    brandSoftLight: '#eef2fe',
+    brandSoftDark: '#1a2740',
+  },
+  {
+    id: 'forest',
+    name: '青松',
+    desc: '沉稳青绿',
+    brand: '#1f8a5b',
+    brandInk: '#146b45',
+    brandSoftLight: '#e8f6ef',
+    brandSoftDark: '#163028',
+  },
+  {
+    id: 'sunset',
+    name: '琥珀',
+    desc: '暖色点缀',
+    brand: '#c47a14',
+    brandInk: '#9a5c0c',
+    brandSoftLight: '#fdf4e7',
+    brandSoftDark: '#2a2114',
+  },
+  {
+    id: 'violet',
+    name: '青莲',
+    desc: '冷静紫调',
+    brand: '#6b5fd8',
+    brandInk: '#5246b8',
+    brandSoftLight: '#f0eefc',
+    brandSoftDark: '#221e38',
+  },
+]
+
+export const WALLPAPER_PRESETS: WallpaperPreset[] = [
+  {
+    id: 'none',
+    name: '无壁纸',
+    desc: '纯色背景',
+    image: '',
+    preview: 'linear-gradient(135deg, #fbfbfd, #eef1f6)',
+  },
+  {
+    id: 'mist',
+    name: '薄雾',
+    desc: '冷色柔光',
+    image:
+      'radial-gradient(1200px 600px at 12% -10%, rgba(22,119,255,.18), transparent 55%), radial-gradient(900px 500px at 88% 0%, rgba(114,104,216,.14), transparent 50%), linear-gradient(165deg, #f7f9fc 0%, #eef3f9 48%, #f5f7fb 100%)',
+    preview:
+      'radial-gradient(circle at 20% 20%, #c9dbff, transparent 45%), radial-gradient(circle at 80% 0%, #d9d4f5, #eef3f9 70%)',
+  },
+  {
+    id: 'paper',
+    name: '宣纸',
+    desc: '暖灰纸感',
+    image:
+      'radial-gradient(800px 480px at 80% 10%, rgba(196,122,20,.10), transparent 55%), linear-gradient(160deg, #fbf8f2 0%, #f3eee6 45%, #f7f4ee 100%)',
+    preview: 'linear-gradient(135deg, #fbf8f2, #efe6d8)',
+  },
+  {
+    id: 'dusk',
+    name: '暮色',
+    desc: '深色渐变',
+    image:
+      'radial-gradient(1000px 560px at 15% 0%, rgba(59,139,255,.22), transparent 55%), radial-gradient(800px 480px at 90% 20%, rgba(232,142,171,.12), transparent 50%), linear-gradient(165deg, #151821 0%, #1a1f2b 50%, #12141a 100%)',
+    preview: 'linear-gradient(135deg, #1a2233, #12141a)',
+  },
+  {
+    id: 'aurora',
+    name: '极光',
+    desc: '青绿流光',
+    image:
+      'radial-gradient(900px 520px at 10% 0%, rgba(31,138,91,.20), transparent 55%), radial-gradient(780px 460px at 90% 10%, rgba(56,165,184,.16), transparent 50%), linear-gradient(160deg, #f4faf7 0%, #eaf5f2 42%, #f6f8fb 100%)',
+    preview:
+      'radial-gradient(circle at 20% 30%, #b7e4cf, transparent 40%), radial-gradient(circle at 80% 10%, #b6e3ea, #eaf5f2 70%)',
+  },
+]
+
+type StoredTheme = {
+  base: ThemeBase
+  followSystem: boolean
+  preset: ThemePresetId
+  customBrand: string
+  wallpaper: WallpaperId
+  wallpaperDim: number
+}
+
+function clampByte(n: number) {
+  return Math.max(0, Math.min(255, Math.round(n)))
+}
+
+function hexToRgb(hex: string): [number, number, number] | null {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim())
+  if (!m) return null
+  const n = parseInt(m[1], 16)
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+}
+
+function rgbToHex(r: number, g: number, b: number) {
+  return `#${[r, g, b].map((x) => clampByte(x).toString(16).padStart(2, '0')).join('')}`
+}
+
+function mix(a: [number, number, number], b: [number, number, number], t: number): [number, number, number] {
+  return [
+    a[0] + (b[0] - a[0]) * t,
+    a[1] + (b[1] - a[1]) * t,
+    a[2] + (b[2] - a[2]) * t,
+  ]
+}
+
+function deriveBrandInk(hex: string) {
+  const rgb = hexToRgb(hex)
+  if (!rgb) return '#0958d9'
+  return rgbToHex(...mix(rgb, [0, 0, 0], 0.28))
+}
+
+function deriveBrandSoft(hex: string, base: ThemeBase) {
+  const rgb = hexToRgb(hex)
+  if (!rgb) return base === 'dark' ? '#1a2740' : '#eef2fe'
+  if (base === 'dark') return rgbToHex(...mix(rgb, [18, 20, 26], 0.82))
+  return rgbToHex(...mix(rgb, [255, 255, 255], 0.88))
+}
+
+function normalizeHex(raw: string): string | null {
+  const v = raw.trim()
+  if (/^#[0-9a-fA-F]{6}$/.test(v)) return v.toLowerCase()
+  if (/^[0-9a-fA-F]{6}$/.test(v)) return `#${v.toLowerCase()}`
+  return null
+}
+
+function clampDim(n: unknown) {
+  const v = typeof n === 'number' ? n : Number(n)
+  if (!Number.isFinite(v)) return 58
+  return Math.max(20, Math.min(88, Math.round(v)))
+}
+
+function isWallpaperId(v: unknown): v is WallpaperId {
+  return v === 'none' || v === 'mist' || v === 'paper' || v === 'dusk' || v === 'aurora' || v === 'custom'
+}
+
+function readLegacyBase(): ThemeBase {
+  const raw = localStorage.getItem(LEGACY_KEY)
   if (raw === 'dark' || raw === 'light') return raw
   if (window.matchMedia?.('(prefers-color-scheme: dark)').matches) return 'dark'
   return 'light'
 }
 
-function applyDom(mode: ThemeMode) {
-  document.documentElement.dataset.theme = mode
-  document.documentElement.style.colorScheme = mode
+function readCustomWallpaper(): string {
+  try {
+    return localStorage.getItem(WALLPAPER_DATA_KEY) || ''
+  } catch {
+    return ''
+  }
+}
+
+function writeCustomWallpaper(dataUrl: string) {
+  if (!dataUrl) {
+    localStorage.removeItem(WALLPAPER_DATA_KEY)
+    return
+  }
+  localStorage.setItem(WALLPAPER_DATA_KEY, dataUrl)
+}
+
+function systemBase(): ThemeBase {
+  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+}
+
+function readStored(): StoredTheme & { customWallpaper: string } {
+  const customWallpaper = readCustomWallpaper()
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<StoredTheme>
+      const followSystem = Boolean(parsed.followSystem)
+      const base = followSystem
+        ? systemBase()
+        : parsed.base === 'dark'
+          ? 'dark'
+          : 'light'
+      const preset =
+        parsed.preset === 'forest' ||
+        parsed.preset === 'sunset' ||
+        parsed.preset === 'violet' ||
+        parsed.preset === 'custom' ||
+        parsed.preset === 'default'
+          ? parsed.preset
+          : 'default'
+      const customBrand = normalizeHex(parsed.customBrand || '') || '#1677ff'
+      let wallpaper: WallpaperId = isWallpaperId(parsed.wallpaper) ? parsed.wallpaper : 'none'
+      if (wallpaper === 'custom' && !customWallpaper) wallpaper = 'none'
+      return {
+        base,
+        followSystem,
+        preset,
+        customBrand,
+        wallpaper,
+        wallpaperDim: clampDim(parsed.wallpaperDim),
+        customWallpaper,
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+  return {
+    base: readLegacyBase(),
+    followSystem: false,
+    preset: 'default',
+    customBrand: '#1677ff',
+    wallpaper: 'none',
+    wallpaperDim: 58,
+    customWallpaper,
+  }
+}
+
+function resolveWallpaperImage(wallpaper: WallpaperId, customWallpaper: string) {
+  if (wallpaper === 'custom') {
+    if (!customWallpaper) return ''
+    if (customWallpaper.startsWith('data:') || /^https?:\/\//i.test(customWallpaper)) {
+      return `url("${customWallpaper.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}")`
+    }
+    return ''
+  }
+  return WALLPAPER_PRESETS.find((p) => p.id === wallpaper)?.image || ''
+}
+
+function applyDom(state: StoredTheme & { customWallpaper: string }) {
+  const root = document.documentElement
+  root.dataset.theme = state.base
+  root.style.colorScheme = state.base
+
+  let brand = '#1677ff'
+  let brandInk = '#0958d9'
+  let brandSoft = state.base === 'dark' ? '#1a2740' : '#eef2fe'
+
+  if (state.preset === 'custom') {
+    brand = state.customBrand
+    brandInk = deriveBrandInk(brand)
+    brandSoft = deriveBrandSoft(brand, state.base)
+  } else {
+    const preset = OFFICIAL_PRESETS.find((p) => p.id === state.preset) || OFFICIAL_PRESETS[0]
+    brand = preset.brand
+    brandInk = preset.brandInk
+    brandSoft = state.base === 'dark' ? preset.brandSoftDark : preset.brandSoftLight
+  }
+
+  const rgb = hexToRgb(brand) || [22, 119, 255]
+  root.style.setProperty('--brand', brand)
+  root.style.setProperty('--brand-ink', brandInk)
+  root.style.setProperty('--brand-deep', brandInk)
+  root.style.setProperty('--brand-soft', brandSoft)
+  root.style.setProperty('--focus-border', state.base === 'dark' ? mixHex(brand, '#2c313c', 0.45) : mixHex(brand, '#ffffff', 0.55))
+  root.style.setProperty(
+    '--focus-ring',
+    `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${state.base === 'dark' ? 0.22 : 0.12})`,
+  )
+
+  const image = resolveWallpaperImage(state.wallpaper, state.customWallpaper)
+  const enabled = Boolean(image) && state.wallpaper !== 'none'
+  root.dataset.wallpaper = enabled ? '1' : '0'
+  root.style.setProperty('--wallpaper-image', image || 'none')
+  root.style.setProperty('--wallpaper-dim', `${state.wallpaperDim}%`)
+}
+
+function mixHex(a: string, b: string, t: number) {
+  const ra = hexToRgb(a)
+  const rb = hexToRgb(b)
+  if (!ra || !rb) return a
+  return rgbToHex(...mix(ra, rb, t))
+}
+
+/** 压缩图片为 JPEG data URL，控制体积以免撑爆 localStorage */
+export function compressImageFile(file: File, maxEdge = 1600, quality = 0.72): Promise<string> {
+  return new Promise((resolve, reject) => {
+    if (!file.type.startsWith('image/')) {
+      reject(new Error('请选择图片文件'))
+      return
+    }
+    const url = URL.createObjectURL(file)
+    const img = new Image()
+    img.onload = () => {
+      URL.revokeObjectURL(url)
+      const scale = Math.min(1, maxEdge / Math.max(img.width, img.height))
+      const w = Math.max(1, Math.round(img.width * scale))
+      const h = Math.max(1, Math.round(img.height * scale))
+      const canvas = document.createElement('canvas')
+      canvas.width = w
+      canvas.height = h
+      const ctx = canvas.getContext('2d')
+      if (!ctx) {
+        reject(new Error('无法处理图片'))
+        return
+      }
+      ctx.drawImage(img, 0, 0, w, h)
+      const dataUrl = canvas.toDataURL('image/jpeg', quality)
+      if (dataUrl.length > MAX_WALLPAPER_CHARS) {
+        reject(new Error('图片过大，请换一张更小的图或使用图片链接'))
+        return
+      }
+      resolve(dataUrl)
+    }
+    img.onerror = () => {
+      URL.revokeObjectURL(url)
+      reject(new Error('图片读取失败'))
+    }
+    img.src = url
+  })
 }
 
 export const useThemeStore = defineStore('theme', () => {
-  const mode = ref<ThemeMode>(readStored())
-  applyDom(mode.value)
+  const stored = readStored()
+  const base = ref<ThemeBase>(stored.base)
+  const followSystem = ref(stored.followSystem)
+  const preset = ref<ThemePresetId>(stored.preset)
+  const customBrand = ref(stored.customBrand)
+  const wallpaper = ref<WallpaperId>(stored.wallpaper)
+  const wallpaperDim = ref(stored.wallpaperDim)
+  const customWallpaper = ref(stored.customWallpaper)
+  const pickerOpen = ref(false)
 
-  const isDark = computed(() => mode.value === 'dark')
-  const label = computed(() => (isDark.value ? '切换到浅色' : '切换到深色'))
+  let mediaQuery: MediaQueryList | null = null
+  let mediaHandler: ((e: MediaQueryListEvent) => void) | null = null
 
-  function setTheme(next: ThemeMode) {
-    mode.value = next
-    localStorage.setItem(STORAGE_KEY, next)
-    applyDom(next)
+  applyDom({
+    base: base.value,
+    followSystem: followSystem.value,
+    preset: preset.value,
+    customBrand: customBrand.value,
+    wallpaper: wallpaper.value,
+    wallpaperDim: wallpaperDim.value,
+    customWallpaper: customWallpaper.value,
+  })
+
+  const isDark = computed(() => base.value === 'dark')
+  const label = computed(() => '主题设置')
+  const activeOfficial = computed(() =>
+    preset.value === 'custom' ? null : OFFICIAL_PRESETS.find((p) => p.id === preset.value) || OFFICIAL_PRESETS[0],
+  )
+  const hasWallpaper = computed(() => wallpaper.value !== 'none')
+  const appearanceMode = computed<'light' | 'dark' | 'system'>(() =>
+    followSystem.value ? 'system' : base.value,
+  )
+
+  function snapshot() {
+    return {
+      base: base.value,
+      followSystem: followSystem.value,
+      preset: preset.value,
+      customBrand: customBrand.value,
+      wallpaper: wallpaper.value,
+      wallpaperDim: wallpaperDim.value,
+      customWallpaper: customWallpaper.value,
+    }
+  }
+
+  function persist() {
+    const payload: StoredTheme = {
+      base: base.value,
+      followSystem: followSystem.value,
+      preset: preset.value,
+      customBrand: customBrand.value,
+      wallpaper: wallpaper.value,
+      wallpaperDim: wallpaperDim.value,
+    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload))
+    localStorage.setItem(LEGACY_KEY, base.value)
+    applyDom(snapshot())
+  }
+
+  function detachSystemListener() {
+    if (mediaQuery && mediaHandler) {
+      mediaQuery.removeEventListener('change', mediaHandler)
+    }
+    mediaQuery = null
+    mediaHandler = null
+  }
+
+  function attachSystemListener() {
+    detachSystemListener()
+    if (!followSystem.value || !window.matchMedia) return
+    mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
+    mediaHandler = (e: MediaQueryListEvent) => {
+      base.value = e.matches ? 'dark' : 'light'
+      persist()
+    }
+    mediaQuery.addEventListener('change', mediaHandler)
+  }
+
+  function setBase(next: ThemeBase) {
+    followSystem.value = false
+    base.value = next
+    detachSystemListener()
+    persist()
+  }
+
+  function setFollowSystem(on: boolean) {
+    followSystem.value = on
+    if (on) {
+      base.value = systemBase()
+      attachSystemListener()
+    } else {
+      detachSystemListener()
+    }
+    persist()
+  }
+
+  function setAppearance(mode: 'light' | 'dark' | 'system') {
+    if (mode === 'system') {
+      setFollowSystem(true)
+      return
+    }
+    setBase(mode)
+  }
+
+  function setOfficial(id: Exclude<ThemePresetId, 'custom'>) {
+    preset.value = id
+    persist()
+  }
+
+  function setCustomBrand(hex: string) {
+    const normalized = normalizeHex(hex)
+    if (!normalized) return false
+    customBrand.value = normalized
+    preset.value = 'custom'
+    persist()
+    return true
+  }
+
+  function useCustomMode() {
+    preset.value = 'custom'
+    persist()
+  }
+
+  function setWallpaper(id: WallpaperId) {
+    if (id === 'custom' && !customWallpaper.value) return false
+    wallpaper.value = id
+    persist()
+    return true
+  }
+
+  function setWallpaperDim(dim: number) {
+    wallpaperDim.value = clampDim(dim)
+    persist()
+  }
+
+  function setCustomWallpaperUrl(url: string) {
+    const v = url.trim()
+    if (!v) return false
+    if (!/^https?:\/\//i.test(v) && !v.startsWith('data:image/')) return false
+    if (v.length > MAX_WALLPAPER_CHARS) return false
+    try {
+      writeCustomWallpaper(v)
+    } catch {
+      return false
+    }
+    customWallpaper.value = v
+    wallpaper.value = 'custom'
+    persist()
+    return true
+  }
+
+  async function setCustomWallpaperFile(file: File) {
+    const dataUrl = await compressImageFile(file)
+    try {
+      writeCustomWallpaper(dataUrl)
+    } catch {
+      throw new Error('本地存储空间不足，请改用更小的图片或图片链接')
+    }
+    customWallpaper.value = dataUrl
+    wallpaper.value = 'custom'
+    persist()
+  }
+
+  function clearWallpaper() {
+    wallpaper.value = 'none'
+    customWallpaper.value = ''
+    try {
+      writeCustomWallpaper('')
+    } catch {
+      /* ignore */
+    }
+    persist()
+  }
+
+  function reset() {
+    followSystem.value = false
+    detachSystemListener()
+    base.value = 'light'
+    preset.value = 'default'
+    customBrand.value = '#1677ff'
+    wallpaper.value = 'none'
+    wallpaperDim.value = 58
+    customWallpaper.value = ''
+    try {
+      writeCustomWallpaper('')
+    } catch {
+      /* ignore */
+    }
+    persist()
+  }
+
+  function openPicker() {
+    pickerOpen.value = true
+  }
+
+  function closePicker() {
+    pickerOpen.value = false
   }
 
   function toggle() {
-    setTheme(isDark.value ? 'light' : 'dark')
+    setBase(isDark.value ? 'light' : 'dark')
   }
 
-  return { mode, isDark, label, setTheme, toggle }
+  function setTheme(next: ThemeBase) {
+    setBase(next)
+  }
+
+  if (followSystem.value) attachSystemListener()
+
+  return {
+    base,
+    followSystem,
+    preset,
+    customBrand,
+    wallpaper,
+    wallpaperDim,
+    customWallpaper,
+    pickerOpen,
+    isDark,
+    label,
+    activeOfficial,
+    hasWallpaper,
+    appearanceMode,
+    setBase,
+    setFollowSystem,
+    setAppearance,
+    setOfficial,
+    setCustomBrand,
+    useCustomMode,
+    setWallpaper,
+    setWallpaperDim,
+    setCustomWallpaperUrl,
+    setCustomWallpaperFile,
+    clearWallpaper,
+    reset,
+    openPicker,
+    closePicker,
+    toggle,
+    setTheme,
+  }
 })

@@ -157,6 +157,7 @@ public class ElasticsearchSearchBackend {
                 .courses(courses)
                 .lessons(lessons.size() > limit ? lessons.subList(0, limit) : lessons)
                 .problems(problems)
+                .knowledgePoints(List.of())
                 .build();
     }
 

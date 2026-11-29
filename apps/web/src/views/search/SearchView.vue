@@ -32,9 +32,14 @@
       <button type="button" class="linkish" @click="clearRecent">清空</button>
     </div>
 
-    <div v-if="error" class="notice notice--err">{{ error }}</div>
+    <div v-if="error" class="notice notice--err">
+      <div class="row">
+        <span>{{ error }}</span>
+        <button class="btn ghost sm" type="button" @click="load">重试</button>
+      </div>
+    </div>
     <p v-if="loading" class="muted">搜索中…</p>
-    <p v-else-if="!q.trim() && !result" class="muted">输入关键词开始检索</p>
+    <p v-else-if="!q.trim() && !result" class="muted">输入关键词开始检索，可找课程、章节、题目与知识点。</p>
 
     <template v-if="result && !loading">
       <p v-if="result.backend" class="muted" style="margin:0 0 12px;font-size:12px">
@@ -79,6 +84,28 @@
         </div>
       </section>
 
+      <section v-if="result.knowledgePoints?.length" class="group">
+        <div class="section-head">
+          <h2>知识点</h2>
+          <span class="tag plain">{{ result.knowledgePoints.length }} 条</span>
+        </div>
+        <div class="rows">
+          <RouterLink
+            v-for="k in result.knowledgePoints"
+            :key="k.knowledgeCode || k.path"
+            class="hit panel"
+            :to="k.path || `/knowledge/${encodeURIComponent(k.knowledgeCode)}`"
+          >
+            <div class="hit-top">
+              <strong>{{ k.title }}</strong>
+              <span class="tag">知识点</span>
+            </div>
+            <p>{{ k.summary || k.knowledgeCode }}</p>
+            <AppIcon class="arr" name="arrow-right" :size="14" />
+          </RouterLink>
+        </div>
+      </section>
+
       <section v-if="result.problems?.length" class="group">
         <div class="section-head">
           <h2>题目</h2>
@@ -97,7 +124,7 @@
       </section>
 
       <p
-        v-if="q.trim() && !result.courses?.length && !result.lessons?.length && !result.problems?.length"
+        v-if="q.trim() && !result.courses?.length && !result.lessons?.length && !result.problems?.length && !result.knowledgePoints?.length"
         class="empty"
       >无匹配结果，换个关键词试试。</p>
     </template>
@@ -171,7 +198,7 @@ async function load() {
   }
   loading.value = true
   try {
-    const { data } = await http.get('/search', { params: { q: query, limit: 12 } })
+    const { data } = await http.get('/search', { params: { q: query, limit: 20 } })
     result.value = data
     pushRecent(query)
   } catch (e: any) {

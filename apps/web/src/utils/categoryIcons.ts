@@ -7,6 +7,7 @@ const KNOWN = new Set([
   'middleware',
   'ops',
   'testing',
+  'ai',
   'default',
 ])
 

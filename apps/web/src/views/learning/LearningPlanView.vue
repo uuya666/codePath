@@ -17,8 +17,17 @@
       <RouterLink :to="{ path: '/login', query: { redirect: '/plan' } }">登录</RouterLink>
       后查看个性化计划
     </p>
-    <p v-if="error" class="notice notice--err">{{ error }}</p>
+    <div v-if="error" class="notice notice--err">
+      <div class="row">
+        <span>{{ error }}</span>
+        <button class="btn ghost sm" type="button" @click="load">重试</button>
+      </div>
+    </div>
     <p v-else-if="loading" class="empty">计划生成中…</p>
+    <p v-else-if="auth.token && !plan" class="empty">
+      还没有学习计划。
+      <button class="btn ghost sm" type="button" :disabled="busy" @click="refresh">立即生成</button>
+    </p>
 
     <template v-else-if="plan">
       <section class="panel summary">
@@ -39,8 +48,8 @@
         </p>
       </section>
 
-      <ol class="steps">
-        <li v-for="s in plan.steps || []" :key="s.order + s.href" class="panel step">
+      <ol v-if="plan.steps?.length" class="steps">
+        <li v-for="s in plan.steps" :key="s.order + s.href" class="panel step">
           <div class="ord">{{ s.order }}</div>
           <div class="body">
             <div class="row">
@@ -52,6 +61,7 @@
           </div>
         </li>
       </ol>
+      <p v-else class="empty">计划里还没有下一步，先去选一条学习路线或完成一节课。</p>
     </template>
   </div>
 </template>

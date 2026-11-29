@@ -64,8 +64,15 @@ export async function fetchCategories() {
   return data
 }
 
-export async function fetchCourses(params: { category?: string; q?: string; page?: number }) {
-  const { data } = await http.get<{ total: number; items: CourseCard[] }>('/courses', { params })
+export async function fetchCourses(params: {
+  category?: string
+  q?: string
+  page?: number
+  size?: number
+}) {
+  const { data } = await http.get<{ total: number; items: CourseCard[] }>('/courses', {
+    params: { page: 1, size: 80, ...params },
+  })
   return data
 }
 
