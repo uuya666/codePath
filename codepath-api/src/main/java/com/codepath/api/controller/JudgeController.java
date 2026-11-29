@@ -12,6 +12,7 @@ import com.codepath.judge.application.SubmissionEventHub;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -38,6 +39,16 @@ public class JudgeController {
     public ApiResponse<List<JudgeDtos.ProblemSummary>> problems(
             @RequestParam(required = false) String difficulty) {
         return ApiResponse.ok(judgeService.listPublished(difficulty));
+    }
+
+    @GetMapping("/problems/daily")
+    public ApiResponse<JudgeDtos.DailyProblem> dailyProblem() {
+        return ApiResponse.ok(judgeService.dailyProblem());
+    }
+
+    @GetMapping("/problems/progress")
+    public ApiResponse<List<JudgeDtos.ProblemAttempt>> problemProgress() {
+        return ApiResponse.ok(judgeService.listAttempts(WebConfig.currentUserId()));
     }
 
     @GetMapping("/problems/{slug}")
@@ -90,6 +101,12 @@ public class JudgeController {
     @GetMapping("/mistakes")
     public ApiResponse<?> listMistakes() {
         return ApiResponse.ok(mistakeService.list(WebConfig.currentUserId()));
+    }
+
+    @DeleteMapping("/mistakes/{id}")
+    public ApiResponse<Void> removeMistake(@PathVariable("id") Long id) {
+        mistakeService.remove(WebConfig.currentUserId(), id);
+        return ApiResponse.ok(null);
     }
 
     public record AddMistakeRequest(Long problemId, Long submissionId, String codeHash) {}

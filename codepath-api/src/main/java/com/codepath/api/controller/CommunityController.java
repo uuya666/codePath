@@ -4,6 +4,7 @@ import com.codepath.api.config.WebConfig;
 import com.codepath.common.api.ApiResponse;
 import com.codepath.community.application.CommunityPostService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -45,5 +46,11 @@ public class CommunityController {
     public ApiResponse<?> comment(@PathVariable Long id, @RequestBody Map<String, String> body) {
         return ApiResponse.ok(communityPostService.comment(
                 WebConfig.currentUserId(), id, body.getOrDefault("body", "")));
+    }
+
+    @DeleteMapping("/posts/{id}")
+    public ApiResponse<Void> delete(@PathVariable Long id) {
+        communityPostService.deleteOwn(WebConfig.currentUserId(), id);
+        return ApiResponse.ok(null);
     }
 }

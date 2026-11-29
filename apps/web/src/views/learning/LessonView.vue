@@ -1,7 +1,10 @@
 <template>
   <div class="learn-layout">
     <aside class="sidebar" :class="{ open: drawerOpen }">
-      <RouterLink class="back" to="/learn">← 全部课程</RouterLink>
+      <RouterLink class="back" to="/learn">
+        <AppIcon name="arrow-left" :size="13" />
+        全部课程
+      </RouterLink>
       <h2 class="course">{{ lesson?.courseTitle || '课程目录' }}</h2>
 
       <div v-if="catalogError" class="notice notice--err catalog-err">
@@ -43,7 +46,12 @@
 
       <template v-else-if="lesson">
         <header class="lesson-head">
-          <span class="tag">{{ lesson.courseSlug }} · v{{ lesson.contentVersion }}</span>
+          <div class="head-row">
+            <span class="tag">{{ lesson.courseSlug }} · v{{ lesson.contentVersion }}</span>
+            <button class="linkish" type="button" @click="copyLink">
+              {{ linkCopied ? '已复制链接' : '复制本页链接' }}
+            </button>
+          </div>
           <h1>{{ lesson.title }}</h1>
           <p class="meta">{{ lesson.courseSummary }}</p>
           <p class="src">
@@ -63,7 +71,9 @@
             <div v-else-if="block.blockType === 'CODE'" class="code-block">
               <header>
                 <span>{{ block.language || 'code' }} · {{ block.title || '实例' }}</span>
-                <button class="linkish" type="button" @click="copy(block.bodyMd || '')">复制</button>
+                <button class="linkish" type="button" @click="copyCode(block.id, block.bodyMd || '')">
+                  {{ copiedBlockId === block.id ? '已复制' : '复制' }}
+                </button>
               </header>
               <pre><code>{{ block.bodyMd }}</code></pre>
             </div>
@@ -143,7 +153,10 @@
         <section v-if="lesson.relatedProblems?.length" class="related">
           <div class="section-head">
             <h2>关联题目</h2>
-            <RouterLink class="more" to="/problems">全部题目 →</RouterLink>
+            <RouterLink class="more" to="/problems">
+              全部题目
+              <AppIcon name="arrow-right" :size="14" />
+            </RouterLink>
           </div>
           <div class="related-grid">
             <RouterLink
@@ -163,12 +176,18 @@
             v-if="lesson.prevLessonSlug"
             class="btn ghost"
             :to="`/learn/${courseSlug}/${lesson.prevLessonSlug}`"
-          >← 上一节</RouterLink>
+          >
+            <AppIcon name="arrow-left" :size="13" />
+            上一节
+          </RouterLink>
           <RouterLink
             v-if="lesson.nextLessonSlug"
             class="btn ghost"
             :to="`/learn/${courseSlug}/${lesson.nextLessonSlug}`"
-          >下一节 →</RouterLink>
+          >
+            下一节
+            <AppIcon name="arrow-right" :size="14" />
+          </RouterLink>
           <button class="btn done-btn" type="button" :disabled="completing || lesson.completed" @click="markDone">
             {{ lesson.completed ? '本节已完成' : (completing ? '保存中…' : '完成本节') }}
           </button>
@@ -180,6 +199,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import AppIcon from '../../components/AppIcon.vue'
 import { useRoute } from 'vue-router'
 import {
   askLesson,
@@ -243,8 +263,31 @@ function retrievalLabel(backend?: string) {
   return backend
 }
 
-function copy(text: string) {
-  navigator.clipboard?.writeText(text)
+const linkCopied = ref(false)
+const copiedBlockId = ref<string | number | null>(null)
+
+async function copyCode(id: string | number, text: string) {
+  try {
+    await navigator.clipboard.writeText(text)
+    copiedBlockId.value = id
+    window.setTimeout(() => {
+      if (copiedBlockId.value === id) copiedBlockId.value = null
+    }, 1600)
+  } catch {
+    error.value = '复制失败，请手动选择代码'
+  }
+}
+
+async function copyLink() {
+  try {
+    await navigator.clipboard.writeText(window.location.href)
+    linkCopied.value = true
+    window.setTimeout(() => {
+      linkCopied.value = false
+    }, 1600)
+  } catch {
+    error.value = '复制链接失败'
+  }
 }
 
 function simpleTable(md: string) {
@@ -387,6 +430,12 @@ async function markDone() {
 }
 
 watch(() => [courseSlug.value, lessonSlug.value], reload, { immediate: true })
+watch(
+  () => lesson.value?.title,
+  (title) => {
+    if (title) document.title = `${title} · CodePath`
+  },
+)
 </script>
 
 <style scoped>
@@ -439,6 +488,14 @@ watch(() => [courseSlug.value, lessonSlug.value], reload, { immediate: true })
 .catalog-err { margin: 0 10px; }
 
 .lesson-head { margin-bottom: 26px; }
+.lesson-head .head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
 .lesson-head h1 {
   margin: 12px 0 10px;
   font-size: 31px;

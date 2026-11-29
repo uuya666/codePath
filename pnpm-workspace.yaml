@@ -3,3 +3,8 @@ packages:
   - 'apps/*'
   - '!apps/uni-mp'
   - 'packages/*'
+
+# pnpm 12 会在跑 scripts 前先做一次依赖校验，本机 minimumReleaseAge（发布 24h 冷却）
+# 会拦下 lockfile 里刚发布的 @babel 包，导致每次 dev 都先抛一次红错（不影响启动）。
+# 这里关闭该自动校验，依赖仍以 pnpm-lock.yaml 为准。
+verifyDepsBeforeRun: false

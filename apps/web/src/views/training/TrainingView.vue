@@ -7,11 +7,20 @@
         <p class="sub">汇总判题错题与面试薄弱点，给出下一轮训练入口</p>
       </div>
       <div class="page-actions">
+        <RouterLink class="btn ghost" to="/plan">学习计划</RouterLink>
+        <RouterLink class="btn ghost" to="/mistakes">错题本</RouterLink>
         <RouterLink class="btn ghost" to="/growth">打卡 / 排行榜</RouterLink>
+        <button class="btn ghost" type="button" :disabled="loading || !auth.token" @click="load">
+          {{ loading ? '刷新中…' : '刷新' }}
+        </button>
       </div>
     </header>
 
-    <div v-if="!auth.token" class="notice notice--warn">请先登录后查看个人训练数据</div>
+    <div v-if="!auth.token" class="notice notice--warn">
+      请先
+      <RouterLink :to="{ path: '/login', query: { redirect: '/training' } }">登录</RouterLink>
+      后查看个人训练数据
+    </div>
     <div v-if="error" class="notice notice--err">
       <div class="row">
         <span>{{ error }}</span>
@@ -83,7 +92,7 @@
           >
             <span class="tag">{{ reasonLabel(p.reason) }}</span>
             <h3>{{ p.title }}</h3>
-            <span class="go">开始作答 →</span>
+            <span class="go">开始作答 <AppIcon name="arrow-right" :size="13" /></span>
           </RouterLink>
         </div>
         <p v-else class="empty">暂无推荐，先去题库热身。</p>
@@ -94,6 +103,7 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import AppIcon from '../../components/AppIcon.vue'
 import { http } from '../../api/http'
 import { useAuthStore } from '../../stores/auth'
 
@@ -161,6 +171,9 @@ onMounted(load)
 }
 .rec .tag { align-self: flex-start; }
 .go {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   margin-top: auto;
   font-size: 12.5px;
   color: var(--muted);

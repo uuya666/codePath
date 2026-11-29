@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { http } from '../api/http'
+import { useFavoritesStore } from './favorites'
 
 const TOKEN_KEY = 'cp_token'
 const PROFILE_KEY = 'cp_profile'
@@ -21,11 +22,13 @@ export const useAuthStore = defineStore('auth', () => {
 
   function applySession(data: { token: string; displayName: string; userId: number }) {
     persist(data)
+    void useFavoritesStore().syncWithCloud()
   }
 
   async function login(username: string, password: string) {
     const { data } = await http.post('/auth/login', { username, password })
     persist(data)
+    void useFavoritesStore().syncWithCloud()
   }
 
   async function register(payload: {
@@ -37,6 +40,7 @@ export const useAuthStore = defineStore('auth', () => {
   }) {
     const { data } = await http.post('/auth/register', { ...payload, learningPathId: 1 })
     persist(data)
+    void useFavoritesStore().syncWithCloud()
   }
 
   function logout() {

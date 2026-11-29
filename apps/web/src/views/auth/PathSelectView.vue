@@ -21,9 +21,11 @@
         type="button"
         class="panel path-card"
         :class="{ active: selected === p.id }"
-        @click="selected = p.id"
+        @click="pickPath(p)"
       >
-        <span class="mark" aria-hidden="true">{{ selected === p.id ? '✓' : '' }}</span>
+        <span class="mark" aria-hidden="true">
+          <AppIcon v-if="selected === p.id" name="check" :size="12" :stroke="2.1" />
+        </span>
         <h3>{{ p.name }}</h3>
         <p class="desc">{{ p.description }}</p>
         <p class="meta mono">目标 {{ p.targetRole }} · 约 {{ p.prepareWeeks }} 周</p>
@@ -46,7 +48,11 @@
         <button class="btn" :disabled="!selected || saving" @click="confirm">
           {{ auth.token ? (saving ? '保存中…' : '确认路线') : '登录后确认' }}
         </button>
-        <RouterLink v-if="!auth.token" class="btn ghost" to="/login">去登录</RouterLink>
+        <RouterLink
+          v-if="!auth.token"
+          class="btn ghost"
+          :to="{ path: '/login', query: { redirect: route.fullPath } }"
+        >去登录</RouterLink>
         <span class="hint">确认后会按该路线安排学习进度</span>
       </div>
     </div>
@@ -55,11 +61,14 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import AppIcon from '../../components/AppIcon.vue'
+import { useRoute, useRouter } from 'vue-router'
 import { http } from '../../api/http'
 import { useAuthStore } from '../../stores/auth'
+import { safeRedirect } from '../../utils/redirect'
 
 const auth = useAuthStore()
+const route = useRoute()
 const router = useRouter()
 const paths = ref<any[]>([])
 const selected = ref<number | null>(null)
@@ -69,16 +78,37 @@ const loading = ref(false)
 const saving = ref(false)
 const error = ref('')
 
+function pickPath(p: any) {
+  selected.value = p.id
+  if (p.targetRole) targetRole.value = p.targetRole
+  if (p.prepareWeeks) weeks.value = p.prepareWeeks
+}
+
 onMounted(async () => {
   loading.value = true
   try {
     const { data } = await http.get('/learning-paths')
     paths.value = data || []
-    if (paths.value.length) {
+    let me: any = null
+    if (auth.token) {
+      try {
+        const res = await http.get('/auth/me')
+        me = res.data
+      } catch {
+        /* ignore */
+      }
+    }
+    if (me?.learningPathId && paths.value.some((p: any) => p.id === me.learningPathId)) {
+      selected.value = me.learningPathId
+      targetRole.value = me.targetRole || targetRole.value
+      weeks.value = me.prepareWeeks || weeks.value
+    } else if (paths.value.length) {
       selected.value = paths.value[0].id
       targetRole.value = paths.value[0].targetRole || targetRole.value
       weeks.value = paths.value[0].prepareWeeks || weeks.value
     }
+    if (me?.targetRole) targetRole.value = me.targetRole
+    if (me?.prepareWeeks) weeks.value = me.prepareWeeks
   } catch (e: any) {
     error.value = e?.message || '路线加载失败'
   } finally {
@@ -88,7 +118,7 @@ onMounted(async () => {
 
 async function confirm() {
   if (!auth.token) {
-    router.push('/login')
+    router.push({ path: '/login', query: { redirect: route.fullPath } })
     return
   }
   if (!selected.value) return
@@ -106,7 +136,7 @@ async function confirm() {
     } catch {
       /* 计划生成失败不阻断选路 */
     }
-    router.push('/plan')
+    router.push(safeRedirect(route.query.redirect, '/plan'))
   } catch (e: any) {
     error.value = e?.message || '保存失败'
   } finally {

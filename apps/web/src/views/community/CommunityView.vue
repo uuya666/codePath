@@ -4,14 +4,43 @@
       <div>
         <span class="eyebrow"><i class="pip" aria-hidden="true" />社区 · 讨论</span>
         <h1>社区</h1>
-        <p class="sub">分享学习笔记与刷题心得（首版骨架，无排行榜）</p>
+        <p class="sub">分享学习笔记与刷题心得，可按内容域筛选</p>
       </div>
       <div class="page-actions">
-        <span class="tag">{{ posts.length }} 篇帖子</span>
+        <span class="tag">{{ visiblePosts.length }} 篇帖子</span>
       </div>
     </header>
 
-    <div v-if="error" class="notice notice--err">{{ error }}</div>
+    <div v-if="error" class="notice notice--err">
+      <div class="row">
+        <span>{{ error }}</span>
+        <button class="btn ghost sm" type="button" @click="load">重试</button>
+      </div>
+    </div>
+
+    <div class="filters">
+      <button
+        type="button"
+        class="chip"
+        :class="{ on: !filter && !mineOnly }"
+        @click="setFilter('')"
+      >全部</button>
+      <button
+        v-if="auth.token"
+        type="button"
+        class="chip"
+        :class="{ on: mineOnly }"
+        @click="toggleMine"
+      >我的</button>
+      <button
+        v-for="c in categories"
+        :key="c.code"
+        type="button"
+        class="chip"
+        :class="{ on: filter === c.code && !mineOnly }"
+        @click="setFilter(c.code)"
+      >{{ c.name }}</button>
+    </div>
 
     <section v-if="auth.token" class="panel compose">
       <div class="section-head">
@@ -24,8 +53,11 @@
           <input class="input" v-model="title" placeholder="一句话说清主题" />
         </label>
         <label class="field">
-          <span>内容域 code（可选）</span>
-          <input class="input" v-model="category" placeholder="如 backend" />
+          <span>内容域</span>
+          <select class="select" v-model="category" aria-label="内容域">
+            <option value="">综合 / 不限</option>
+            <option v-for="c in categories" :key="c.code" :value="c.code">{{ c.name }}</option>
+          </select>
         </label>
         <label class="field wide">
           <span>正文</span>
@@ -36,14 +68,15 @@
         <button class="btn" :disabled="busy" @click="create">{{ busy ? '发布中…' : '发布' }}</button>
       </div>
     </section>
+    <p v-else class="notice notice--info">登录后可发帖</p>
 
     <div class="post-list">
-      <article v-for="p in posts" :key="p.id" class="panel post">
+      <article v-for="p in visiblePosts" :key="p.id" class="panel post">
         <div class="ptop">
           <h3>
             <RouterLink :to="`/community/${p.id}`">{{ p.title }}</RouterLink>
           </h3>
-          <span class="tag">{{ p.categoryCode || '综合' }}</span>
+          <span class="tag">{{ categoryName(p.categoryCode) }}</span>
         </div>
         <p class="meta">
           <span>{{ p.authorName || p.authorUsername }}</span>
@@ -51,33 +84,79 @@
           <span class="mono">{{ p.createdAt }}</span>
         </p>
         <p class="preview">{{ p.preview }}</p>
-        <RouterLink class="more read" :to="`/community/${p.id}`">阅读全文 →</RouterLink>
+        <RouterLink class="more read" :to="`/community/${p.id}`">
+          阅读全文
+          <AppIcon name="arrow-right" :size="14" />
+        </RouterLink>
       </article>
       <p v-if="loading" class="muted">加载中…</p>
-      <p v-else-if="!posts.length && !error" class="empty">暂无帖子，发布第一条。</p>
+      <p v-else-if="!visiblePosts.length && !error" class="empty">
+        {{ mineOnly ? '你还没有发过帖。' : filter ? '该内容域暂无帖子。' : '暂无帖子，发布第一条。' }}
+      </p>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import AppIcon from '../../components/AppIcon.vue'
+import { fetchCategories, type Category } from '../../api/content'
 import { http } from '../../api/http'
 import { useAuthStore } from '../../stores/auth'
 
 const auth = useAuthStore()
+const route = useRoute()
+const router = useRouter()
 const posts = ref<any[]>([])
+const categories = ref<Category[]>([])
 const error = ref('')
 const busy = ref(false)
 const loading = ref(false)
 const title = ref('')
 const body = ref('')
 const category = ref('')
+const filter = ref(typeof route.query.category === 'string' ? route.query.category : '')
+const mineOnly = ref(route.query.mine === '1' || route.query.mine === 'true')
+
+const visiblePosts = computed(() => {
+  if (!mineOnly.value || !auth.userId) return posts.value
+  return posts.value.filter((p) => Number(p.userId) === Number(auth.userId))
+})
+
+function categoryName(code?: string) {
+  if (!code) return '综合'
+  return categories.value.find((c) => c.code === code)?.name || code
+}
+
+function syncQuery() {
+  const query: Record<string, string> = {}
+  if (filter.value) query.category = filter.value
+  if (mineOnly.value) query.mine = '1'
+  void router.replace({ query })
+}
+
+function setFilter(code: string) {
+  filter.value = code
+  mineOnly.value = false
+  syncQuery()
+  void load()
+}
+
+function toggleMine() {
+  mineOnly.value = !mineOnly.value
+  if (mineOnly.value) filter.value = ''
+  syncQuery()
+  void load()
+}
 
 async function load() {
   error.value = ''
   loading.value = true
   try {
-    const { data } = await http.get('/community/posts', { params: { limit: 30 } })
+    const { data } = await http.get('/community/posts', {
+      params: { limit: mineOnly.value ? 50 : 30, category: filter.value || undefined },
+    })
     posts.value = data || []
   } catch (e: any) {
     error.value = e?.message || '加载失败'
@@ -90,7 +169,7 @@ async function create() {
   busy.value = true
   error.value = ''
   try {
-    await http.post('/community/posts', {
+    const { data } = await http.post('/community/posts', {
       title: title.value,
       body: body.value,
       categoryCode: category.value || undefined,
@@ -98,6 +177,10 @@ async function create() {
     title.value = ''
     body.value = ''
     category.value = ''
+    if (data?.id) {
+      await router.push(`/community/${data.id}`)
+      return
+    }
     await load()
   } catch (e: any) {
     error.value = e?.message || '发帖失败'
@@ -106,10 +189,52 @@ async function create() {
   }
 }
 
-onMounted(load)
+watch(
+  () => [route.query.category, route.query.mine] as const,
+  ([cat, mine]) => {
+    const nextCat = typeof cat === 'string' ? cat : ''
+    const nextMine = mine === '1' || mine === 'true'
+    const changed = nextCat !== filter.value || nextMine !== mineOnly.value
+    filter.value = nextCat
+    mineOnly.value = nextMine
+    if (changed) void load()
+  },
+)
+
+onMounted(async () => {
+  try {
+    categories.value = await fetchCategories()
+  } catch {
+    /* ignore */
+  }
+  await load()
+})
 </script>
 
 <style scoped>
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.chip {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink2);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: border-color 160ms var(--ease), background 160ms var(--ease), color 160ms var(--ease);
+}
+.chip:hover { border-color: var(--link-hover-border); color: var(--ink); }
+.chip.on {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+
 .compose { padding: 18px 20px 20px; margin-bottom: 22px; }
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .field > span { font-size: 12.5px; font-weight: 600; color: var(--ink2); }
@@ -139,6 +264,7 @@ onMounted(load)
   overflow: hidden;
 }
 .read { font-size: 12.5px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 
 @media (max-width: 900px) {
   .fields { grid-template-columns: minmax(0, 1fr); }

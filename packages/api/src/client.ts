@@ -26,7 +26,6 @@ export interface CodePathApi {
     problemId: number
     language: string
     code: string
-    contestId?: number
   }) => Promise<{ submissionId: number; status: string }>
   getSubmission: (id: number) => Promise<SubmissionStatus>
   listSubmissions: (opts?: { problemId?: number; limit?: number }) => Promise<SubmissionSummary[]>

@@ -88,6 +88,24 @@ public class AuthService {
         return toAuth(user);
     }
 
+    @Transactional
+    public void changePassword(Long userId, AuthDtos.ChangePasswordRequest req) {
+        User user = requireUser(userId);
+        if (!passwordEncoder.matches(req.getCurrentPassword(), user.getPasswordHash())) {
+            throw new BizException(ErrorCode.UNAUTHORIZED, "当前密码不正确");
+        }
+        String next = req.getNewPassword() == null ? "" : req.getNewPassword().trim();
+        if (next.length() < 6) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "新密码至少 6 位");
+        }
+        if (passwordEncoder.matches(next, user.getPasswordHash())) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "新密码不能与当前密码相同");
+        }
+        user.setPasswordHash(passwordEncoder.encode(next));
+        user.setUpdatedAt(LocalDateTime.now());
+        userMapper.updateById(user);
+    }
+
     public User requireUser(Long userId) {
         if (userId == null) {
             throw new BizException(ErrorCode.UNAUTHORIZED);

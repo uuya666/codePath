@@ -1,6 +1,12 @@
 <template>
   <div class="page page--narrow">
-    <RouterLink class="crumb" to="/community">← 返回社区</RouterLink>
+    <RouterLink
+      class="crumb"
+      :to="post?.categoryCode ? { path: '/community', query: { category: post.categoryCode } } : '/community'"
+    >
+      <AppIcon name="arrow-left" :size="13" />
+      返回社区
+    </RouterLink>
 
     <p v-if="loading" class="empty">帖子加载中…</p>
     <div v-else-if="notFound" class="panel not-found">
@@ -17,7 +23,21 @@
 
     <template v-else-if="post">
       <article class="panel article">
-        <span v-if="post.categoryCode" class="tag">{{ post.categoryCode }}</span>
+        <div class="atop">
+          <span class="tag">{{ categoryLabel }}</span>
+          <div class="atop-actions">
+            <button class="btn ghost sm" type="button" @click="copyLink">
+              {{ linkCopied ? '已复制链接' : '复制本页链接' }}
+            </button>
+            <button
+              v-if="isOwner"
+              class="btn ghost sm"
+              type="button"
+              :disabled="deleting"
+              @click="remove"
+            >{{ deleting ? '删除中…' : '删除帖子' }}</button>
+          </div>
+        </div>
         <h1>{{ post.title }}</h1>
         <p class="meta">
           <span>{{ post.authorName }}</span>
@@ -57,19 +77,47 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, onMounted, ref } from 'vue'
+import AppIcon from '../../components/AppIcon.vue'
+import { useRoute, useRouter } from 'vue-router'
+import { fetchCategories, type Category } from '../../api/content'
 import { http } from '../../api/http'
 import { useAuthStore } from '../../stores/auth'
 
 const route = useRoute()
+const router = useRouter()
 const auth = useAuthStore()
 const post = ref<any>(null)
+const categories = ref<Category[]>([])
 const error = ref('')
 const notFound = ref(false)
 const loading = ref(false)
 const comment = ref('')
 const busy = ref(false)
+const deleting = ref(false)
+const linkCopied = ref(false)
+
+const isOwner = computed(
+  () => !!auth.token && !!post.value?.userId && Number(post.value.userId) === Number(auth.userId),
+)
+
+const categoryLabel = computed(() => {
+  const code = post.value?.categoryCode
+  if (!code) return '综合'
+  return categories.value.find((c) => c.code === code)?.name || code
+})
+
+async function copyLink() {
+  try {
+    await navigator.clipboard.writeText(window.location.href)
+    linkCopied.value = true
+    window.setTimeout(() => {
+      linkCopied.value = false
+    }, 1600)
+  } catch {
+    error.value = '复制链接失败'
+  }
+}
 
 async function load() {
   error.value = ''
@@ -83,6 +131,7 @@ async function load() {
       return
     }
     post.value = data
+    if (data?.title) document.title = `${data.title} · CodePath`
   } catch (e: any) {
     const status = e?.response?.status ?? e?.status
     if (status === 404) {
@@ -109,12 +158,36 @@ async function send() {
   }
 }
 
-onMounted(load)
+async function remove() {
+  if (!window.confirm('确定删除这篇帖子？删除后列表中不再显示。')) return
+  deleting.value = true
+  error.value = ''
+  try {
+    await http.delete(`/community/posts/${route.params.id}`)
+    await router.replace('/community')
+  } catch (e: any) {
+    error.value = e?.message || '删除失败'
+  } finally {
+    deleting.value = false
+  }
+}
+
+onMounted(async () => {
+  try {
+    categories.value = await fetchCategories()
+  } catch {
+    /* ignore */
+  }
+  await load()
+})
 </script>
 
 <style scoped>
+.atop-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
 .crumb {
   display: inline-flex;
+  align-items: center;
+  gap: 4px;
   margin-bottom: 16px;
   font-size: 12.5px;
   color: var(--muted);
@@ -144,6 +217,14 @@ onMounted(load)
 }
 
 .article { padding: 26px 26px 22px; }
+.atop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-height: 28px;
+}
 .article h1 {
   margin: 10px 0 8px;
   font-size: 27px;

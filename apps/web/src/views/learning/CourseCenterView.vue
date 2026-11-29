@@ -32,15 +32,22 @@
         </div>
         <div class="page-actions">
           <button class="btn ghost drawer-toggle" type="button" @click="drawerOpen = !drawerOpen">目录</button>
+          <RouterLink class="btn ghost" to="/favorites">我的收藏</RouterLink>
+          <button
+            class="btn ghost"
+            type="button"
+            :aria-pressed="onlyFavs"
+            @click="onlyFavs = !onlyFavs"
+          >{{ onlyFavs ? '显示全部' : '仅看收藏' }}</button>
           <div class="head-search">
             <input
               v-model="keyword"
               class="input"
               placeholder="搜索课程…"
               aria-label="搜索课程"
-              @keyup.enter="load"
+              @keyup.enter="runSearch"
             />
-            <button class="btn" type="button" @click="load">搜索</button>
+            <button class="btn" type="button" @click="runSearch">搜索</button>
           </div>
         </div>
       </header>
@@ -53,9 +60,9 @@
       </div>
 
       <p v-if="loading" class="empty">课程加载中…</p>
-      <div v-else-if="courses.length" class="course-grid">
+      <div v-else-if="visibleCourses.length" class="course-grid">
         <a
-          v-for="course in courses"
+          v-for="course in visibleCourses"
           :key="course.id"
           class="panel is-link course-card"
           :data-cat="course.categoryCode || 'default'"
@@ -74,6 +81,16 @@
               />
             </span>
             <span class="tag">{{ course.categoryName || '课程' }}</span>
+            <button
+              type="button"
+              class="fav"
+              :class="{ on: isFav(course.slug) }"
+              :aria-pressed="isFav(course.slug)"
+              :aria-label="`${isFav(course.slug) ? '取消收藏' : '收藏'} ${course.title}`"
+              @click.stop="toggleFav(course.slug)"
+            >
+              <AppIcon name="heart" :size="14" :filled="isFav(course.slug)" />
+            </button>
           </div>
 
           <h3>{{ course.title }}</h3>
@@ -84,20 +101,24 @@
             <span class="st">进度 {{ course.progressPercent || 0 }}%</span>
             <i class="sep" aria-hidden="true" />
             <span>{{ formatDate(course.updatedAt) }}</span>
-            <span class="arrow" aria-hidden="true">→</span>
+            <AppIcon class="arrow" name="arrow-right" :size="14" />
           </div>
         </a>
       </div>
-      <p v-else class="empty">该方向暂无已发布课程，换个内容域看看。</p>
+      <p v-else class="empty">
+        {{ onlyFavs ? '当前筛选下没有收藏课程。' : '该方向暂无已发布课程，换个内容域看看。' }}
+      </p>
     </section>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import AppIcon from '../../components/AppIcon.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { fetchCategories, fetchCourses, type Category, type CourseCard } from '../../api/content'
 import { http } from '../../api/http'
+import { useFavoritesStore } from '../../stores/favorites'
 import { categoryIconSrc } from '../../utils/categoryIcons'
 
 const iconSrc = categoryIconSrc
@@ -107,20 +128,49 @@ const categories = ref<Category[]>([])
 const courses = ref<CourseCard[]>([])
 /* 支持首页分类卡 /learn?category=frontend 直接落到对应内容域 */
 const category = ref(typeof route.query.category === 'string' ? route.query.category : 'all')
-const keyword = ref('')
+const keyword = ref(typeof route.query.q === 'string' ? route.query.q : '')
 const total = ref(0)
 const loading = ref(false)
 const error = ref('')
 const drawerOpen = ref(false)
+const favorites = useFavoritesStore()
+const onlyFavs = ref(false)
+
+function isFav(slug: string) {
+  return favorites.isFav(slug)
+}
+
+function toggleFav(slug: string) {
+  void favorites.toggle(slug)
+}
+
+const visibleCourses = computed(() =>
+  onlyFavs.value ? courses.value.filter((c) => isFav(c.slug)) : courses.value,
+)
+
 const categoryLabel = computed(() => {
   if (category.value === 'all') return '全部课程'
   return categories.value.find((c) => c.code === category.value)?.name || category.value
 })
 
+function syncLearnQuery() {
+  const query: Record<string, string> = {}
+  if (category.value !== 'all') query.category = category.value
+  const q = keyword.value.trim()
+  if (q) query.q = q
+  void router.replace({ query })
+}
+
 function selectCategory(code: string) {
   category.value = code
   drawerOpen.value = false
-  load()
+  syncLearnQuery()
+  void load()
+}
+
+function runSearch() {
+  syncLearnQuery()
+  void load()
 }
 
 async function openCourse(slug: string) {
@@ -164,10 +214,15 @@ onMounted(async () => {
 })
 
 watch(
-  () => route.query.category,
-  (value) => {
-    const next = typeof value === 'string' ? value : 'all'
-    if (next !== category.value) selectCategory(next)
+  () => [route.query.category, route.query.q] as const,
+  ([cat, q]) => {
+    const nextCat = typeof cat === 'string' ? cat : 'all'
+    const nextQ = typeof q === 'string' ? q : ''
+    const changed = nextCat !== category.value || nextQ !== keyword.value
+    category.value = nextCat
+    keyword.value = nextQ
+    drawerOpen.value = false
+    if (changed) void load()
   },
 )
 </script>
@@ -210,10 +265,27 @@ watch(
 .ctop {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 10px;
   margin-bottom: 12px;
 }
+.ctop .tag { margin-right: auto; }
+.fav {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--faint);
+  cursor: pointer;
+  transition: color 140ms var(--ease), background 140ms var(--ease);
+}
+.fav:hover { background: var(--surface-chip); color: var(--ink2); }
+.fav.on { color: #e2564d; }
 .icbox {
   display: grid;
   place-items: center;

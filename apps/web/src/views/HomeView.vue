@@ -16,10 +16,7 @@
           </p>
 
           <form class="search" role="search" @submit.prevent="submitSearch">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8d94a3" stroke-width="2" aria-hidden="true">
-              <circle cx="11" cy="11" r="7" />
-              <path d="M20 20l-3.6-3.6" />
-            </svg>
+            <AppIcon class="search-ico" name="search" :size="16" />
             <input
               ref="searchInput"
               v-model="keyword"
@@ -32,9 +29,7 @@
             <span class="enter-hint" aria-hidden="true">↵</span>
             <button class="go" type="submit">
               搜索
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
-                <path d="M5 12h13M13 6l6 6-6 6" />
-              </svg>
+              <AppIcon name="arrow-right" :size="14" />
             </button>
           </form>
 
@@ -89,9 +84,7 @@
         </div>
         <RouterLink class="more" to="/learn">
           全部课程
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
-            <path d="M5 12h13M13 6l6 6-6 6" />
-          </svg>
+          <AppIcon name="arrow-right" :size="14" />
         </RouterLink>
       </div>
 
@@ -120,12 +113,13 @@
           <h2>本周精选</h2>
           <p>优先挑你已经开过头的课，接着往下走。</p>
         </div>
-        <RouterLink class="more" to="/learn">
-          查看全部
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
-            <path d="M5 12h13M13 6l6 6-6 6" />
-          </svg>
-        </RouterLink>
+        <div class="more-row">
+          <RouterLink class="more" to="/favorites">我的收藏</RouterLink>
+          <RouterLink class="more" to="/learn">
+            查看全部
+            <AppIcon name="arrow-right" :size="14" />
+          </RouterLink>
+        </div>
       </div>
 
       <div v-if="featured.length" class="grid">
@@ -153,9 +147,7 @@
               :aria-label="`${isFav(course.slug) ? '取消收藏' : '收藏'} ${course.title}`"
               @click.stop="toggleFav(course.slug)"
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" :fill="isFav(course.slug) ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                <path d="M12 20s-7-4.4-7-9.3A4 4 0 0 1 12 8a4 4 0 0 1 7 2.7C19 15.6 12 20 12 20z" />
-              </svg>
+              <AppIcon name="heart" :size="14" :filled="isFav(course.slug)" />
             </button>
           </div>
 
@@ -203,11 +195,12 @@
           <div class="btns">
             <RouterLink class="b1" :to="daily ? `/problems/${daily.slug}` : '/problems'">
               开始今日一题
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
-                <path d="M5 12h13M13 6l6 6-6 6" />
-              </svg>
+              <AppIcon name="arrow-right" :size="14" />
             </RouterLink>
-            <RouterLink class="b2" to="/plan">查看学习计划 →</RouterLink>
+            <RouterLink class="b2" to="/plan">
+              查看学习计划
+              <AppIcon name="arrow-right" :size="14" />
+            </RouterLink>
           </div>
         </div>
         <div v-if="daily" class="cta-card">
@@ -230,10 +223,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import AppIcon from '../components/AppIcon.vue'
 import HomeFooter from '../components/home/HomeFooter.vue'
 import IridescenceCanvas from '../components/home/IridescenceCanvas.vue'
 import { fetchCategories, type Category, type CourseCard } from '../api/content'
 import { http } from '../api/http'
+import { useFavoritesStore } from '../stores/favorites'
 import { categoryIconSrc } from '../utils/categoryIcons'
 
 interface ProblemBrief {
@@ -243,7 +238,6 @@ interface ProblemBrief {
   difficulty: string
 }
 
-const FAV_KEY = 'cp.home.favs'
 const DASH = '—'
 /* 分类卡计数与「本周精选」都基于同一批课程，取 60 门做聚合，避免只看第一页 12 门 */
 const AGGREGATE_SIZE = 60
@@ -254,6 +248,7 @@ const iconSrc = categoryIconSrc
 const categories = ref<Category[]>([])
 const courses = ref<CourseCard[]>([])
 const problems = ref<ProblemBrief[]>([])
+const daily = ref<ProblemBrief | null>(null)
 const courseTotal = ref<number | null>(null)
 const categoriesOk = ref(false)
 const problemsOk = ref(false)
@@ -262,7 +257,7 @@ const loading = ref(true)
 const keyword = ref('')
 const searchInput = ref<HTMLInputElement | null>(null)
 const pendingSlug = ref('')
-const favs = ref<string[]>(loadFavs())
+const favorites = useFavoritesStore()
 
 /* —— 数字：全部走同一条格式化路径，缺失统一显示 — —— */
 function numText(value: number | null): string {
@@ -330,8 +325,6 @@ const catCounts = computed(() => {
   return map
 })
 
-const daily = computed<ProblemBrief | null>(() => problems.value[0] || null)
-
 function catCount(code: string): string {
   const n = catCounts.value[code]
   return n ? `${n} 门` : DASH
@@ -372,30 +365,12 @@ function relativeTime(value?: string | number | null): string {
   return `${new Date(time).getFullYear()} 年`
 }
 
-/* —— 收藏：localStorage 持久化，值为 slug 数组 —— */
-function loadFavs(): string[] {
-  try {
-    const raw = localStorage.getItem(FAV_KEY)
-    const parsed = raw ? JSON.parse(raw) : []
-    return Array.isArray(parsed) ? parsed.filter((item) => typeof item === 'string') : []
-  } catch {
-    return []
-  }
-}
-
 function isFav(slug: string): boolean {
-  return favs.value.includes(slug)
+  return favorites.isFav(slug)
 }
 
 function toggleFav(slug: string) {
-  const index = favs.value.indexOf(slug)
-  if (index >= 0) favs.value.splice(index, 1)
-  else favs.value.push(slug)
-  try {
-    localStorage.setItem(FAV_KEY, JSON.stringify(favs.value))
-  } catch {
-    /* 存储不可用时仅本次会话生效 */
-  }
+  void favorites.toggle(slug)
 }
 
 /* —— 搜索 —— */
@@ -454,10 +429,11 @@ function retryFeatured() {
 }
 
 onMounted(async () => {
-  const [, categoryRes, problemRes] = await Promise.allSettled([
+  const [, categoryRes, problemRes, dailyRes] = await Promise.allSettled([
     loadCourses(),
     fetchCategories(),
     http.get<ProblemBrief[]>('/problems'),
+    http.get<ProblemBrief>('/problems/daily'),
   ])
 
   if (categoryRes.status === 'fulfilled') {
@@ -467,6 +443,11 @@ onMounted(async () => {
   if (problemRes.status === 'fulfilled') {
     problems.value = Array.isArray(problemRes.value.data) ? problemRes.value.data : []
     problemsOk.value = true
+  }
+  if (dailyRes.status === 'fulfilled' && dailyRes.value.data?.slug) {
+    daily.value = dailyRes.value.data
+  } else if (problems.value.length) {
+    daily.value = problems.value[0]
   }
   loading.value = false
 })
@@ -646,6 +627,9 @@ onMounted(async () => {
   color: var(--hp-ink);
 }
 .hp .search input::placeholder {
+  color: var(--hp-faint);
+}
+.hp .search .search-ico {
   color: var(--hp-faint);
 }
 .hp .search .enter-hint {
@@ -872,6 +856,12 @@ onMounted(async () => {
   margin: 6px 0 0;
   font-size: 13.5px;
   color: var(--hp-muted);
+}
+.hp .more-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: 0 0 auto;
 }
 .hp .more {
   display: inline-flex;

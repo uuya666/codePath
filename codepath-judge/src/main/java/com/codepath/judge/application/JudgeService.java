@@ -50,7 +50,6 @@ public class JudgeService {
     private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
     private final SubmissionEventHub eventHub;
-    private final ObjectProvider<ContestService> contestService;
     private final SandboxExecutor sandboxExecutor;
     private final ObjectStorage objectStorage;
     private final ObjectProvider<GrowthAwarder> growthAwarder;
@@ -71,6 +70,71 @@ public class JudgeService {
                         .difficulty(p.getDifficulty())
                         .build())
                 .toList();
+    }
+
+    /** 当前用户对各题的尝试汇总（已通过 / 做过）。未登录返回空列表。 */
+    public List<JudgeDtos.ProblemAttempt> listAttempts(Long userId) {
+        if (userId == null) {
+            return List.of();
+        }
+        return jdbcTemplate.query(
+                """
+                SELECT p.id AS problem_id, p.slug,
+                       COUNT(s.id) AS attempts,
+                       MAX(CASE WHEN jr.verdict_summary = 'AC' THEN 1 ELSE 0 END) AS solved,
+                       MAX(s.id) AS last_id
+                FROM submission s
+                JOIN problem p ON p.id = s.problem_id
+                LEFT JOIN judge_result jr ON jr.submission_id = s.id
+                WHERE s.user_id = ?
+                GROUP BY p.id, p.slug
+                ORDER BY p.id
+                """,
+                (rs, i) -> {
+                    long lastId = rs.getLong("last_id");
+                    boolean solved = rs.getInt("solved") > 0;
+                    String verdict = solved ? "AC" : latestVerdict(lastId);
+                    return JudgeDtos.ProblemAttempt.builder()
+                            .problemId(rs.getLong("problem_id"))
+                            .slug(rs.getString("slug"))
+                            .attempts(rs.getInt("attempts"))
+                            .solved(solved)
+                            .verdictSummary(verdict)
+                            .build();
+                },
+                userId);
+    }
+
+    private String latestVerdict(long submissionId) {
+        if (submissionId <= 0) {
+            return null;
+        }
+        try {
+            return jdbcTemplate.query(
+                    "SELECT verdict_summary FROM judge_result WHERE submission_id=?",
+                    rs -> rs.next() ? rs.getString(1) : null,
+                    submissionId);
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
+    /** 按东八区日期在已发布题库中稳定轮换「今日一题」。 */
+    public JudgeDtos.DailyProblem dailyProblem() {
+        List<JudgeDtos.ProblemSummary> all = listPublished(null);
+        if (all.isEmpty()) {
+            throw new BizException(ErrorCode.NOT_FOUND, "暂无已发布题目");
+        }
+        java.time.LocalDate day = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Shanghai"));
+        int idx = Math.floorMod((int) day.toEpochDay(), all.size());
+        JudgeDtos.ProblemSummary p = all.get(idx);
+        return JudgeDtos.DailyProblem.builder()
+                .date(day.toString())
+                .id(p.getId())
+                .slug(p.getSlug())
+                .title(p.getTitle())
+                .difficulty(p.getDifficulty())
+                .build();
     }
 
     public JudgeDtos.ProblemView getProblem(String slug) {
@@ -165,19 +229,10 @@ public class JudgeService {
         if (p == null || !"PUBLISHED".equals(p.getStatus())) {
             throw new BizException(ErrorCode.NOT_FOUND, "题目不存在");
         }
-        Long contestId = req.getContestId();
-        if (contestId != null) {
-            ContestService cs = contestService.getIfAvailable();
-            if (cs == null) {
-                throw new BizException(ErrorCode.BAD_REQUEST, "比赛服务不可用");
-            }
-            cs.assertCanSubmit(userId, contestId, req.getProblemId());
-        }
         LocalDateTime now = LocalDateTime.now();
         Submission s = new Submission();
         s.setUserId(userId);
         s.setProblemId(req.getProblemId());
-        s.setContestId(contestId);
         s.setLanguage(lang);
         s.setCodeHash(sha256(req.getCode()));
         s.setSourceCode(req.getCode());
@@ -274,12 +329,6 @@ public class JudgeService {
                 GrowthAwarder awarder = growthAwarder.getIfAvailable();
                 if (awarder != null) {
                     awarder.award(s.getUserId(), "JUDGE_AC", "SUBMISSION", String.valueOf(submissionId));
-                }
-                if (s.getContestId() != null) {
-                    ContestService cs = contestService.getIfAvailable();
-                    if (cs != null) {
-                        cs.onContestAccepted(s.getContestId(), s.getUserId(), s.getProblemId(), submissionId);
-                    }
                 }
             }
             if (!"AC".equals(summary)) {

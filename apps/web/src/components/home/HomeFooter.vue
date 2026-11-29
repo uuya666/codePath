@@ -14,8 +14,8 @@
         <nav class="hf-col" aria-label="内容">
           <b>内容</b>
           <RouterLink to="/learn">课程中心</RouterLink>
+          <RouterLink to="/favorites">我的收藏</RouterLink>
           <RouterLink to="/problems">题库</RouterLink>
-          <RouterLink to="/contests">比赛</RouterLink>
           <RouterLink to="/search">知识检索</RouterLink>
         </nav>
 
@@ -31,6 +31,7 @@
         <nav class="hf-col" aria-label="工具">
           <b>工具</b>
           <RouterLink to="/training">训练反馈</RouterLink>
+          <RouterLink to="/submissions">提交记录</RouterLink>
           <RouterLink to="/resume">简历 / JD</RouterLink>
           <RouterLink to="/plan">学习计划</RouterLink>
           <RouterLink to="/account">我的资料</RouterLink>

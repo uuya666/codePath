@@ -9,10 +9,7 @@
     </header>
 
     <form class="searchbar" role="search" @submit.prevent="load">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8d94a3" stroke-width="2" aria-hidden="true">
-        <circle cx="11" cy="11" r="7" />
-        <path d="M20 20l-3.6-3.6" />
-      </svg>
+      <AppIcon class="search-ico" name="search" :size="16" />
       <input
         v-model="q"
         type="search"
@@ -22,6 +19,18 @@
       />
       <button class="btn" type="submit">搜索</button>
     </form>
+
+    <div v-if="recent.length && !q.trim()" class="recent">
+      <span class="recent-label">最近搜索</span>
+      <button
+        v-for="item in recent"
+        :key="item"
+        type="button"
+        class="chip"
+        @click="pickRecent(item)"
+      >{{ item }}</button>
+      <button type="button" class="linkish" @click="clearRecent">清空</button>
+    </div>
 
     <div v-if="error" class="notice notice--err">{{ error }}</div>
     <p v-if="loading" class="muted">搜索中…</p>
@@ -48,7 +57,7 @@
               <span class="tag">{{ c.categoryName || '课程' }}</span>
             </div>
             <p>{{ c.summary }}</p>
-            <span class="arr" aria-hidden="true">→</span>
+            <AppIcon class="arr" name="arrow-right" :size="14" />
           </RouterLink>
         </div>
       </section>
@@ -65,7 +74,7 @@
               <span class="tag">章节</span>
             </div>
             <p>{{ l.summary }}</p>
-            <span class="arr" aria-hidden="true">→</span>
+            <AppIcon class="arr" name="arrow-right" :size="14" />
           </RouterLink>
         </div>
       </section>
@@ -82,7 +91,7 @@
               <span class="tag">题目</span>
             </div>
             <p>{{ p.summary }}</p>
-            <span class="arr" aria-hidden="true">→</span>
+            <AppIcon class="arr" name="arrow-right" :size="14" />
           </RouterLink>
         </div>
       </section>
@@ -98,14 +107,51 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import AppIcon from '../../components/AppIcon.vue'
 import { http } from '../../api/http'
 
+const RECENT_KEY = 'codepath.search.recent'
 const route = useRoute()
 const router = useRouter()
 const q = ref(String(route.query.q || ''))
 const result = ref<any>(null)
 const error = ref('')
 const loading = ref(false)
+const recent = ref<string[]>(loadRecent())
+
+function loadRecent(): string[] {
+  try {
+    const raw = localStorage.getItem(RECENT_KEY)
+    const list = raw ? JSON.parse(raw) : []
+    return Array.isArray(list) ? list.filter((x) => typeof x === 'string').slice(0, 8) : []
+  } catch {
+    return []
+  }
+}
+
+function pushRecent(term: string) {
+  const next = [term, ...recent.value.filter((x) => x !== term)].slice(0, 8)
+  recent.value = next
+  try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify(next))
+  } catch {
+    /* ignore */
+  }
+}
+
+function clearRecent() {
+  recent.value = []
+  try {
+    localStorage.removeItem(RECENT_KEY)
+  } catch {
+    /* ignore */
+  }
+}
+
+function pickRecent(term: string) {
+  q.value = term
+  void load()
+}
 
 function backendLabel(b: string) {
   if (b === 'elasticsearch-hybrid') return 'Elasticsearch（关键词 + knn）'
@@ -127,6 +173,7 @@ async function load() {
   try {
     const { data } = await http.get('/search', { params: { q: query, limit: 12 } })
     result.value = data
+    pushRecent(query)
   } catch (e: any) {
     error.value = e?.message || '搜索失败'
     result.value = null
@@ -157,6 +204,7 @@ onMounted(load)
   box-shadow: 0 1px 2px rgba(16, 20, 30, 0.04), 0 12px 28px -22px rgba(16, 20, 30, 0.3);
   transition: border-color 180ms var(--ease), box-shadow 180ms var(--ease);
 }
+.searchbar .search-ico { color: var(--faint); }
 .searchbar:focus-within {
   border-color: #c3cdf5;
   box-shadow: 0 0 0 4px rgba(22, 119, 255, 0.12), 0 14px 30px -22px rgba(16, 20, 30, 0.32);
@@ -172,6 +220,37 @@ onMounted(load)
 }
 .searchbar input::placeholder { color: var(--faint); }
 .searchbar .btn { --btn-h: 34px; }
+
+.recent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: -10px 0 18px;
+}
+.recent-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+.chip {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink2);
+  border-radius: 999px;
+  padding: 4px 11px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.chip:hover { border-color: var(--link-hover-border, var(--line)); color: var(--ink); }
+.linkish {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 
 .group { margin-top: 30px; }
 .group:first-of-type { margin-top: 0; }
@@ -213,7 +292,6 @@ onMounted(load)
   right: 16px;
   top: 50%;
   transform: translateY(-50%);
-  font-size: 13px;
   color: var(--faint);
   transition: color 180ms var(--ease), transform 180ms var(--ease);
 }

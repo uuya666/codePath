@@ -26,7 +26,7 @@ public class CommunityPostService {
         if (StringUtils.hasText(category)) {
             return jdbcTemplate.query(
                     """
-                    SELECT p.id, p.title, p.category_code, p.created_at, u.display_name, u.username,
+                    SELECT p.id, p.user_id, p.title, p.category_code, p.created_at, u.display_name, u.username,
                            LEFT(p.body_md, 160) AS preview
                     FROM community_post p
                     JOIN cp_user u ON u.id = p.user_id
@@ -38,7 +38,7 @@ public class CommunityPostService {
         }
         return jdbcTemplate.query(
                 """
-                SELECT p.id, p.title, p.category_code, p.created_at, u.display_name, u.username,
+                SELECT p.id, p.user_id, p.title, p.category_code, p.created_at, u.display_name, u.username,
                        LEFT(p.body_md, 160) AS preview
                 FROM community_post p
                 JOIN cp_user u ON u.id = p.user_id
@@ -115,6 +115,7 @@ public class CommunityPostService {
         }
         return PostSummary.builder()
                 .id(id)
+                .userId(userId)
                 .title(title.trim())
                 .categoryCode(blankToNull(categoryCode))
                 .preview(bodyMd.length() > 160 ? bodyMd.substring(0, 160) : bodyMd)
@@ -151,9 +152,33 @@ public class CommunityPostService {
                 .build();
     }
 
+    /** 作者软删除：status → DELETED，列表与详情不再可见。 */
+    public void deleteOwn(Long userId, Long postId) {
+        if (userId == null) {
+            throw new BizException(ErrorCode.UNAUTHORIZED);
+        }
+        Long owner = jdbcTemplate.query(
+                "SELECT user_id FROM community_post WHERE id=? AND status='PUBLISHED'",
+                rs -> rs.next() ? rs.getLong(1) : null,
+                postId);
+        if (owner == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "帖子不存在");
+        }
+        if (!owner.equals(userId)) {
+            throw new BizException(ErrorCode.FORBIDDEN, "只能删除自己的帖子");
+        }
+        int n = jdbcTemplate.update(
+                "UPDATE community_post SET status='DELETED', updated_at=CURRENT_TIMESTAMP WHERE id=? AND user_id=?",
+                postId, userId);
+        if (n == 0) {
+            throw new BizException(ErrorCode.NOT_FOUND, "帖子不存在");
+        }
+    }
+
     private PostSummary mapSummary(java.sql.ResultSet rs, int i) throws java.sql.SQLException {
         return PostSummary.builder()
                 .id(rs.getLong("id"))
+                .userId(rs.getLong("user_id"))
                 .title(rs.getString("title"))
                 .categoryCode(rs.getString("category_code"))
                 .preview(rs.getString("preview"))
@@ -171,6 +196,7 @@ public class CommunityPostService {
     @Builder
     public static class PostSummary {
         private Long id;
+        private Long userId;
         private String title;
         private String categoryCode;
         private String preview;

@@ -8,7 +8,11 @@
       </div>
     </header>
 
-    <div v-if="!auth.token" class="notice notice--warn">请先登录后管理简历与 JD</div>
+    <div v-if="!auth.token" class="notice notice--warn">
+      请先
+      <RouterLink :to="{ path: '/login', query: { redirect: '/resume' } }">登录</RouterLink>
+      后管理简历与 JD
+    </div>
     <div v-if="error" class="notice notice--err">{{ error }}</div>
     <p v-if="loading && auth.token" class="empty">简历与 JD 加载中…</p>
 
@@ -31,12 +35,17 @@
         <button class="btn" :disabled="busy" @click="saveResume">保存简历</button>
 
         <div class="items">
-          <div v-for="r in resumes" :key="r.id" class="item">
-            <b>{{ r.title }}</b>
+          <div v-for="r in resumes" :key="r.id" class="item" :class="{ on: selectedResume === r.id }">
+            <div class="item-top">
+              <b>{{ r.title }}</b>
+              <span v-if="selectedResume === r.id" class="tag">已选</span>
+            </div>
             <p class="preview">{{ r.preview }}</p>
             <p v-if="r.objectKey" class="mono key">对象键：{{ r.objectKey }}</p>
             <div class="acts">
-              <button class="btn ghost sm" @click="selectedResume = r.id">选中匹配</button>
+              <button class="btn ghost sm" @click="selectedResume = r.id">
+                {{ selectedResume === r.id ? '已选中' : '选中匹配' }}
+              </button>
               <button class="btn ghost sm" :disabled="busy" @click="parseResume(r.id)">AI 解析</button>
               <button class="btn ghost sm" @click="removeResume(r.id)">删除</button>
             </div>
@@ -63,11 +72,16 @@
         <button class="btn" :disabled="busy" @click="saveJd">保存 JD</button>
 
         <div class="items">
-          <div v-for="j in jds" :key="j.id" class="item">
-            <b>{{ j.title }}</b>
+          <div v-for="j in jds" :key="j.id" class="item" :class="{ on: selectedJd === j.id }">
+            <div class="item-top">
+              <b>{{ j.title }}</b>
+              <span v-if="selectedJd === j.id" class="tag">已选</span>
+            </div>
             <p class="preview">{{ j.preview }}</p>
             <div class="acts">
-              <button class="btn ghost sm" @click="selectedJd = j.id">选中匹配</button>
+              <button class="btn ghost sm" @click="selectedJd = j.id">
+                {{ selectedJd === j.id ? '已选中' : '选中匹配' }}
+              </button>
               <button class="btn ghost sm" @click="removeJd(j.id)">删除</button>
             </div>
           </div>
@@ -127,7 +141,7 @@
             </div>
           </div>
         </div>
-        <details v-if="match.summaryJson">
+        <details v-if="match.summaryJson" class="disclosure">
           <summary class="muted">原始 JSON</summary>
           <pre class="parse mono">{{ match.summaryJson }}</pre>
         </details>
@@ -212,13 +226,25 @@ async function saveJd() {
 }
 
 async function removeResume(id: number) {
-  await http.delete(`/resumes/${id}`)
-  await load()
+  if (!window.confirm('确定删除这份简历？')) return
+  try {
+    await http.delete(`/resumes/${id}`)
+    if (selectedResume.value === id) selectedResume.value = null
+    await load()
+  } catch (e: any) {
+    error.value = e?.message || '删除简历失败'
+  }
 }
 
 async function removeJd(id: number) {
-  await http.delete(`/jds/${id}`)
-  await load()
+  if (!window.confirm('确定删除这条 JD？')) return
+  try {
+    await http.delete(`/jds/${id}`)
+    if (selectedJd.value === id) selectedJd.value = null
+    await load()
+  } catch (e: any) {
+    error.value = e?.message || '删除 JD 失败'
+  }
 }
 
 async function parseResume(id: number) {
@@ -270,8 +296,25 @@ onMounted(load)
 .field > span { font-size: 12.5px; font-weight: 600; color: var(--ink2); }
 
 .items { margin-top: 18px; display: grid; gap: 0; }
-.item { padding: 12px 0; border-top: 1px solid var(--line-soft); }
+.item {
+  padding: 12px 10px;
+  margin: 0 -10px;
+  border-top: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  transition: background 160ms var(--ease), box-shadow 160ms var(--ease);
+}
 .items .item:first-child { border-top: 0; }
+.item.on {
+  background: color-mix(in srgb, var(--brand, #1677ff) 8%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand, #1677ff) 28%, var(--line));
+}
+.item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
 .item b { font-size: 13.5px; font-weight: 600; color: var(--ink); }
 .item .preview {
   margin: 3px 0 0;

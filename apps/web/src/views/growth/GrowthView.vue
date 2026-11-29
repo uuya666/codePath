@@ -13,7 +13,11 @@
       </div>
     </header>
 
-    <div v-if="!auth.token" class="notice notice--warn">请先登录后查看个人成长数据</div>
+    <div v-if="!auth.token" class="notice notice--warn">
+      请先
+      <RouterLink :to="{ path: '/login', query: { redirect: '/growth' } }">登录</RouterLink>
+      后查看个人成长数据
+    </div>
     <div v-if="error" class="notice notice--err">{{ error }}</div>
     <p v-if="loadingProfile && auth.token" class="empty">成长数据加载中…</p>
 
@@ -68,8 +72,8 @@
       <div class="section-head">
         <h2>排行榜</h2>
         <div class="seg">
-          <button :disabled="loadingBoard" :class="{ on: boardType === 'points' }" @click="loadBoard('points')">成长值</button>
-          <button :disabled="loadingBoard" :class="{ on: boardType === 'streak' }" @click="loadBoard('streak')">连续打卡</button>
+          <button :disabled="loadingBoard" :class="{ on: boardType === 'points' }" @click="setBoard('points')">成长值</button>
+          <button :disabled="loadingBoard" :class="{ on: boardType === 'streak' }" @click="setBoard('streak')">连续打卡</button>
         </div>
       </div>
       <div class="panel table-wrap">
@@ -95,18 +99,28 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { http } from '../../api/http'
 import { useAuthStore } from '../../stores/auth'
 
 const auth = useAuthStore()
+const route = useRoute()
+const router = useRouter()
 const profile = ref<any>(null)
 const board = ref<any[]>([])
-const boardType = ref('points')
+const boardRaw = typeof route.query.board === 'string' ? route.query.board : 'points'
+const boardType = ref(boardRaw === 'streak' ? 'streak' : 'points')
 const error = ref('')
 const busy = ref(false)
 const loadingProfile = ref(false)
 const loadingBoard = ref(false)
+
+function setBoard(type: string) {
+  boardType.value = type
+  void router.replace({ query: type === 'points' ? {} : { board: type } })
+  void loadBoard(type)
+}
 
 function dimLabel(d: string) {
   return ({ knowledge: '知识', coding: '刷题', interview: '面试', community: '社区', consistency: '坚持' } as any)[d] || d
@@ -153,9 +167,18 @@ async function checkin() {
   }
 }
 
+watch(
+  () => route.query.board,
+  (v) => {
+    const next = v === 'streak' ? 'streak' : 'points'
+    if (next === boardType.value) return
+    void loadBoard(next)
+  },
+)
+
 onMounted(async () => {
   try {
-    await Promise.all([loadProfile(), loadBoard()])
+    await Promise.all([loadProfile(), loadBoard(boardType.value)])
   } catch (e: any) {
     error.value = e?.message || '加载失败'
   }
