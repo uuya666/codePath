@@ -39,6 +39,7 @@ public class SearchService {
                     .courses(List.of())
                     .lessons(List.of())
                     .problems(List.of())
+                    .knowledgePoints(List.of())
                     .build();
         }
         if (forceLike()) {
@@ -116,22 +117,32 @@ public class SearchService {
         String like = "%" + keyword + "%";
         List<Hit> courses = jdbcTemplate.query(
                 """
-                SELECT c.slug, c.title, c.summary, cat.name AS category_name
+                SELECT c.slug, c.title, c.summary, cat.name AS category_name,
+                       (SELECT l.slug FROM lesson l
+                        JOIN chapter ch ON ch.id = l.chapter_id
+                        WHERE l.course_id = c.id AND l.status='PUBLISHED'
+                        ORDER BY ch.sort_order, l.sort_order, l.id
+                        LIMIT 1) AS lesson_slug
                 FROM course c
                 JOIN course_category cat ON cat.id = c.category_id
-                WHERE c.status='PUBLISHED' AND (c.title LIKE ? OR c.summary LIKE ?)
+                WHERE c.status='PUBLISHED' AND (c.title LIKE ? OR c.summary LIKE ? OR c.slug LIKE ?)
                 ORDER BY c.updated_at DESC
                 LIMIT ?
                 """,
-                (rs, i) -> Hit.builder()
-                        .type("course")
-                        .title(rs.getString("title"))
-                        .summary(rs.getString("summary"))
-                        .categoryName(rs.getString("category_name"))
-                        .courseSlug(rs.getString("slug"))
-                        .path("/learn")
-                        .build(),
-                like, like, lim);
+                (rs, i) -> {
+                    String slug = rs.getString("slug");
+                    String lessonSlug = rs.getString("lesson_slug");
+                    return Hit.builder()
+                            .type("course")
+                            .title(rs.getString("title"))
+                            .summary(rs.getString("summary"))
+                            .categoryName(rs.getString("category_name"))
+                            .courseSlug(slug)
+                            .lessonSlug(lessonSlug)
+                            .path(lessonSlug == null ? "/learn?q=" + slug : "/learn/" + slug + "/" + lessonSlug)
+                            .build();
+                },
+                like, like, like, lim);
 
         List<Hit> lessons = jdbcTemplate.query(
                 """
@@ -169,12 +180,34 @@ public class SearchService {
                         .build(),
                 like, like, lim);
 
+        List<Hit> knowledgePoints = jdbcTemplate.query(
+                """
+                SELECT code, name, description, category_code
+                FROM knowledge_point
+                WHERE name LIKE ? OR code LIKE ? OR COALESCE(description, '') LIKE ?
+                ORDER BY name
+                LIMIT ?
+                """,
+                (rs, i) -> {
+                    String code = rs.getString("code");
+                    return Hit.builder()
+                            .type("knowledge")
+                            .title(rs.getString("name"))
+                            .summary(rs.getString("description"))
+                            .categoryName(rs.getString("category_code"))
+                            .knowledgeCode(code)
+                            .path("/knowledge/" + code)
+                            .build();
+                },
+                like, like, like, lim);
+
         return SearchResult.builder()
                 .query(keyword)
                 .backend("like")
                 .courses(courses)
                 .lessons(lessons)
                 .problems(problems)
+                .knowledgePoints(knowledgePoints)
                 .build();
     }
 
@@ -186,6 +219,7 @@ public class SearchService {
         private List<Hit> courses;
         private List<Hit> lessons;
         private List<Hit> problems;
+        private List<Hit> knowledgePoints;
     }
 
     @Data
@@ -198,6 +232,7 @@ public class SearchService {
         private String courseSlug;
         private String lessonSlug;
         private String problemSlug;
+        private String knowledgeCode;
         private String path;
     }
 }

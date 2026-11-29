@@ -26,7 +26,7 @@ public class KnowledgeService {
             throw new BizException(ErrorCode.BAD_REQUEST, "知识点编码不能为空");
         }
         List<Map<String, Object>> kps = jdbcTemplate.queryForList(
-                "SELECT id, code, name FROM knowledge_point WHERE code=?", code.trim());
+                "SELECT id, code, name, description, category_code FROM knowledge_point WHERE code=?", code.trim());
         if (kps.isEmpty()) {
             throw new BizException(ErrorCode.NOT_FOUND, "知识点不存在");
         }
@@ -72,6 +72,8 @@ public class KnowledgeService {
                 .knowledgePointId(kpId)
                 .knowledgeCode(String.valueOf(kp.get("code")))
                 .knowledgeName(String.valueOf(kp.get("name")))
+                .description(kp.get("description") == null ? null : String.valueOf(kp.get("description")))
+                .categoryCode(kp.get("category_code") == null ? null : String.valueOf(kp.get("category_code")))
                 .lessons(lessons)
                 .problems(problems)
                 .build();
@@ -83,6 +85,8 @@ public class KnowledgeService {
         private Long knowledgePointId;
         private String knowledgeCode;
         private String knowledgeName;
+        private String description;
+        private String categoryCode;
         private List<RelatedLesson> lessons;
         private List<RelatedProblem> problems;
     }

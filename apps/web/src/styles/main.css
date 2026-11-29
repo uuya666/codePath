@@ -131,6 +131,34 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* 自定义 / 官方壁纸：底图 + 半透明遮罩，保证正文可读 */
+html[data-wallpaper="1"] body {
+  background-color: var(--bg);
+  background-image: var(--wallpaper-image);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+html[data-wallpaper="1"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--bg) var(--wallpaper-dim, 58%), transparent);
+}
+html[data-wallpaper="1"] .app-shell,
+html[data-wallpaper="1"] .auth-page {
+  position: relative;
+  z-index: 1;
+}
+html[data-wallpaper="1"] .topbar,
+html[data-wallpaper="1"] .subnav {
+  background: color-mix(in srgb, var(--bg-elevated) 88%, transparent);
+  backdrop-filter: blur(10px) saturate(120%);
+}
+
 a { color: var(--ink2); text-decoration: none; }
 a:hover { color: var(--ink); }
 button, input, select, textarea { font: inherit; }

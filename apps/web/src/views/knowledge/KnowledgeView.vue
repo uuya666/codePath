@@ -4,7 +4,11 @@
       <div>
         <span class="eyebrow"><i class="pip" aria-hidden="true" />知识点 · 关联资源</span>
         <h1>{{ data?.knowledgeName || code }}</h1>
-        <p class="sub mono">{{ code }}<template v-if="data"> · {{ data.knowledgeName }}</template></p>
+        <p class="sub">
+          <span class="mono">{{ code }}</span>
+          <template v-if="data?.categoryCode"> · {{ data.categoryCode }}</template>
+        </p>
+        <p v-if="data?.description" class="sub">{{ data.description }}</p>
       </div>
       <div class="page-actions">
         <RouterLink class="btn ghost" to="/mistakes">错题本</RouterLink>

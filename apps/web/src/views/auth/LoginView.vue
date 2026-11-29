@@ -8,9 +8,9 @@
           class="icon-btn"
           :title="theme.label"
           :aria-label="theme.label"
-          @click="theme.toggle()"
+          @click="theme.openPicker()"
         >
-          <span aria-hidden="true">{{ theme.isDark ? '☀' : '☾' }}</span>
+          <AppIcon name="palette" :size="16" />
         </button>
       </div>
       <h1>登录 CodePath</h1>
@@ -40,6 +40,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import AppIcon from '../../components/AppIcon.vue'
 import { useAuthStore } from '../../stores/auth'
 import { useThemeStore } from '../../stores/theme'
 import { safeRedirect } from '../../utils/redirect'

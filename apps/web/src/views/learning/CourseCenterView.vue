@@ -20,6 +20,7 @@
         @click="selectCategory(c.code)"
       >
         {{ c.name }}
+        <span class="nav-n">{{ countOf(c.code) }}</span>
       </button>
     </aside>
 
@@ -28,7 +29,7 @@
         <div>
           <span class="eyebrow"><i class="pip" aria-hidden="true" />学习站 · 课程中心</span>
           <h1>{{ categoryLabel }}</h1>
-          <p class="sub">共 <b>{{ total }}</b> 门课程 · 每门按章节拆好，带代码示例与关联题目</p>
+          <p class="sub">共 <b>{{ visibleCourses.length }}</b> 门{{ filterHint }} · 每门按章节拆好，带代码示例与关联题目</p>
         </div>
         <div class="page-actions">
           <button class="btn ghost drawer-toggle" type="button" @click="drawerOpen = !drawerOpen">目录</button>
@@ -39,6 +40,12 @@
             :aria-pressed="onlyFavs"
             @click="onlyFavs = !onlyFavs"
           >{{ onlyFavs ? '显示全部' : '仅看收藏' }}</button>
+          <select class="select" v-model="difficulty" aria-label="按难度筛选" @change="syncLearnQuery">
+            <option value="">全部难度</option>
+            <option value="BEGINNER">入门</option>
+            <option value="INTERMEDIATE">进阶</option>
+            <option value="ADVANCED">进阶加深</option>
+          </select>
           <div class="head-search">
             <input
               v-model="keyword"
@@ -81,6 +88,7 @@
               />
             </span>
             <span class="tag">{{ course.categoryName || '课程' }}</span>
+            <span class="tag plain">{{ diffLabel(course.difficulty) }}</span>
             <button
               type="button"
               class="fav"
@@ -105,9 +113,7 @@
           </div>
         </a>
       </div>
-      <p v-else class="empty">
-        {{ onlyFavs ? '当前筛选下没有收藏课程。' : '该方向暂无已发布课程，换个内容域看看。' }}
-      </p>
+      <p v-else class="empty">{{ emptyHint }}</p>
     </section>
   </div>
 </template>
@@ -129,7 +135,7 @@ const courses = ref<CourseCard[]>([])
 /* 支持首页分类卡 /learn?category=frontend 直接落到对应内容域 */
 const category = ref(typeof route.query.category === 'string' ? route.query.category : 'all')
 const keyword = ref(typeof route.query.q === 'string' ? route.query.q : '')
-const total = ref(0)
+const difficulty = ref(typeof route.query.difficulty === 'string' ? route.query.difficulty : '')
 const loading = ref(false)
 const error = ref('')
 const drawerOpen = ref(false)
@@ -144,13 +150,46 @@ function toggleFav(slug: string) {
   void favorites.toggle(slug)
 }
 
-const visibleCourses = computed(() =>
-  onlyFavs.value ? courses.value.filter((c) => isFav(c.slug)) : courses.value,
-)
+function countOf(code: string) {
+  return courses.value.filter((c) => c.categoryCode === code).length
+}
+
+function diffLabel(d?: string) {
+  return d === 'BEGINNER' ? '入门' : d === 'INTERMEDIATE' ? '进阶' : d === 'ADVANCED' ? '加深' : d || '—'
+}
+
+const visibleCourses = computed(() => {
+  const key = keyword.value.trim().toLowerCase()
+  return courses.value.filter((c) => {
+    if (category.value !== 'all' && c.categoryCode !== category.value) return false
+    if (difficulty.value && c.difficulty !== difficulty.value) return false
+    if (onlyFavs.value && !isFav(c.slug)) return false
+    if (key) {
+      const hay = `${c.title} ${c.summary || ''} ${c.slug} ${c.categoryName || ''}`.toLowerCase()
+      if (!hay.includes(key)) return false
+    }
+    return true
+  })
+})
 
 const categoryLabel = computed(() => {
   if (category.value === 'all') return '全部课程'
   return categories.value.find((c) => c.code === category.value)?.name || category.value
+})
+
+const filterHint = computed(() => {
+  const bits: string[] = []
+  if (category.value !== 'all') bits.push(categoryLabel.value)
+  if (difficulty.value) bits.push(diffLabel(difficulty.value))
+  if (keyword.value.trim()) bits.push(`「${keyword.value.trim()}」`)
+  if (onlyFavs.value) bits.push('收藏')
+  return bits.length ? `（${bits.join(' · ')}）` : ''
+})
+
+const emptyHint = computed(() => {
+  if (onlyFavs.value) return '当前筛选下没有收藏课程。'
+  if (keyword.value.trim() || difficulty.value) return '没有匹配的课程，试试换关键词或难度。'
+  return '该方向暂无已发布课程，换个内容域看看。'
 })
 
 function syncLearnQuery() {
@@ -158,6 +197,7 @@ function syncLearnQuery() {
   if (category.value !== 'all') query.category = category.value
   const q = keyword.value.trim()
   if (q) query.q = q
+  if (difficulty.value) query.difficulty = difficulty.value
   void router.replace({ query })
 }
 
@@ -165,12 +205,10 @@ function selectCategory(code: string) {
   category.value = code
   drawerOpen.value = false
   syncLearnQuery()
-  void load()
 }
 
 function runSearch() {
   syncLearnQuery()
-  void load()
 }
 
 async function openCourse(slug: string) {
@@ -190,13 +228,8 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const data = await fetchCourses({
-      category: category.value === 'all' ? undefined : category.value,
-      q: keyword.value || undefined,
-      page: 1,
-    })
+    const data = await fetchCourses({ page: 1, size: 80 })
     courses.value = data.items || []
-    total.value = data.total || courses.value.length
   } catch (e: any) {
     error.value = e?.message || '课程加载失败'
   } finally {
@@ -214,15 +247,12 @@ onMounted(async () => {
 })
 
 watch(
-  () => [route.query.category, route.query.q] as const,
-  ([cat, q]) => {
-    const nextCat = typeof cat === 'string' ? cat : 'all'
-    const nextQ = typeof q === 'string' ? q : ''
-    const changed = nextCat !== category.value || nextQ !== keyword.value
-    category.value = nextCat
-    keyword.value = nextQ
+  () => [route.query.category, route.query.q, route.query.difficulty] as const,
+  ([cat, q, diff]) => {
+    category.value = typeof cat === 'string' ? cat : 'all'
+    keyword.value = typeof q === 'string' ? q : ''
+    difficulty.value = typeof diff === 'string' ? diff : ''
     drawerOpen.value = false
-    if (changed) void load()
   },
 )
 </script>
@@ -261,6 +291,7 @@ watch(
 .course-card[data-cat="ops"] { --cat: #6b46c1; }
 .course-card[data-cat="interview"] { --cat: #e0478c; }
 .course-card[data-cat="testing"] { --cat: #2f9e8f; }
+.course-card[data-cat="ai"] { --cat: #7c5cfc; }
 
 .ctop {
   display: flex;
@@ -268,7 +299,8 @@ watch(
   gap: 10px;
   margin-bottom: 12px;
 }
-.ctop .tag { margin-right: auto; }
+.ctop .tag { }
+.ctop .tag.plain { margin-right: auto; }
 .fav {
   position: relative;
   z-index: 2;

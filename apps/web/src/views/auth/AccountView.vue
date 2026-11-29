@@ -8,7 +8,7 @@
       </div>
       <div class="page-actions">
         <RouterLink class="btn ghost" to="/path">学习路线</RouterLink>
-        <RouterLink class="btn ghost" to="/submissions">提交记录</RouterLink>
+        <RouterLink class="btn ghost" to="/plan">学习计划</RouterLink>
         <RouterLink class="btn ghost" to="/favorites">我的收藏</RouterLink>
       </div>
     </header>
@@ -22,6 +22,15 @@
     <p v-if="loading" class="empty">资料加载中…</p>
 
     <template v-else-if="auth.token">
+      <nav class="hub" aria-label="快捷入口">
+        <RouterLink class="hub-item" to="/submissions">提交记录</RouterLink>
+        <RouterLink class="hub-item" to="/mistakes">错题本</RouterLink>
+        <RouterLink class="hub-item" to="/training">训练反馈</RouterLink>
+        <RouterLink class="hub-item" to="/interview">AI 面试</RouterLink>
+        <RouterLink class="hub-item" to="/growth">成长中心</RouterLink>
+        <RouterLink class="hub-item" to="/resume">简历 / JD</RouterLink>
+      </nav>
+
       <form class="panel form" @submit.prevent="save">
         <label class="field">
           <span>用户名</span>
@@ -159,6 +168,30 @@ onMounted(load)
 </script>
 
 <style scoped>
+.hub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+.hub-item {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink2);
+  font-size: 12.5px;
+  font-weight: 550;
+  text-decoration: none;
+  transition: border-color 160ms var(--ease), color 160ms var(--ease), background 160ms var(--ease);
+}
+.hub-item:hover {
+  border-color: var(--link-hover-border, var(--line));
+  color: var(--ink);
+  background: var(--ghost-hover, var(--line-soft));
+}
 .form {
   padding: 20px 22px;
   display: grid;

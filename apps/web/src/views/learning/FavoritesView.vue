@@ -63,9 +63,12 @@
           </div>
         </article>
         <p v-if="courses.length && !visibleCourses.length" class="empty">该内容域下暂无收藏</p>
-        <p v-if="missing.length" class="muted tip">
-          {{ missing.length }} 门收藏课程已下架或不可用：{{ missing.join('、') }}
-        </p>
+        <div v-if="missing.length" class="tip-row">
+          <p class="muted tip">
+            {{ missing.length }} 门收藏课程已下架或不可用：{{ missing.join('、') }}
+          </p>
+          <button class="btn ghost sm" type="button" @click="clearMissing">清理失效项</button>
+        </div>
       </div>
     </template>
   </div>
@@ -158,6 +161,21 @@ async function remove(slug: string) {
   missing.value = missing.value.filter((s) => s !== slug)
 }
 
+async function clearMissing() {
+  if (!missing.value.length) return
+  if (!window.confirm(`清理 ${missing.value.length} 门已失效的收藏？`)) return
+  const gone = new Set(missing.value)
+  favorites.persist(favorites.slugs.filter((s) => !gone.has(s)))
+  if (auth.token) {
+    try {
+      await http.put('/favorites/courses', { slugs: favorites.slugs })
+    } catch {
+      /* 本机已清，下次同步再对齐 */
+    }
+  }
+  missing.value = []
+}
+
 onMounted(async () => {
   if (auth.token) await favorites.syncWithCloud()
   await load()
@@ -199,5 +217,13 @@ watch(slugs, () => {
 .desc { margin: 0 0 12px; font-size: 13px; line-height: 1.65; color: var(--muted); }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.tip { font-size: 12.5px; margin-top: 8px; }
+.tip { font-size: 12.5px; margin: 0; }
+.tip-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
 </style>
