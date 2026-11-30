@@ -233,8 +233,8 @@ onMounted(load)
 }
 .searchbar .search-ico { color: var(--faint); }
 .searchbar:focus-within {
-  border-color: #c3cdf5;
-  box-shadow: 0 0 0 4px rgba(22, 119, 255, 0.12), 0 14px 30px -22px rgba(16, 20, 30, 0.32);
+  border-color: var(--focus-border);
+  box-shadow: 0 0 0 4px var(--focus-ring), 0 14px 30px -22px rgba(16, 20, 30, 0.32);
 }
 .searchbar input {
   flex: 1;

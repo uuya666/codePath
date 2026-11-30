@@ -1,14 +1,12 @@
 <template>
   <div class="page page--narrow">
+    <JudgeTabs />
+
     <header class="page-head">
       <div>
         <span class="eyebrow"><i class="pip" aria-hidden="true" />判题 · 错题回流</span>
         <h1>错题本</h1>
         <p class="sub">关联知识点、最近提交代码与重练入口</p>
-      </div>
-      <div class="page-actions">
-        <RouterLink class="btn ghost" to="/problems">去题库</RouterLink>
-        <RouterLink class="btn ghost" to="/training">训练反馈</RouterLink>
       </div>
     </header>
 
@@ -105,6 +103,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '../../components/AppIcon.vue'
+import JudgeTabs from '../../components/judge/JudgeTabs.vue'
 import { http } from '../../api/http'
 import { useAuthStore } from '../../stores/auth'
 

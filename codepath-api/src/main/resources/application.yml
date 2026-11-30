@@ -4,6 +4,12 @@ server:
 spring:
   application:
     name: codepath-api
+  config:
+    # 本地密钥放仓库根目录 .env（已 gitignore）：IDE 与 scripts/dev-api.ps1 启动都能读到，文件不存在则静默跳过。
+    # 已存在的系统环境变量优先级更高，可用它临时覆盖。
+    import:
+      - optional:file:./.env[.properties]
+      - optional:file:../.env[.properties]
   servlet:
     multipart:
       max-file-size: 12MB
@@ -22,6 +28,10 @@ spring:
     locations: classpath:db/migration
     # 开发期若曾改动已应用脚本，允许 repair 校验；正式环境应保持迁移不可变
     validate-on-migrate: true
+    # 关闭 ${...} 占位符替换：迁移脚本里大量课程正文是真实代码示例（JS 模板字符串 ${id}、
+    # shell 变量 ${HOME} 等），开启时 Flyway 会把它当占位符解析并直接抛
+    # "No value provided for placeholder"。本项目不使用 Flyway 占位符，保持字面量即可。
+    placeholder-replacement: false
   data:
     redis:
       host: localhost
@@ -40,6 +50,9 @@ mybatis-plus:
 
 codepath:
   db-type: h2
+  web:
+    # 启动日志与 8080 根路径引导页展示的前端地址；换端口或部署到其他域名时用环境变量覆盖
+    frontend-url: ${CODEPATH_FRONTEND_URL:http://localhost:5173}
   jwt:
     secret: codepath-dev-secret-change-me-32bytes!!
     expire-seconds: 604800

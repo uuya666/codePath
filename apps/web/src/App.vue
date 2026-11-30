@@ -1,8 +1,13 @@
 <template>
   <div class="app-shell">
+    <!-- 深色主题的星系背景：贴视口底部，正文层在 #app 之上（见 main.css） -->
+    <Teleport to="body">
+      <GalaxyBackdrop v-if="showGalaxy" />
+    </Teleport>
+
     <header class="topbar">
       <RouterLink class="brand" to="/">
-        <img class="logo-mark" src="/favicon.svg" alt="" width="28" height="28" aria-hidden="true" />
+        <img class="logo-mark" src="/favicon.svg" alt="" width="26" height="26" aria-hidden="true" />
         CodePath
         <span class="ver">v0.1</span>
       </RouterLink>
@@ -70,13 +75,10 @@
         <a :href="href" class="nav-pill" :class="{ active: isExactActive }" @click="navigate">全部</a>
       </RouterLink>
       <RouterLink to="/learn">学习站</RouterLink>
-      <RouterLink to="/problems">刷题</RouterLink>
-      <RouterLink to="/submissions">提交记录</RouterLink>
+      <RouterLink to="/problems">题库</RouterLink>
       <RouterLink to="/interview">AI 面试</RouterLink>
       <RouterLink to="/path">学习路线</RouterLink>
       <RouterLink to="/plan">学习计划</RouterLink>
-      <RouterLink to="/mistakes">错题本</RouterLink>
-      <RouterLink to="/training">训练反馈</RouterLink>
       <RouterLink to="/community">社区</RouterLink>
       <RouterLink to="/resume">简历/JD</RouterLink>
       <RouterLink to="/growth">成长</RouterLink>
@@ -96,6 +98,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppIcon from './components/AppIcon.vue'
+import GalaxyBackdrop from './components/GalaxyBackdrop.vue'
 import StarBorder from './components/StarBorder.vue'
 import ThemePicker from './components/ThemePicker.vue'
 import HomeFooter from './components/home/HomeFooter.vue'
@@ -113,6 +116,8 @@ const q = ref('')
 /* 首页自带页脚（要传课程总数），认证页保持纯净，其余页面统一挂同一个页脚 */
 const AUTH_PATHS = ['/login', '/register']
 const showFooter = computed(() => route.path !== '/' && !AUTH_PATHS.includes(route.path))
+/* 星系背景只在深色主题 + 没选壁纸时出现：自定义壁纸已经占了底层，两层叠一起会脏 */
+const showGalaxy = computed(() => theme.isDark && !theme.hasWallpaper)
 
 const initials = computed(() => {
   const n = (auth.displayName || 'U').trim()

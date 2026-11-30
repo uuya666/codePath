@@ -1,5 +1,7 @@
 <template>
   <div class="page page--narrow">
+    <JudgeTabs />
+
     <header class="page-head">
       <div>
         <span class="eyebrow"><i class="pip" aria-hidden="true" />判题 · 提交记录</span>
@@ -7,8 +9,6 @@
         <p class="sub">跨题目查看最近判题结果，可回看详情或重练</p>
       </div>
       <div class="page-actions">
-        <RouterLink class="btn ghost" to="/problems">题库</RouterLink>
-        <RouterLink class="btn ghost" to="/mistakes">错题本</RouterLink>
         <button class="btn ghost" type="button" :disabled="loading" @click="load">
           {{ loading ? '加载中…' : '刷新' }}
         </button>
@@ -64,6 +64,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { SubmissionSummary } from '@codepath/api'
+import JudgeTabs from '../../components/judge/JudgeTabs.vue'
 import { api } from '../../api/client'
 import { useAuthStore } from '../../stores/auth'
 
@@ -208,18 +209,18 @@ onMounted(load)
   background: var(--surface-soft);
 }
 .verdict[data-v="AC"] {
-  color: #1b7a4e;
-  border-color: color-mix(in srgb, #1b7a4e 30%, var(--line));
-  background: color-mix(in srgb, #1b7a4e 10%, transparent);
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 30%, var(--line));
+  background: color-mix(in srgb, var(--ok) 10%, transparent);
 }
 .verdict[data-v="WA"],
 .verdict[data-v="RE"],
 .verdict[data-v="CE"],
 .verdict[data-v="TLE"],
 .verdict[data-v="MLE"] {
-  color: #b42318;
-  border-color: color-mix(in srgb, #b42318 28%, var(--line));
-  background: color-mix(in srgb, #b42318 8%, transparent);
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 28%, var(--line));
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
 }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

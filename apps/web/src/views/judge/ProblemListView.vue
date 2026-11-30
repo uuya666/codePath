@@ -1,5 +1,7 @@
 <template>
   <div class="page">
+    <JudgeTabs />
+
     <header class="page-head">
       <div>
         <span class="eyebrow"><i class="pip" aria-hidden="true" />判题 · 题库</span>
@@ -16,13 +18,13 @@
           @change="syncQuery"
           @keyup.enter="syncQuery"
         />
-        <select class="select" v-model="difficulty" aria-label="按难度筛选" @change="onDifficultyChange">
-          <option value="">全部难度</option>
-          <option value="EASY">简单</option>
-          <option value="MEDIUM">中等</option>
-          <option value="HARD">困难</option>
-        </select>
-        <RouterLink class="btn ghost" to="/submissions">我的提交</RouterLink>
+        <AppSelect
+          v-model="difficulty"
+          class="diff-select"
+          :options="difficultyOptions"
+          aria-label="按难度筛选"
+          @change="onDifficultyChange"
+        />
         <button class="btn ghost" type="button" @click="load">刷新</button>
       </div>
     </header>
@@ -88,6 +90,8 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '../../components/AppIcon.vue'
+import AppSelect from '../../components/AppSelect.vue'
+import JudgeTabs from '../../components/judge/JudgeTabs.vue'
 import type { ProblemSummary } from '@codepath/api'
 import { api } from '../../api/client'
 import { http } from '../../api/http'
@@ -110,6 +114,12 @@ const items = ref<ProblemSummary[]>([])
 const daily = ref<DailyProblem | null>(null)
 const attempts = ref<Record<string, ProblemAttempt>>({})
 const difficulty = ref(typeof route.query.difficulty === 'string' ? route.query.difficulty : '')
+const difficultyOptions = [
+  { value: '', label: '全部难度' },
+  { value: 'EASY', label: '简单' },
+  { value: 'MEDIUM', label: '中等' },
+  { value: 'HARD', label: '困难' },
+]
 const q = ref(typeof route.query.q === 'string' ? route.query.q : '')
 const progressRaw = typeof route.query.progress === 'string' ? route.query.progress : 'all'
 const progressFilter = ref<ProgressFilter>(
@@ -216,7 +226,7 @@ onMounted(load)
 </script>
 
 <style scoped>
-.page-actions .select { width: auto; min-width: 132px; }
+.page-actions .diff-select { width: auto; min-width: 132px; }
 .page-actions .search { width: 200px; }
 
 .filters {
@@ -237,9 +247,9 @@ onMounted(load)
 }
 .chip:hover { border-color: var(--link-hover-border); color: var(--ink); }
 .chip.on {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: #fff;
+  border-color: var(--solid-border);
+  background: var(--solid-bg);
+  color: var(--solid-ink);
 }
 
 .daily {
@@ -299,21 +309,21 @@ onMounted(load)
   padding: 2px 7px;
 }
 .badge.ok {
-  color: #1b7a4e;
-  background: color-mix(in srgb, #1b7a4e 12%, transparent);
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 12%, transparent);
 }
 .badge.tried {
-  color: #9a6700;
-  background: color-mix(in srgb, #e08a1e 14%, transparent);
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
 }
 .lvl { display: inline-flex; align-items: center; gap: 2px; }
 .lvl i {
   width: 3px;
   height: 9px;
   border-radius: 1px;
-  background: #e5e7ec;
+  background: var(--line);
 }
-.lvl i.on { background: #a9b0bd; }
+.lvl i.on { background: var(--muted); }
 .slug {
   margin-left: auto;
   font-size: 11px;
@@ -355,6 +365,6 @@ onMounted(load)
   .prob-grid { grid-template-columns: minmax(0, 1fr); }
   .page-actions { width: 100%; }
   .page-actions .search,
-  .page-actions .select { flex: 1; min-width: 0; width: auto; }
+  .page-actions .diff-select { flex: 1; min-width: 0; width: auto; }
 }
 </style>

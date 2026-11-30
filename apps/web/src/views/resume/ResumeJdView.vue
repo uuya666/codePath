@@ -342,7 +342,7 @@ onMounted(load)
 .train { margin-top: 8px; }
 .train-item { padding: 8px 0; border-top: 1px solid var(--line-soft); }
 .train-item .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.tag.link { text-decoration: none; color: #2f6f5e; }
+.tag.link { text-decoration: none; color: var(--brand-ink); }
 @media (max-width: 900px) {
   .deep-grid { grid-template-columns: minmax(0, 1fr); }
 }

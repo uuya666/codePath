@@ -1,5 +1,7 @@
 <template>
   <div class="page page--narrow">
+    <JudgeTabs />
+
     <header class="page-head">
       <div>
         <span class="eyebrow"><i class="pip" aria-hidden="true" />训练 · 反馈闭环</span>
@@ -8,7 +10,6 @@
       </div>
       <div class="page-actions">
         <RouterLink class="btn ghost" to="/plan">学习计划</RouterLink>
-        <RouterLink class="btn ghost" to="/mistakes">错题本</RouterLink>
         <RouterLink class="btn ghost" to="/growth">打卡 / 排行榜</RouterLink>
         <button class="btn ghost" type="button" :disabled="loading || !auth.token" @click="load">
           {{ loading ? '刷新中…' : '刷新' }}
@@ -104,6 +105,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import AppIcon from '../../components/AppIcon.vue'
+import JudgeTabs from '../../components/judge/JudgeTabs.vue'
 import { http } from '../../api/http'
 import { useAuthStore } from '../../stores/auth'
 

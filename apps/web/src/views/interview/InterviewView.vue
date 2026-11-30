@@ -35,11 +35,7 @@
         </label>
         <label class="field">
           <span>难度</span>
-          <select class="select" v-model="form.difficulty" :disabled="starting">
-            <option value="EASY">简单</option>
-            <option value="MEDIUM">中等</option>
-            <option value="HARD">困难</option>
-          </select>
+          <AppSelect v-model="form.difficulty" :options="difficultyOptions" :disabled="starting" aria-label="难度" />
         </label>
         <label class="field wide">
           <span>面试主题</span>
@@ -47,11 +43,7 @@
         </label>
         <label class="field wide">
           <span>面试官角色</span>
-          <select class="select" v-model="form.persona" :disabled="starting">
-            <option value="tech">技术面试官</option>
-            <option value="hr">HR 面试官</option>
-            <option value="manager">业务/团队负责人</option>
-          </select>
+          <AppSelect v-model="form.persona" :options="personaOptions" :disabled="starting" aria-label="面试官角色" />
         </label>
       </div>
       <div class="setup-foot">
@@ -267,6 +259,7 @@
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import type { ECharts } from 'echarts'
 import { useRoute, useRouter } from 'vue-router'
+import AppSelect from '../../components/AppSelect.vue'
 import { createLiveVoice } from '../../composables/useLiveVoice'
 import { createInterviewRtc } from '../../composables/useInterviewRtc'
 import { createInterviewTts } from '../../composables/useInterviewTts'
@@ -299,6 +292,16 @@ async function copySessionLink() {
     error.value = '复制链接失败'
   }
 }
+const difficultyOptions = [
+  { value: 'EASY', label: '简单' },
+  { value: 'MEDIUM', label: '中等' },
+  { value: 'HARD', label: '困难' },
+]
+const personaOptions = [
+  { value: 'tech', label: '技术面试官' },
+  { value: 'hr', label: 'HR 面试官' },
+  { value: 'manager', label: '业务/团队负责人' },
+]
 const INTERVIEW_FORM_KEY = 'codepath.interview.form'
 function loadSavedForm() {
   try {

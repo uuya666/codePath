@@ -19,9 +19,12 @@ export type WallpaperPreset = {
   id: Exclude<WallpaperId, 'custom'>
   name: string
   desc: string
-  /** CSS background-image value；none 为空 */
+  /** 浅色主题使用的 CSS background-image；none 为空 */
   image: string
+  /** 深色主题使用的版本。浅色壁纸直接套深色面板会变成一片灰雾，必须换深色底 */
+  imageDark: string
   preview: string
+  previewDark: string
 }
 
 const STORAGE_KEY = 'cp_theme_v2'
@@ -68,13 +71,18 @@ export const OFFICIAL_PRESETS: OfficialPreset[] = [
   },
 ]
 
+/** 深色主题固定的强调色，与 main.css 里 html[data-theme="dark"] 的 --brand 保持一致 */
+export const DARK_ACCENT = '#6b86f5'
+
 export const WALLPAPER_PRESETS: WallpaperPreset[] = [
   {
     id: 'none',
     name: '无壁纸',
     desc: '纯色背景',
     image: '',
+    imageDark: '',
     preview: 'linear-gradient(135deg, #fbfbfd, #eef1f6)',
+    previewDark: 'linear-gradient(135deg, #0d1119, #05070d)',
   },
   {
     id: 'mist',
@@ -82,8 +90,12 @@ export const WALLPAPER_PRESETS: WallpaperPreset[] = [
     desc: '冷色柔光',
     image:
       'radial-gradient(1200px 600px at 12% -10%, rgba(22,119,255,.18), transparent 55%), radial-gradient(900px 500px at 88% 0%, rgba(114,104,216,.14), transparent 50%), linear-gradient(165deg, #f7f9fc 0%, #eef3f9 48%, #f5f7fb 100%)',
+    imageDark:
+      'radial-gradient(1200px 600px at 12% -10%, rgba(96,120,220,.22), transparent 55%), radial-gradient(900px 500px at 88% 0%, rgba(120,104,200,.16), transparent 50%), linear-gradient(165deg, #070a12 0%, #080b14 48%, #05070d 100%)',
     preview:
       'radial-gradient(circle at 20% 20%, #c9dbff, transparent 45%), radial-gradient(circle at 80% 0%, #d9d4f5, #eef3f9 70%)',
+    previewDark:
+      'radial-gradient(circle at 20% 20%, #2b3a66, transparent 45%), radial-gradient(circle at 80% 0%, #2a2750, #080b14 70%)',
   },
   {
     id: 'paper',
@@ -91,15 +103,21 @@ export const WALLPAPER_PRESETS: WallpaperPreset[] = [
     desc: '暖灰纸感',
     image:
       'radial-gradient(800px 480px at 80% 10%, rgba(196,122,20,.10), transparent 55%), linear-gradient(160deg, #fbf8f2 0%, #f3eee6 45%, #f7f4ee 100%)',
+    imageDark:
+      'radial-gradient(800px 480px at 80% 10%, rgba(196,122,20,.16), transparent 55%), linear-gradient(160deg, #0b0906 0%, #0a0805 45%, #070605 100%)',
     preview: 'linear-gradient(135deg, #fbf8f2, #efe6d8)',
+    previewDark: 'linear-gradient(135deg, #191308, #0a0805)',
   },
   {
     id: 'dusk',
     name: '暮色',
-    desc: '深色渐变',
+    desc: '霞光渐层',
     image:
-      'radial-gradient(1000px 560px at 15% 0%, rgba(59,139,255,.22), transparent 55%), radial-gradient(800px 480px at 90% 20%, rgba(232,142,171,.12), transparent 50%), linear-gradient(165deg, #151821 0%, #1a1f2b 50%, #12141a 100%)',
-    preview: 'linear-gradient(135deg, #1a2233, #12141a)',
+      'radial-gradient(1000px 560px at 15% 0%, rgba(210,140,120,.18), transparent 55%), radial-gradient(800px 480px at 90% 20%, rgba(160,170,220,.16), transparent 50%), linear-gradient(165deg, #fbf8f7 0%, #f4f0f3 50%, #f9f6f5 100%)',
+    imageDark:
+      'radial-gradient(1000px 560px at 15% 0%, rgba(59,139,255,.20), transparent 55%), radial-gradient(800px 480px at 90% 20%, rgba(232,142,171,.10), transparent 50%), linear-gradient(165deg, #0b0e15 0%, #0c1019 50%, #07090f 100%)',
+    preview: 'linear-gradient(135deg, #f8ece7, #ece7f2)',
+    previewDark: 'linear-gradient(135deg, #1a2233, #0a0d14)',
   },
   {
     id: 'aurora',
@@ -107,8 +125,12 @@ export const WALLPAPER_PRESETS: WallpaperPreset[] = [
     desc: '青绿流光',
     image:
       'radial-gradient(900px 520px at 10% 0%, rgba(31,138,91,.20), transparent 55%), radial-gradient(780px 460px at 90% 10%, rgba(56,165,184,.16), transparent 50%), linear-gradient(160deg, #f4faf7 0%, #eaf5f2 42%, #f6f8fb 100%)',
+    imageDark:
+      'radial-gradient(900px 520px at 10% 0%, rgba(31,138,91,.24), transparent 55%), radial-gradient(780px 460px at 90% 10%, rgba(56,165,184,.18), transparent 50%), linear-gradient(160deg, #050c0b 0%, #060d0d 42%, #05070d 100%)',
     preview:
       'radial-gradient(circle at 20% 30%, #b7e4cf, transparent 40%), radial-gradient(circle at 80% 10%, #b6e3ea, #eaf5f2 70%)',
+    previewDark:
+      'radial-gradient(circle at 20% 30%, #17402f, transparent 40%), radial-gradient(circle at 80% 10%, #123a40, #060d0d 70%)',
   },
 ]
 
@@ -248,7 +270,7 @@ function readStored(): StoredTheme & { customWallpaper: string } {
   }
 }
 
-function resolveWallpaperImage(wallpaper: WallpaperId, customWallpaper: string) {
+function resolveWallpaperImage(wallpaper: WallpaperId, customWallpaper: string, base: ThemeBase) {
   if (wallpaper === 'custom') {
     if (!customWallpaper) return ''
     if (customWallpaper.startsWith('data:') || /^https?:\/\//i.test(customWallpaper)) {
@@ -256,7 +278,9 @@ function resolveWallpaperImage(wallpaper: WallpaperId, customWallpaper: string) 
     }
     return ''
   }
-  return WALLPAPER_PRESETS.find((p) => p.id === wallpaper)?.image || ''
+  const preset = WALLPAPER_PRESETS.find((p) => p.id === wallpaper)
+  if (!preset) return ''
+  return base === 'dark' ? preset.imageDark : preset.image
 }
 
 function applyDom(state: StoredTheme & { customWallpaper: string }) {
@@ -264,37 +288,52 @@ function applyDom(state: StoredTheme & { customWallpaper: string }) {
   root.dataset.theme = state.base
   root.style.colorScheme = state.base
 
-  let brand = '#1677ff'
-  let brandInk = '#0958d9'
-  let brandSoft = state.base === 'dark' ? '#1a2740' : '#eef2fe'
+  // 自定义强调色只作用于浅色主题：深色主题保持「深空靛蓝」官方配色，
+  // 否则用户随手取的高饱和色会破坏深空底上的整套层次（见 README 壁纸/主题规范）。
+  const customLightOnly = state.preset === 'custom' && state.base === 'dark'
 
-  if (state.preset === 'custom') {
-    brand = state.customBrand
-    brandInk = deriveBrandInk(brand)
-    brandSoft = deriveBrandSoft(brand, state.base)
+  if (customLightOnly) {
+    for (const token of ['--brand', '--brand-ink', '--brand-deep', '--brand-soft', '--focus-border', '--focus-ring']) {
+      root.style.removeProperty(token)
+    }
   } else {
-    const preset = OFFICIAL_PRESETS.find((p) => p.id === state.preset) || OFFICIAL_PRESETS[0]
-    brand = preset.brand
-    brandInk = preset.brandInk
-    brandSoft = state.base === 'dark' ? preset.brandSoftDark : preset.brandSoftLight
+    let brand = '#1677ff'
+    let brandInk = '#0958d9'
+    let brandSoft = state.base === 'dark' ? '#1a2740' : '#eef2fe'
+
+    if (state.preset === 'custom') {
+      brand = state.customBrand
+      brandInk = deriveBrandInk(brand)
+      brandSoft = deriveBrandSoft(brand, state.base)
+    } else {
+      const preset = OFFICIAL_PRESETS.find((p) => p.id === state.preset) || OFFICIAL_PRESETS[0]
+      brand = preset.brand
+      brandInk = preset.brandInk
+      brandSoft = state.base === 'dark' ? preset.brandSoftDark : preset.brandSoftLight
+    }
+
+    const rgb = hexToRgb(brand) || [22, 119, 255]
+    root.style.setProperty('--brand', brand)
+    root.style.setProperty('--brand-ink', brandInk)
+    root.style.setProperty('--brand-deep', brandInk)
+    root.style.setProperty('--brand-soft', brandSoft)
+    root.style.setProperty('--focus-border', state.base === 'dark' ? mixHex(brand, '#2c313c', 0.45) : mixHex(brand, '#ffffff', 0.55))
+    root.style.setProperty(
+      '--focus-ring',
+      `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${state.base === 'dark' ? 0.22 : 0.12})`,
+    )
   }
 
-  const rgb = hexToRgb(brand) || [22, 119, 255]
-  root.style.setProperty('--brand', brand)
-  root.style.setProperty('--brand-ink', brandInk)
-  root.style.setProperty('--brand-deep', brandInk)
-  root.style.setProperty('--brand-soft', brandSoft)
-  root.style.setProperty('--focus-border', state.base === 'dark' ? mixHex(brand, '#2c313c', 0.45) : mixHex(brand, '#ffffff', 0.55))
-  root.style.setProperty(
-    '--focus-ring',
-    `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${state.base === 'dark' ? 0.22 : 0.12})`,
-  )
-
-  const image = resolveWallpaperImage(state.wallpaper, state.customWallpaper)
+  const image = resolveWallpaperImage(state.wallpaper, state.customWallpaper, state.base)
   const enabled = Boolean(image) && state.wallpaper !== 'none'
   root.dataset.wallpaper = enabled ? '1' : '0'
   root.style.setProperty('--wallpaper-image', image || 'none')
-  root.style.setProperty('--wallpaper-dim', `${state.wallpaperDim}%`)
+  // 自定义图片明度不可控，深色主题下把遮罩抬到至少 78%，避免整页被照成灰底
+  const dim =
+    state.base === 'dark' && state.wallpaper === 'custom'
+      ? Math.max(state.wallpaperDim, 78)
+      : state.wallpaperDim
+  root.style.setProperty('--wallpaper-dim', `${dim}%`)
 }
 
 function mixHex(a: string, b: string, t: number) {

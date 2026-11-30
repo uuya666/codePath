@@ -4,13 +4,15 @@ target/
 .vscode/
 node_modules/
 dist/
-data/
+# 仅忽略仓库根目录的 H2 数据目录；源码里同名 data/ 目录（如 apps/web/src/data）需要入库
+/data/
 *.log
 .DS_Store
 apps/web/dist/
 apps/admin/dist/
 .env
 .env.local
+.env.example
 
 # 安装包过大，勿提交 GitHub（单文件上限 100MB）
 tools/*.exe

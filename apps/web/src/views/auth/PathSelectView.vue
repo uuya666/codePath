@@ -28,7 +28,7 @@
         </span>
         <h3>{{ p.name }}</h3>
         <p class="desc">{{ p.description }}</p>
-        <p class="meta mono">目标 {{ p.targetRole }} · 约 {{ p.prepareWeeks }} 周</p>
+        <p class="meta">目标 {{ p.targetRole }} · 约 {{ p.prepareWeeks }} 周</p>
       </button>
       <p v-if="!loading && !paths.length" class="empty">暂无可选路线</p>
     </div>
@@ -190,11 +190,11 @@ async function confirm() {
   display: grid;
   place-items: center;
   font-size: 10px;
-  color: var(--on-ink);
+  color: var(--muted);
   background: var(--panel);
   transition: background 160ms var(--ease), border-color 160ms var(--ease);
 }
-.path-card.active .mark { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+.path-card.active .mark { background: var(--solid-bg); border-color: var(--solid-border); color: var(--solid-ink); }
 
 .confirm { margin-top: 14px; padding: 18px 20px 20px; }
 .fields { display: flex; gap: 14px; flex-wrap: wrap; }

@@ -107,13 +107,27 @@
             <!-- 色彩 -->
             <section v-show="tab === 'color'" class="tp-pane" role="tabpanel">
               <div class="tp-label">自定义强调色</div>
-              <p class="hint">覆盖官方主题品牌色；明暗仍可独立切换。取色后即时应用。</p>
+              <p class="hint">
+                {{ colorLocked
+                  ? '自定义强调色只作用于浅色主题；深色主题固定使用「深空靛蓝」，以保证深空底上的层次。'
+                  : '仅覆盖浅色主题的品牌色；深色主题使用固定的深空靛蓝。取色后即时应用。' }}
+              </p>
+
+              <div v-if="colorLocked" class="notice notice--info tp-note">
+                <div class="row">
+                  <span>当前是深色主题，自定义强调色暂不可编辑。</span>
+                  <button class="btn ghost sm" type="button" @click="theme.setAppearance('light')">
+                    切到浅色主题
+                  </button>
+                </div>
+              </div>
 
               <div class="color-hero" :style="{ '--swatch': previewBrand }">
                 <div class="color-hero__swatch" :style="{ background: previewBrand }" />
                 <div class="color-hero__meta">
-                  <b>{{ theme.preset === 'custom' ? '自定义主题' : '预览中' }}</b>
+                  <b>{{ colorLocked ? '深色主题 · 固定强调色' : theme.preset === 'custom' ? '自定义主题' : '预览中' }}</b>
                   <code>{{ previewBrand }}</code>
+                  <i v-if="colorLocked" class="color-hero__saved">浅色已保存：{{ theme.customBrand }}</i>
                 </div>
               </div>
 
@@ -124,6 +138,7 @@
                     class="color-input"
                     type="color"
                     :value="draftBrand"
+                    :disabled="colorLocked"
                     @input="onColorInput"
                   />
                 </label>
@@ -135,12 +150,13 @@
                     maxlength="7"
                     placeholder="#1677ff"
                     spellcheck="false"
+                    :disabled="colorLocked"
                     @input="onHexInput"
                     @keyup.enter="applyCustom"
                     @blur="applyCustom"
                   />
                 </label>
-                <button class="btn" type="button" :disabled="!canApply" @click="applyCustom">
+                <button class="btn" type="button" :disabled="colorLocked || !canApply" @click="applyCustom">
                   应用
                 </button>
               </div>
@@ -168,6 +184,7 @@
                   :style="{ background: c }"
                   :title="c"
                   :aria-label="c"
+                  :disabled="colorLocked"
                   @click="pickQuick(c)"
                 />
               </div>
@@ -188,7 +205,11 @@
                   :class="{ on: theme.wallpaper === w.id }"
                   @click="pickWallpaper(w.id)"
                 >
-                  <span class="wall-preview" :style="{ backgroundImage: w.preview }" aria-hidden="true">
+                  <span
+                    class="wall-preview"
+                    :style="{ backgroundImage: theme.base === 'dark' ? w.previewDark : w.preview }"
+                    aria-hidden="true"
+                  >
                     <span v-if="theme.wallpaper === w.id" class="wall-on">
                       <AppIcon name="check" :size="12" />
                     </span>
@@ -287,6 +308,7 @@
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import {
+  DARK_ACCENT,
   OFFICIAL_PRESETS,
   WALLPAPER_PRESETS,
   useThemeStore,
@@ -327,6 +349,9 @@ let prevOverflow = ''
 
 const canApply = computed(() => /^#?[0-9a-fA-F]{6}$/.test(draftBrand.value.trim()))
 
+/** 自定义强调色只允许在浅色主题下编辑（深色固定深空靛蓝） */
+const colorLocked = computed(() => theme.base === 'dark')
+
 const wallpaperLabel = computed(() => {
   if (theme.wallpaper === 'none') return '未启用'
   if (theme.wallpaper === 'custom') return '自定义'
@@ -335,14 +360,21 @@ const wallpaperLabel = computed(() => {
 
 const customPreviewStyle = computed(() => {
   const src = theme.customWallpaper
-  if (!src) return { backgroundImage: 'linear-gradient(135deg, #e8eaf0, #f6f7fa)' }
+  // 占位缩略图也要跟主题走，深色下不能留一块白
+  const empty =
+    theme.base === 'dark'
+      ? { backgroundImage: 'linear-gradient(135deg, #0f141c, #171e29)' }
+      : { backgroundImage: 'linear-gradient(135deg, #e8eaf0, #f6f7fa)' }
+  if (!src) return empty
   if (src.startsWith('data:') || /^https?:\/\//i.test(src)) {
     return { backgroundImage: `url("${src.replace(/"/g, '\\"')}")` }
   }
-  return { backgroundImage: 'linear-gradient(135deg, #e8eaf0, #f6f7fa)' }
+  return empty
 })
 
 const previewBrand = computed(() => {
+  // 深色主题下自定义色不生效，预览必须展示真实生效的深空靛蓝
+  if (colorLocked.value) return DARK_ACCENT
   const v = draftBrand.value.trim()
   if (/^#[0-9a-fA-F]{6}$/.test(v)) return v.toLowerCase()
   if (/^[0-9a-fA-F]{6}$/.test(v)) return `#${v.toLowerCase()}`
@@ -351,7 +383,7 @@ const previewBrand = computed(() => {
 
 const previewInk = computed(() => mixToward(previewBrand.value, '#000000', 0.28))
 const previewSoft = computed(() =>
-  mixToward(previewBrand.value, theme.base === 'dark' ? '#12141a' : '#ffffff', theme.base === 'dark' ? 0.82 : 0.88),
+  mixToward(previewBrand.value, theme.base === 'dark' ? '#0a0e16' : '#ffffff', theme.base === 'dark' ? 0.82 : 0.88),
 )
 
 function presetCardStyle(p: OfficialPreset) {
@@ -378,6 +410,7 @@ function parseHex(hex: string): number[] | null {
 }
 
 function scheduleBrandApply() {
+  if (colorLocked.value) return
   if (brandTimer) clearTimeout(brandTimer)
   brandTimer = setTimeout(() => {
     brandTimer = null
@@ -401,6 +434,7 @@ function onHexInput() {
 
 function applyCustom() {
   customError.value = ''
+  if (colorLocked.value) return
   if (!theme.setCustomBrand(draftBrand.value)) {
     customError.value = '请输入有效的 6 位十六进制色值，如 #1677ff'
     return
@@ -409,6 +443,7 @@ function applyCustom() {
 }
 
 function pickQuick(hex: string) {
+  if (colorLocked.value) return
   draftBrand.value = hex
   customError.value = ''
   theme.setCustomBrand(hex)
@@ -919,6 +954,25 @@ onUnmounted(() => {
 .quick:hover { transform: scale(1.08); }
 .quick.on {
   box-shadow: 0 0 0 2px var(--brand);
+}
+.quick:disabled {
+  cursor: not-allowed;
+  opacity: 0.38;
+  transform: none;
+}
+
+/* 深色主题下自定义强调色被锁定，用一条说明条代替取色 */
+.tp-note {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+}
+.tp-note .row {
+  justify-content: space-between;
+}
+.color-hero__saved {
+  font-style: normal;
+  font-size: 12px;
+  color: var(--muted);
 }
 
 .wall-grid {

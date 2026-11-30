@@ -5,7 +5,7 @@
         <span class="eyebrow"><i class="pip" aria-hidden="true" />知识点 · 关联资源</span>
         <h1>{{ data?.knowledgeName || code }}</h1>
         <p class="sub">
-          <span class="mono">{{ code }}</span>
+          <span>{{ code }}</span>
           <template v-if="data?.categoryCode"> · {{ data.categoryCode }}</template>
         </p>
         <p v-if="data?.description" class="sub">{{ data.description }}</p>
@@ -22,7 +22,7 @@
     <p v-if="loading" class="empty">知识点加载中…</p>
     <div v-else-if="notFound" class="panel not-found">
       <h2>未找到该知识点</h2>
-      <p class="sub">编码 <span class="mono">{{ code }}</span> 可能无效，或尚未入库。</p>
+      <p class="sub">编码 <span>{{ code }}</span> 可能无效，或尚未入库。</p>
       <RouterLink class="btn ghost" to="/learn">去学习站</RouterLink>
     </div>
     <div v-else-if="error" class="notice notice--err">
@@ -47,7 +47,7 @@
             :to="`/learn/${l.courseSlug}/${l.lessonSlug}`"
           >
             <b>{{ l.lessonTitle }}</b>
-            <span class="mono">{{ l.courseSlug }}</span>
+            <span>{{ l.courseSlug }}</span>
           </RouterLink>
         </div>
       </section>
@@ -66,7 +66,7 @@
             :to="`/problems/${p.slug}`"
           >
             <b>{{ p.title }}</b>
-            <span class="mono">{{ p.difficulty }}</span>
+            <span>{{ p.difficulty }}</span>
           </RouterLink>
         </div>
       </section>
