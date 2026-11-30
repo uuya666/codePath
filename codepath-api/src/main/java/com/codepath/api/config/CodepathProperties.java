@@ -9,12 +9,19 @@ public class CodepathProperties {
 
     private Anonymous anonymous = new Anonymous();
     private Retention retention = new Retention();
+    private Web web = new Web();
 
     @Data
     public static class Anonymous {
         /** mvp-defaults：访客只读公开接口的每分钟上限 */
         private int rateLimitPerMinute = 60;
         private boolean rateLimitEnabled = true;
+    }
+
+    @Data
+    public static class Web {
+        /** 启动日志与 8080 根路径引导页展示的前端地址，可用 CODEPATH_FRONTEND_URL 覆盖 */
+        private String frontendUrl = "http://localhost:5173";
     }
 
     @Data

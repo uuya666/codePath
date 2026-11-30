@@ -54,10 +54,7 @@
         </label>
         <label class="field">
           <span>内容域</span>
-          <select class="select" v-model="category" aria-label="内容域">
-            <option value="">综合 / 不限</option>
-            <option v-for="c in categories" :key="c.code" :value="c.code">{{ c.name }}</option>
-          </select>
+          <AppSelect v-model="category" :options="categoryOptions" aria-label="内容域" />
         </label>
         <label class="field wide">
           <span>正文</span>
@@ -101,6 +98,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '../../components/AppIcon.vue'
+import AppSelect from '../../components/AppSelect.vue'
 import { fetchCategories, type Category } from '../../api/content'
 import { http } from '../../api/http'
 import { useAuthStore } from '../../stores/auth'
@@ -116,6 +114,10 @@ const loading = ref(false)
 const title = ref('')
 const body = ref('')
 const category = ref('')
+const categoryOptions = computed(() => [
+  { value: '', label: '综合 / 不限' },
+  ...categories.value.map((c) => ({ value: c.code, label: c.name })),
+])
 const filter = ref(typeof route.query.category === 'string' ? route.query.category : '')
 const mineOnly = ref(route.query.mine === '1' || route.query.mine === 'true')
 
@@ -230,9 +232,9 @@ onMounted(async () => {
 }
 .chip:hover { border-color: var(--link-hover-border); color: var(--ink); }
 .chip.on {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: #fff;
+  border-color: var(--solid-border);
+  background: var(--solid-bg);
+  color: var(--solid-ink);
 }
 
 .compose { padding: 18px 20px 20px; margin-bottom: 22px; }

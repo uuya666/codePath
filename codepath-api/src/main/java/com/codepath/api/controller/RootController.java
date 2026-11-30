@@ -1,5 +1,7 @@
 package com.codepath.api.controller;
 
+import com.codepath.api.config.CodepathProperties;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -10,10 +12,14 @@ import java.util.Map;
  * 浏览器直接打开 :8080 时不再 403，引导去前端。
  */
 @RestController
+@RequiredArgsConstructor
 public class RootController {
+
+    private final CodepathProperties properties;
 
     @GetMapping(value = "/", produces = MediaType.TEXT_HTML_VALUE)
     public String indexHtml() {
+        String frontendUrl = properties.getWeb().getFrontendUrl();
         return """
                 <!doctype html>
                 <html lang="zh-CN">
@@ -34,20 +40,20 @@ public class RootController {
                 <body>
                   <div class="box">
                     <h1>这里是 CodePath API（8080）</h1>
-                    <p>界面请打开前端开发服务器 <code>http://localhost:5173</code>，不要直接浏览本端口。</p>
+                    <p>界面请打开前端开发服务器 <code>__FRONTEND__</code>，不要直接浏览本端口。</p>
                     <p>健康检查：<a href="/actuator/health">/actuator/health</a></p>
-                    <a class="btn" href="http://localhost:5173">打开前端</a>
+                    <a class="btn" href="__FRONTEND__">打开前端</a>
                   </div>
                 </body>
                 </html>
-                """;
+                """.replace("__FRONTEND__", frontendUrl);
     }
 
     @GetMapping(value = "/", produces = MediaType.APPLICATION_JSON_VALUE)
     public Map<String, Object> indexJson() {
         return Map.of(
                 "service", "codepath-api",
-                "hint", "Open UI at http://localhost:5173",
+                "hint", "Open UI at " + properties.getWeb().getFrontendUrl(),
                 "health", "/actuator/health"
         );
     }

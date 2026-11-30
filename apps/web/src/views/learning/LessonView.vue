@@ -13,7 +13,7 @@
           <button class="linkish" @click="reload">重试</button>
         </div>
       </div>
-      <template v-else>
+      <nav v-else class="catalog-menu" aria-label="课程目录">
         <div v-for="ch in lesson?.catalog || []" :key="ch.id" class="grp">
           <div class="grp-t">{{ ch.title }}</div>
           <RouterLink
@@ -22,10 +22,11 @@
             class="nav-item lesson-item"
             :class="{ current: item.current, done: item.completed }"
             :to="`/learn/${courseSlug}/${item.slug}`"
+            :aria-current="item.current ? 'page' : undefined"
             @click="drawerOpen = false"
           >{{ item.title }}</RouterLink>
         </div>
-      </template>
+      </nav>
     </aside>
 
     <section class="reader-body">
@@ -45,11 +46,39 @@
       </div>
 
       <template v-else-if="lesson">
+        <nav class="crumb" aria-label="位置">
+          <RouterLink to="/learn" class="crumb-link">学习站</RouterLink>
+          <span class="crumb-sep" aria-hidden="true">/</span>
+          <span class="crumb-cur">{{ lesson.courseTitle }}</span>
+          <RouterLink
+            v-if="lesson.nextLessonSlug"
+            class="crumb-next"
+            :to="`/learn/${courseSlug}/${lesson.nextLessonSlug}`"
+          >
+            {{ nextLessonTitle || '下一节' }}
+            <AppIcon name="arrow-right" :size="14" />
+          </RouterLink>
+        </nav>
+
         <header class="lesson-head">
-          <div class="head-row">
-            <span class="tag">{{ lesson.courseSlug }} · v{{ lesson.contentVersion }}</span>
-            <button class="linkish" type="button" @click="copyLink">
-              {{ linkCopied ? '已复制链接' : '复制本页链接' }}
+          <div class="head-tools">
+            <button
+              class="tool-btn"
+              type="button"
+              title="阅读笔记"
+              aria-label="打开阅读笔记"
+              @click="openPanel('notes')"
+            >
+              <AppIcon name="notebook" :size="16" />
+            </button>
+            <button
+              class="tool-btn"
+              type="button"
+              title="目录内问答"
+              aria-label="打开目录内问答"
+              @click="openPanel('ask')"
+            >
+              <AppIcon name="robot" :size="16" />
             </button>
           </div>
           <h1>{{ lesson.title }}</h1>
@@ -75,7 +104,7 @@
                   {{ copiedBlockId === block.id ? '已复制' : '复制' }}
                 </button>
               </header>
-              <pre><code>{{ block.bodyMd }}</code></pre>
+              <pre><code v-html="highlightCode(block.bodyMd || '', block.language)" /></pre>
             </div>
             <div v-else-if="block.blockType === 'TABLE'" v-html="simpleTable(block.bodyMd || '')" />
             <p v-else-if="block.blockType === 'LINK'">
@@ -84,71 +113,6 @@
             </p>
           </template>
         </div>
-
-        <section class="assist">
-          <div class="section-head">
-            <h2>目录内问答</h2>
-            <span class="muted">只检索已发布课程资料，缺资料时会提示「资料未覆盖」</span>
-          </div>
-          <div class="ask-box">
-            <textarea
-              class="textarea"
-              v-model="question"
-              rows="3"
-              placeholder="针对本节内容提问，例如：这段代码的边界条件是什么？"
-            />
-            <div class="ask-actions">
-              <button class="btn" type="button" :disabled="asking || !question.trim()" @click="ask">
-                {{ asking ? '检索中…' : '提问' }}
-              </button>
-              <span v-if="!auth.token" class="muted">登录后可用</span>
-            </div>
-            <p v-if="askError" class="err">{{ askError }}</p>
-            <div v-if="askResult" class="ask-result">
-              <div v-if="askResult.templateResult" class="degrade">模板降级结果 · 非实时模型推理</div>
-              <p class="muted" style="margin:0 0 8px;font-size:12px">
-                检索：{{ retrievalLabel(askResult.retrievalBackend) }}
-              </p>
-              <p class="answer" :class="{ uncovered: !askResult.covered }">{{ askResult.answer }}</p>
-              <div v-if="askResult.citations?.length" class="cites">
-                <div class="cite-label">引用来源</div>
-                <blockquote v-for="(c, i) in askResult.citations" :key="i">
-                  <strong>{{ c.lessonTitle }}</strong>
-                  <span class="muted"> · v{{ c.contentVersion }}</span>
-                  <p>{{ c.excerpt }}</p>
-                </blockquote>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section class="assist notes">
-          <div class="section-head">
-            <h2>阅读笔记</h2>
-            <span class="muted">仅自己可见</span>
-          </div>
-          <div class="ask-box">
-            <textarea class="textarea" v-model="noteDraft" rows="3" placeholder="记下本节要点、疑问或代码片段…" />
-            <div class="ask-actions">
-              <button class="btn" type="button" :disabled="noteBusy || !noteDraft.trim()" @click="saveNote">
-                {{ editingNoteId ? '更新笔记' : '保存笔记' }}
-              </button>
-              <button v-if="editingNoteId" class="btn ghost" type="button" @click="cancelEdit">取消编辑</button>
-            </div>
-            <p v-if="noteError" class="err">{{ noteError }}</p>
-            <ul v-if="notes.length" class="note-list">
-              <li v-for="n in notes" :key="n.id">
-                <p>{{ n.bodyMd }}</p>
-                <div class="note-meta">
-                  <span class="muted">{{ n.updatedAt }}</span>
-                  <button class="linkish" type="button" @click="editNote(n)">编辑</button>
-                  <button class="linkish" type="button" @click="removeNote(n.id)">删除</button>
-                </div>
-              </li>
-            </ul>
-            <p v-else-if="auth.token && !noteBusy" class="muted">暂无笔记</p>
-          </div>
-        </section>
 
         <section v-if="lesson.relatedProblems?.length" class="related">
           <div class="section-head">
@@ -166,7 +130,7 @@
               :to="`/problems/${p.slug}`"
             >
               <b>{{ p.title }}</b>
-              <span class="mono">{{ p.slug }}</span>
+              <span>{{ p.slug }}</span>
             </RouterLink>
           </div>
         </section>
@@ -192,13 +156,102 @@
             {{ lesson.completed ? '本节已完成' : (completing ? '保存中…' : '完成本节') }}
           </button>
         </div>
+
+        <Teleport to="body">
+          <Transition name="cp-panel">
+            <div v-if="activePanel" class="cp-modal" @click.self="closePanel">
+              <div
+                class="cp-dialog"
+                role="dialog"
+                aria-modal="true"
+                :aria-label="activePanel === 'ask' ? '目录内问答' : '阅读笔记'"
+              >
+                <header class="cp-dialog-head">
+                  <div class="cp-dialog-title">
+                    <h2>{{ activePanel === 'ask' ? '目录内问答' : '阅读笔记' }}</h2>
+                    <p class="muted">
+                      {{ activePanel === 'ask'
+                        ? '只检索已发布课程资料，缺资料时会提示「资料未覆盖」'
+                        : '仅自己可见，随课程保存' }}
+                    </p>
+                  </div>
+                  <button class="cp-close" type="button" aria-label="关闭窗口" @click="closePanel">
+                    <AppIcon name="close" :size="16" />
+                  </button>
+                </header>
+
+                <div class="cp-dialog-body">
+                  <div v-if="activePanel === 'ask'" class="ask-box">
+                    <textarea
+                      ref="askInput"
+                      class="textarea"
+                      v-model="question"
+                      rows="3"
+                      placeholder="针对本节内容提问，例如：这段代码的边界条件是什么？"
+                    />
+                    <div class="ask-actions">
+                      <button class="btn" type="button" :disabled="asking || !question.trim()" @click="ask">
+                        {{ asking ? '检索中…' : '提问' }}
+                      </button>
+                      <span v-if="!auth.token" class="muted">登录后可用</span>
+                    </div>
+                    <p v-if="askError" class="err">{{ askError }}</p>
+                    <div v-if="askResult" class="ask-result">
+                      <div v-if="askResult.templateResult" class="degrade">模板降级结果 · 非实时模型推理</div>
+                      <p class="muted" style="margin:0 0 8px;font-size:12px">
+                        检索：{{ retrievalLabel(askResult.retrievalBackend) }}
+                      </p>
+                      <p class="answer" :class="{ uncovered: !askResult.covered }">{{ askResult.answer }}</p>
+                      <div v-if="askResult.citations?.length" class="cites">
+                        <div class="cite-label">引用来源</div>
+                        <blockquote v-for="(c, i) in askResult.citations" :key="i">
+                          <strong>{{ c.lessonTitle }}</strong>
+                          <span class="muted"> · v{{ c.contentVersion }}</span>
+                          <p>{{ c.excerpt }}</p>
+                        </blockquote>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div v-else class="ask-box">
+                    <textarea
+                      ref="noteInput"
+                      class="textarea"
+                      v-model="noteDraft"
+                      rows="3"
+                      placeholder="记下本节要点、疑问或代码片段…"
+                    />
+                    <div class="ask-actions">
+                      <button class="btn" type="button" :disabled="noteBusy || !noteDraft.trim()" @click="saveNote">
+                        {{ editingNoteId ? '更新笔记' : '保存笔记' }}
+                      </button>
+                      <button v-if="editingNoteId" class="btn ghost" type="button" @click="cancelEdit">取消编辑</button>
+                    </div>
+                    <p v-if="noteError" class="err">{{ noteError }}</p>
+                    <ul v-if="notes.length" class="note-list">
+                      <li v-for="n in notes" :key="n.id">
+                        <p>{{ n.bodyMd }}</p>
+                        <div class="note-meta">
+                          <span class="muted">{{ n.updatedAt }}</span>
+                          <button class="linkish" type="button" @click="editNote(n)">编辑</button>
+                          <button class="linkish" type="button" @click="removeNote(n.id)">删除</button>
+                        </div>
+                      </li>
+                    </ul>
+                    <p v-else-if="auth.token && !noteBusy" class="muted">暂无笔记</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </Transition>
+        </Teleport>
       </template>
     </section>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppIcon from '../../components/AppIcon.vue'
 import { useRoute } from 'vue-router'
 import {
@@ -225,6 +278,37 @@ const catalogError = ref('')
 const completing = ref(false)
 const drawerOpen = ref(false)
 
+type PanelKey = 'ask' | 'notes'
+const activePanel = ref<PanelKey | null>(null)
+const askInput = ref<HTMLTextAreaElement | null>(null)
+const noteInput = ref<HTMLTextAreaElement | null>(null)
+
+function openPanel(key: PanelKey) {
+  activePanel.value = key
+  nextTick(() => {
+    const el = key === 'ask' ? askInput.value : noteInput.value
+    el?.focus()
+  })
+}
+
+function closePanel() {
+  activePanel.value = null
+}
+
+function onWindowKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape' && activePanel.value) closePanel()
+}
+
+watch(activePanel, (panel) => {
+  document.body.style.overflow = panel ? 'hidden' : ''
+})
+
+onMounted(() => window.addEventListener('keydown', onWindowKeydown))
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onWindowKeydown)
+  document.body.style.overflow = ''
+})
+
 function isNotFoundError(e: any) {
   const status = e?.response?.status ?? e?.status
   if (status === 404) return true
@@ -246,6 +330,46 @@ const noteError = ref('')
 const courseSlug = computed(() => String(route.params.courseSlug))
 const lessonSlug = computed(() => String(route.params.lessonSlug))
 
+const nextLessonTitle = computed(() => {
+  const next = lesson.value?.nextLessonSlug
+  if (!next) return ''
+  for (const chapter of lesson.value?.catalog || []) {
+    const hit = chapter.lessons.find((l) => l.slug === next)
+    if (hit) return hit.title
+  }
+  return ''
+})
+
+function escapeHtml(text: string) {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+}
+
+/**
+ * 极简语法着色：只处理注释、字符串、关键字、数字四类 token。
+ * 先转义再正则替换，输出仅含固定的 span 标签，不引入第三方高亮库。
+ */
+function highlightCode(code: string, lang?: string) {
+  const escaped = escapeHtml(code)
+  const key = (lang || '').toLowerCase()
+  if (!['java', 'bash', 'shell', 'sh', 'sql', 'js', 'javascript', 'ts', 'typescript', 'python', 'py'].includes(key)) {
+    return escaped
+  }
+  const commentPattern = ['bash', 'shell', 'sh', 'python', 'py'].includes(key) ? '#[^\\n]*' : '\\/\\/[^\\n]*'
+  const keywordSource =
+    'public|private|protected|class|interface|enum|static|final|void|new|return|if|else|for|while|do|switch|case|break|continue|try|catch|finally|throw|throws|extends|implements|this|super|import|package|abstract|synchronized|volatile|transient|instanceof|SELECT|FROM|WHERE|JOIN|GROUP|ORDER|BY|INSERT|UPDATE|DELETE|CREATE|TABLE|package|echo|java|jcmd|jmap|jar|def|elif|None|True|False|with|as|yield|lambda|and|or|not|in|is|pass|raise|except|from|global|nonlocal|assert|async|await|del'
+  const re = new RegExp(
+    `(${commentPattern})|("(?:[^"\\\\]|\\\\.)*"|'(?:[^'\\\\]|\\\\.)*')|\\b(${keywordSource})\\b|\\b(\\d+(?:\\.\\d+)?)\\b`,
+    'g',
+  )
+  return escaped.replace(re, (match, comment, str, keyword, num) => {
+    if (comment) return `<span class="tk-c">${comment}</span>`
+    if (str) return `<span class="tk-s">${str}</span>`
+    if (keyword) return `<span class="tk-k">${keyword}</span>`
+    if (num) return `<span class="tk-n">${num}</span>`
+    return match
+  })
+}
+
 function warnExternal(e: Event) {
   if (!confirm('即将离开 CodePath，打开外部链接。是否继续？')) {
     e.preventDefault()
@@ -263,7 +387,6 @@ function retrievalLabel(backend?: string) {
   return backend
 }
 
-const linkCopied = ref(false)
 const copiedBlockId = ref<string | number | null>(null)
 
 async function copyCode(id: string | number, text: string) {
@@ -278,18 +401,6 @@ async function copyCode(id: string | number, text: string) {
   }
 }
 
-async function copyLink() {
-  try {
-    await navigator.clipboard.writeText(window.location.href)
-    linkCopied.value = true
-    window.setTimeout(() => {
-      linkCopied.value = false
-    }, 1600)
-  } catch {
-    error.value = '复制链接失败'
-  }
-}
-
 function simpleTable(md: string) {
   // 极简 markdown 表格；正式环境应使用消毒后的渲染器
   const lines = md.trim().split('\n').filter((l) => l.includes('|'))
@@ -300,7 +411,7 @@ function simpleTable(md: string) {
     const tag = idx === 0 ? 'th' : 'td'
     return `<tr>${cells.map((c) => `<${tag}>${c}</${tag}>`).join('')}</tr>`
   }).join('')
-  return `<table>${html}</table>`
+  return `<div class="table-wrap"><table>${html}</table></div>`
 }
 
 async function reload() {
@@ -312,6 +423,7 @@ async function reload() {
   askResult.value = null
   askError.value = ''
   question.value = ''
+  activePanel.value = null
   cancelEdit()
   try {
     const data = await fetchLesson(courseSlug.value, lessonSlug.value)
@@ -456,48 +568,144 @@ watch(
   color: var(--muted);
 }
 
+/* —— 阅读窗口：表面色、边框、文字全部取主题令牌，浅色/深色都跟随全局配色 —— */
+.reader-body {
+  margin-top: 20px;
+  padding: 22px 28px 34px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: var(--shadow-lg);
+  color: var(--ink);
+}
+
+.crumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.crumb-link { color: var(--muted); text-decoration: none; }
+.crumb-link:hover { color: var(--brand-ink); }
+.crumb-sep { color: var(--faint); }
+.crumb-cur { color: var(--ink2); }
+.crumb-next {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--brand-ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+.crumb-next:hover { color: var(--brand); }
+
+/* 按钮、正文链接、提示块直接用全局 .btn / .prose 样式，不再在课时页覆盖配色 */
+.code-block :deep(.tk-k) { color: #e2a03f; }
+.code-block :deep(.tk-s) { color: #9ecb8a; }
+.code-block :deep(.tk-c) { color: #767e8b; font-style: italic; }
+.code-block :deep(.tk-n) { color: #d7a6e6; }
+
 .back {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 0 10px;
-  margin-bottom: 14px;
+  padding: 0 12px;
+  margin-bottom: 12px;
   font-size: 12.5px;
   color: var(--muted);
 }
 .back:hover { color: var(--ink); }
 
+/* —— 目录菜单：课程名作菜单标题，章节名作分组标签，课时为整行菜单项 —— */
 .sidebar .course {
-  margin: 0 0 12px;
-  padding: 0 10px;
-  font-size: 13px;
-  font-weight: 650;
-  letter-spacing: -0.1px;
+  margin: 0 0 6px;
+  padding: 0 12px;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
   text-transform: none;
   color: var(--ink);
   line-height: 1.45;
 }
-.grp { margin-bottom: 14px; }
+.catalog-menu {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 0 12px;
+}
+.grp { margin-top: 18px; }
+.grp:first-child { margin-top: 14px; }
 .grp-t {
-  padding: 0 10px;
-  margin: 0 0 4px;
-  font-size: 11px;
-  letter-spacing: 0.03em;
+  padding: 0 12px;
+  margin: 0 0 7px;
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
   color: var(--faint);
+}
+.catalog-menu .lesson-item {
+  padding: 10px 12px;
+  margin-bottom: 2px;
+  border-radius: 10px;
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--ink2);
+}
+.catalog-menu .lesson-item:hover {
+  background: var(--line-soft);
+  color: var(--ink);
+}
+.catalog-menu .lesson-item.current,
+.catalog-menu .lesson-item.current:hover {
+  background: var(--ink);
+  color: var(--on-ink);
+  font-weight: 600;
+}
+.catalog-menu .lesson-item:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
 }
 .catalog-err { margin: 0 10px; }
 
 .lesson-head { margin-bottom: 26px; }
-.lesson-head .head-row {
+.head-tools {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-bottom: 8px;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+.tool-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel);
+  color: var(--ink2);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+}
+.tool-btn:hover {
+  color: var(--brand-ink);
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+.tool-btn:active { transform: scale(0.95); }
+.tool-btn:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
 }
 .lesson-head h1 {
-  margin: 12px 0 10px;
+  margin: 16px 0 10px;
   font-size: 31px;
   line-height: 1.24;
   letter-spacing: -1px;
@@ -525,24 +733,111 @@ watch(
 .related { margin-top: 34px; }
 .related-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 
-.assist { margin-top: 34px; }
-.assist .section-head {
+/* 问答 / 笔记弹窗 */
+.cp-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
   display: flex;
-  align-items: baseline;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(12, 15, 22, 0.45);
+  backdrop-filter: blur(4px);
 }
-.assist .section-head h2 {
-  margin: 0;
+.cp-dialog {
+  width: min(660px, 100%);
+  max-height: min(82vh, 760px);
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow-lg);
+  color: var(--ink);
+  overflow: hidden;
+}
+.cp-dialog-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.cp-dialog-title { min-width: 0; }
+.cp-dialog-title h2 {
+  margin: 0 0 4px;
   font-size: 1.05rem;
   font-family: var(--font-serif, Georgia, serif);
 }
+.cp-dialog-title .muted {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.cp-close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.cp-close:hover {
+  background: var(--ghost-hover);
+  color: var(--ink);
+}
+.cp-close:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.cp-dialog-body {
+  padding: 16px 20px 20px;
+  overflow-y: auto;
+}
+.cp-dialog-body .ask-box { border: none; padding: 0; background: transparent; }
+.cp-dialog .textarea:focus,
+.reader-body .textarea:focus {
+  border-color: var(--focus-border);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+.cp-dialog .note-list li { border-color: var(--line); }
+.cp-dialog .note-list li p { color: var(--ink2); }
+.cp-dialog .cites blockquote {
+  background: var(--brand-soft);
+  border-left-color: var(--brand);
+}
+.cp-dialog .cites blockquote p { color: var(--ink2); }
+.cp-dialog .degrade {
+  background: var(--warn-soft-bg);
+  border-color: var(--warn);
+  color: var(--warn);
+}
+.cp-dialog .answer { color: var(--ink2); }
+.cp-dialog .answer.uncovered { color: var(--warn); }
+.cp-dialog .err { color: var(--danger); }
+
+.cp-panel-enter-active,
+.cp-panel-leave-active { transition: opacity 0.18s ease; }
+.cp-panel-enter-from,
+.cp-panel-leave-to { opacity: 0; }
+.cp-panel-enter-active .cp-dialog,
+.cp-panel-leave-active .cp-dialog { transition: transform 0.18s ease; }
+.cp-panel-enter-from .cp-dialog { transform: translateY(8px) scale(0.985); }
 .ask-box {
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 14px;
-  background: var(--panel, #fff);
+  background: var(--panel);
 }
 .ask-box .textarea {
   width: 100%;
@@ -562,8 +857,8 @@ watch(
   padding: 8px 10px;
   border-radius: 8px;
   background: var(--warn-soft-bg);
-  border: 1px solid #e0c48a;
-  color: #5c4518;
+  border: 1px solid var(--warn);
+  color: var(--warn);
   font-size: 12.5px;
 }
 .ask-result .answer {
@@ -571,7 +866,7 @@ watch(
   white-space: pre-wrap;
   line-height: 1.7;
 }
-.ask-result .answer.uncovered { color: #8a5a00; }
+.ask-result .answer.uncovered { color: var(--warn); }
 .cites { margin-top: 12px; }
 .cite-label {
   font-size: 12px;
@@ -581,14 +876,14 @@ watch(
 .cites blockquote {
   margin: 0 0 8px;
   padding: 10px 12px;
-  border-left: 3px solid var(--brand, #0f6a6a);
-  background: rgba(15, 106, 106, 0.04);
+  border-left: 3px solid var(--brand);
+  background: var(--brand-soft);
   border-radius: 0 8px 8px 0;
 }
 .cites blockquote p {
   margin: 6px 0 0;
   font-size: 13px;
-  color: var(--ink2, #334);
+  color: var(--ink2);
   white-space: pre-wrap;
 }
 .note-list {
@@ -615,7 +910,7 @@ watch(
   margin-top: 8px;
   font-size: 12px;
 }
-.err { color: #b42318; margin: 8px 0 0; }
+.err { color: var(--danger); margin: 8px 0 0; }
 .rel { padding: 12px 14px; }
 .rel b {
   display: block;
@@ -631,9 +926,23 @@ watch(
 @media (max-width: 900px) {
   .back { margin-bottom: 10px; }
   .lesson-head h1 { font-size: 26px; letter-spacing: -0.8px; }
+  .reader-body { padding: 20px 20px 28px; }
 }
 @media (max-width: 680px) {
   .related-grid { grid-template-columns: minmax(0, 1fr); }
   .lesson-head h1 { font-size: 23px; }
+  .reader-body { margin-top: 8px; padding: 16px 14px 24px; border-radius: 14px; }
+  .crumb { font-size: 12px; }
+  .cp-modal { padding: 12px; }
+  .cp-dialog { max-height: 88vh; }
+  .cp-dialog-head { padding: 16px 16px 12px; }
+  .cp-dialog-body { padding: 14px 16px 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cp-panel-enter-active,
+  .cp-panel-leave-active,
+  .cp-panel-enter-active .cp-dialog,
+  .cp-panel-leave-active .cp-dialog { transition: none; }
 }
 </style>

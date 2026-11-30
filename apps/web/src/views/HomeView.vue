@@ -39,8 +39,23 @@
           </div>
         </div>
 
-        <div class="visual">
-          <IridescenceCanvas variant="hero" />
+        <div class="visual" :class="{ 'visual--mono': theme.isDark }">
+          <BalatroCanvas
+            v-if="theme.isDark"
+            class="visual__mono"
+            color1="#141418"
+            color2="#f4f4f6"
+            color3="#000000"
+            :contrast="3.4"
+            :lighting="0.32"
+            :swirl="0.3"
+            :speed="0.7"
+            :scale="1.15"
+            :detail="5"
+            :pixel-size="1"
+            :mouse-strength="1.1"
+          />
+          <IridescenceCanvas v-else variant="hero" />
           <div class="float float--quote">
             <blockquote class="quote">
               <p>{{ dailyQuote.quote.text }}</p>
@@ -127,8 +142,8 @@
           <div class="top">
             <span class="lg">
               <img
-                :src="iconSrc(course.categoryCode)"
-                :alt="course.categoryName || '课程'"
+                :src="courseIconSrc(course.slug, course.categoryCode)"
+                :alt="course.title"
                 width="24"
                 height="24"
                 loading="lazy"
@@ -137,7 +152,7 @@
             </span>
             <div class="ttl">
               <h3>{{ course.title }}</h3>
-              <div class="src mono">{{ course.slug }}</div>
+              <div class="src">{{ course.slug }}</div>
             </div>
             <button
               type="button"
@@ -187,7 +202,22 @@
     <!-- ⑤ CTA -->
     <section class="wrap">
       <div class="cta">
-        <IridescenceCanvas variant="cta" />
+        <BalatroCanvas
+          v-if="theme.isDark"
+          class="cta__mono"
+          color1="#141418"
+          color2="#f4f4f6"
+          color3="#000000"
+          :contrast="3.2"
+          :lighting="0.3"
+          :swirl="0.26"
+          :speed="0.55"
+          :scale="1.05"
+          :detail="5"
+          :pixel-size="1"
+          :mouse-strength="0.9"
+        />
+        <IridescenceCanvas v-else variant="cta" />
         <div class="veil" aria-hidden="true" />
         <div class="cta-inner">
           <h2>把今天学到的那一步<br />立刻练成手感</h2>
@@ -215,12 +245,15 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import HomeFooter from '../components/home/HomeFooter.vue'
+import BalatroCanvas from '../components/home/BalatroCanvas.vue'
 import IridescenceCanvas from '../components/home/IridescenceCanvas.vue'
 import { fetchCategories, type Category, type CourseCard } from '../api/content'
 import { http } from '../api/http'
 import { useFavoritesStore } from '../stores/favorites'
+import { useThemeStore } from '../stores/theme'
 import { dailyQuoteMeta } from '../data/dailyQuotes'
 import { categoryIconSrc } from '../utils/categoryIcons'
+import { courseIconSrc } from '../utils/courseIcons'
 
 interface ProblemBrief {
   id: number
@@ -254,6 +287,8 @@ const keyword = ref('')
 const searchInput = ref<HTMLInputElement | null>(null)
 const pendingSlug = ref('')
 const favorites = useFavoritesStore()
+/* 深色皮肤下虹彩面板换成黑白流体（Balatro 着色器），浅色主题保持原样 */
+const theme = useThemeStore()
 
 /* —— 数字：全部走同一条格式化路径，缺失统一显示 — —— */
 function numText(value: number | null): string {
@@ -489,10 +524,6 @@ onMounted(async () => {
   margin: 0 auto;
   padding: 0 24px;
 }
-.hp .mono {
-  font-family: var(--hp-mono);
-  font-variant-numeric: tabular-nums;
-}
 .hp .empty {
   margin: 0;
   padding: 20px 0;
@@ -616,8 +647,8 @@ onMounted(async () => {
   transition: border-color 180ms ease, box-shadow 180ms ease;
 }
 .hp .search:focus-within {
-  border-color: #c3cdf5;
-  box-shadow: 0 0 0 4px rgba(22, 119, 255, 0.12), 0 14px 30px -20px rgba(16, 20, 30, 0.3);
+  border-color: var(--focus-border);
+  box-shadow: 0 0 0 4px var(--focus-ring), 0 14px 30px -20px rgba(16, 20, 30, 0.3);
 }
 .hp .search input {
   flex: 1;
@@ -648,15 +679,15 @@ onMounted(async () => {
   padding: 0 16px;
   border: 0;
   border-radius: 9px;
-  background: var(--hp-ink);
-  color: #fff;
+  background: var(--solid-bg);
+  color: var(--solid-ink);
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
   transition: background 140ms ease;
 }
 .hp .search .go:hover {
-  background: #22262f;
+  background: var(--solid-bg-hover);
 }
 
 .hp .hot {
@@ -696,6 +727,12 @@ onMounted(async () => {
   background: var(--hp-card);
   box-shadow: 0 1px 2px rgba(16, 20, 30, 0.05), 0 30px 60px -34px rgba(48, 40, 110, 0.42);
 }
+/* 黑白流体铺满面板：绝对定位后由 ::before / ::after 两层叠加收边 */
+.hp .visual__mono {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
 .hp .visual::before {
   content: "";
   position: absolute;
@@ -720,9 +757,9 @@ onMounted(async () => {
   bottom: 16px;
   z-index: 2;
   padding: 16px 18px;
-  border: 1px solid rgba(255, 255, 255, 0.72);
+  border: 1px solid var(--glass-border);
   border-radius: 16px;
-  background: rgba(255, 255, 255, 0.82);
+  background: var(--glass-bg);
   backdrop-filter: blur(20px) saturate(120%);
   box-shadow: 0 14px 32px -20px rgba(20, 22, 40, 0.5);
 }
@@ -869,11 +906,11 @@ onMounted(async () => {
 }
 .hp .wall::before {
   left: 0;
-  background: linear-gradient(90deg, var(--hp-bg) 0%, rgba(251, 251, 253, 0) 100%);
+  background: linear-gradient(90deg, var(--hp-bg) 0%, transparent 100%);
 }
 .hp .wall::after {
   right: 0;
-  background: linear-gradient(270deg, var(--hp-bg) 0%, rgba(251, 251, 253, 0) 100%);
+  background: linear-gradient(270deg, var(--hp-bg) 0%, transparent 100%);
 }
 .hp .marquee {
   display: flex;
@@ -915,16 +952,16 @@ onMounted(async () => {
   margin-right: 14px;
   border: 1px solid var(--hp-line);
   border-radius: 999px;
-  background: #fff;
+  background: var(--hp-card);
   color: var(--hp-ink2);
   font-size: 14px;
   font-weight: 500;
   white-space: nowrap;
   text-decoration: none;
-  transition: border-color 160ms ease, box-shadow 160ms ease, color 160ms ease;
+  transition: background 160ms ease, border-color 160ms ease, box-shadow 160ms ease, color 160ms ease;
 }
 .hp .pill:hover {
-  border-color: #cfd4de;
+  border-color: var(--ghost-border-hover);
   color: var(--hp-ink);
   box-shadow: 0 2px 8px -4px rgba(16, 20, 30, 0.25);
 }
@@ -949,8 +986,8 @@ onMounted(async () => {
   gap: 10px;
   padding: 0 14px;
   border-style: dashed;
-  border-color: #ebeef4;
-  background: #fcfcfe;
+  border-color: var(--hp-line);
+  background: var(--surface-soft);
   pointer-events: none;
 }
 .hp .ghost-sq {
@@ -958,13 +995,13 @@ onMounted(async () => {
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: #f1f3f8;
+  background: var(--surface-chip);
 }
 .hp .ghost-bar {
   width: 46px;
   height: 9px;
   border-radius: 5px;
-  background: #f1f3f8;
+  background: var(--surface-chip);
 }
 @media (prefers-reduced-motion: reduce) {
   .hp .track {
@@ -1007,7 +1044,7 @@ onMounted(async () => {
   flex: 0 0 auto;
   width: 40px;
   height: 40px;
-  border: 1px solid #eef0f5;
+  border: 1px solid var(--hp-line);
   border-radius: 11px;
   background: var(--surface-soft);
 }
@@ -1048,7 +1085,7 @@ onMounted(async () => {
   border: 0;
   border-radius: 7px;
   background: transparent;
-  color: #c4c9d2;
+  color: var(--hp-faint);
   cursor: pointer;
   transition: color 140ms ease, background 140ms ease;
 }
@@ -1087,7 +1124,7 @@ onMounted(async () => {
   padding: 0 9px;
   border: 1px solid transparent;
   border-radius: 999px;
-  background: #f4f5f9;
+  background: var(--surface-chip);
   font-family: var(--hp-sans);
   font-size: 11.5px;
   font-weight: 500;
@@ -1097,8 +1134,8 @@ onMounted(async () => {
   white-space: nowrap;
 }
 .hp .tag--lv {
-  border-color: #e9ebf2;
-  background: #fff;
+  border-color: var(--hp-line);
+  background: transparent;
   color: var(--hp-muted);
 }
 .hp .meta {
@@ -1133,10 +1170,10 @@ onMounted(async () => {
   width: 3px;
   height: 9px;
   border-radius: 1px;
-  background: #e5e7ec;
+  background: var(--hp-line);
 }
 .hp .lvl i.on {
-  background: #a9b0bd;
+  background: var(--hp-faint);
 }
 .hp .stretch {
   position: absolute;
@@ -1171,6 +1208,16 @@ onMounted(async () => {
   pointer-events: none;
   background: radial-gradient(120% 100% at 0% 50%, rgba(10, 12, 18, 0.95) 0%, rgba(10, 12, 18, 0) 46%);
 }
+/* CTA 里的黑白流体：铺满整条灯箱，左侧渐隐给文字让位 */
+.hp .cta .cta__mono {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  -webkit-mask-image: linear-gradient(100deg, transparent 8%, rgba(0, 0, 0, 0.34) 44%, #000 76%);
+  mask-image: linear-gradient(100deg, transparent 8%, rgba(0, 0, 0, 0.34) 44%, #000 76%);
+}
 .hp .cta-inner {
   position: relative;
   z-index: 2;
@@ -1197,6 +1244,7 @@ onMounted(async () => {
   flex-wrap: wrap;
   gap: 10px;
 }
+/* CTA 是一条固定深色灯箱，两套主题下都是深底，所以按钮色值固定、不跟主题令牌 */
 .hp .cta .b1 {
   display: inline-flex;
   align-items: center;
@@ -1204,7 +1252,7 @@ onMounted(async () => {
   height: 40px;
   padding: 0 18px;
   border-radius: 10px;
-  background: var(--hp-card);
+  background: #f2f5fb;
   color: #0a0c12;
   font-size: 13.5px;
   font-weight: 600;
@@ -1212,7 +1260,7 @@ onMounted(async () => {
   transition: background 160ms ease;
 }
 .hp .cta .b1:hover {
-  background: var(--surface-chip);
+  background: #ffffff;
   color: #0a0c12;
 }
 .hp .cta .b2 {
@@ -1232,6 +1280,77 @@ onMounted(async () => {
   background: rgba(255, 255, 255, 0.08);
   color: #fff;
 }
+/* ---------------- 深色主题微调 ----------------
+   深空底上把高饱和色块压一档、给暗底补细描边，避免整页只剩一块亮斑 */
+html[data-theme="dark"] .hp .hero h1 .grad {
+  background: linear-gradient(96deg, #9aa6ff 0%, #6fd0e4 46%, #b9a6ff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+html[data-theme="dark"] .hp .visual {
+  box-shadow: 0 30px 60px -34px rgba(0, 0, 0, 0.9), 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+html[data-theme="dark"] .hp .visual::before {
+  background: linear-gradient(148deg, rgba(6, 9, 16, 0.34) 0%, rgba(6, 9, 16, 0.16) 46%, rgba(6, 9, 16, 0.32) 100%);
+}
+/* 虹彩画布本身也压一档：深空底上纯亮色面会像贴了块灯片 */
+html[data-theme="dark"] .hp .visual :deep(.iri) {
+  filter: saturate(0.86) brightness(0.82);
+}
+html[data-theme="dark"] .hp .cta :deep(.iri) {
+  filter: saturate(0.8) brightness(0.72);
+}
+/* 黑白流体面板：只加一层收边暗角让它融进深空，不再整块压亮 */
+html[data-theme="dark"] .hp .visual--mono::before {
+  background:
+    radial-gradient(126% 104% at 50% 40%, rgba(4, 6, 11, 0) 40%, rgba(4, 6, 11, 0.52) 100%),
+    linear-gradient(180deg, rgba(4, 6, 11, 0.08), rgba(4, 6, 11, 0.24));
+}
+html[data-theme="dark"] .hp .visual--mono .float {
+  background: rgba(4, 6, 11, 0.86);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+html[data-theme="dark"] .hp .visual::after {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+html[data-theme="dark"] .hp .card .lg {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+/* MySQL / Jest 这类深色 Logo 在近黑底板上会糊掉，整体提亮一档 */
+html[data-theme="dark"] .hp .card .lg img {
+  filter: brightness(1.2) saturate(1.05);
+}
+/* MySQL 的海豚是深蓝描边，统一提亮仍偏暗，单独再提一档 */
+html[data-theme="dark"] .hp .card .lg img[src$="/courses/mysql.svg"] {
+  filter: brightness(1.55) saturate(1.1);
+}
+/* 方向墙胶囊不铺底色：深空底上实底会变成一排灰块盖住星场，只留细边与图标 */
+html[data-theme="dark"] .hp .pill,
+html[data-theme="dark"] .hp .pill--ghost {
+  background: transparent;
+}
+html[data-theme="dark"] .hp .pill:hover {
+  background: rgba(255, 255, 255, 0.045);
+  box-shadow: none;
+}
+html[data-theme="dark"] .hp .pill--ghost {
+  border-color: rgba(255, 255, 255, 0.07);
+}
+html[data-theme="dark"] .hp .search {
+  box-shadow: 0 18px 40px -26px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+html[data-theme="dark"] .hp .cta {
+  background: #080c14;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07), 0 30px 60px -40px rgba(0, 0, 0, 0.9);
+}
+/* 黑白流体比虹彩亮得多：左侧压一层实底渐变，保住正文对比度，只让右半边露图案 */
+html[data-theme="dark"] .hp .cta .veil {
+  background:
+    linear-gradient(94deg, #080c14 0%, rgba(8, 12, 20, 0.97) 24%, rgba(8, 12, 20, 0.8) 40%, rgba(8, 12, 20, 0.34) 56%, rgba(8, 12, 20, 0) 72%),
+    radial-gradient(70% 120% at 100% 50%, rgba(8, 12, 20, 0) 46%, rgba(8, 12, 20, 0.4) 100%);
+}
+
 /* ---------------- 响应式 ---------------- */
 @media (max-width: 1180px) {
   .hp .hero-inner {
@@ -1279,6 +1398,17 @@ onMounted(async () => {
   }
   .hp .cta-inner {
     max-width: none;
+  }
+  /* CTA 收到单列后文字占满整卡，右半边没有留白：改为整卡淡纹 + 均匀压暗，正文对比度优先 */
+  html[data-theme="dark"] .hp .cta .cta__mono {
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.6) 62%, transparent 100%);
+    mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.6) 62%, transparent 100%);
+    opacity: 0.72;
+  }
+  html[data-theme="dark"] .hp .cta .veil {
+    background:
+      linear-gradient(180deg, rgba(8, 12, 20, 0.34) 0%, rgba(8, 12, 20, 0.56) 58%, rgba(8, 12, 20, 0.86) 100%),
+      linear-gradient(96deg, rgba(8, 12, 20, 0.5) 0%, rgba(8, 12, 20, 0.22) 52%, rgba(8, 12, 20, 0) 86%);
   }
 }
 @media (max-width: 900px) {
@@ -1330,6 +1460,10 @@ onMounted(async () => {
     width: 100%;
     max-width: 100%;
     height: 200px;
+  }
+  /* 黑白流体在窄屏需要更多纵向空间，否则底部引文卡会盖掉近一半画面 */
+  .hp .visual--mono {
+    height: 236px;
   }
   .hp .lede {
     font-size: 14px;

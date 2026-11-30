@@ -51,7 +51,7 @@
         <article v-for="c in visibleCourses" :key="c.slug" class="panel item">
           <div class="meta">
             <span class="tag">{{ c.categoryName || '课程' }}</span>
-            <span class="mono muted">{{ c.slug }}</span>
+            <span class="muted">{{ c.slug }}</span>
           </div>
           <h2>{{ c.title }}</h2>
           <p class="desc">{{ c.summary || '暂无简介' }}</p>

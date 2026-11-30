@@ -34,13 +34,25 @@
   --surface-muted: #fcfcfe;
   --surface-soft: #f6f7fa;
   --surface-chip: #f3f4f8;
-  --btn-solid-hover: #22262f;
   --ghost-hover: #fafbfc;
   --ghost-border-hover: #d4d8e1;
   --link-hover-border: #d8dce6;
   --focus-border: #c3cdf5;
   --focus-ring: rgba(22, 119, 255, 0.1);
   --on-ink: #ffffff;
+
+  /* —— 语义控件令牌 ——
+     实底按钮 / 选中态在浅色主题里都用墨色实底，
+     深色主题另行覆盖（近白实底在深空背景上会形成刺眼白块）。 */
+  --solid-bg: var(--ink);
+  --solid-bg-hover: #22262f;
+  --solid-ink: var(--on-ink);
+  --solid-border: var(--ink);
+  --select-bg: var(--ink);
+  --select-ink: var(--on-ink);
+  --select-border: transparent;
+  --glass-bg: rgba(255, 255, 255, 0.82);
+  --glass-border: rgba(255, 255, 255, 0.72);
   --notice-err-bg: #fef7f6;
   --notice-err-bar: #e0857c;
   --notice-warn-bg: #fdf9f0;
@@ -70,19 +82,20 @@
 }
 
 html[data-theme="dark"] {
-  --bg: #12141a;
-  --bg-elevated: #1a1d26;
-  --ink: #e8eaef;
-  --ink2: #b8bfcc;
-  --muted: #8b929f;
-  --faint: #6d7482;
-  --line: #2c313c;
-  --line-soft: #22262f;
-  --panel: #1a1d26;
-  --brand: #3b8bff;
-  --brand-ink: #6aa1ff;
-  --brand-deep: #6aa1ff;
-  --brand-soft: #1a2740;
+  /* 深空底色：冷调近黑，配合 GalaxyBackdrop 的星场 */
+  --bg: #04060b;
+  --bg-elevated: #070b12;
+  --ink: #eef1f8;
+  --ink2: #bcc4d3;
+  --muted: #8892a6;
+  --faint: #667085;
+  --line: rgba(255, 255, 255, 0.08);
+  --line-soft: rgba(255, 255, 255, 0.045);
+  --panel: #0a0f18;
+  --brand: #6b86f5;
+  --brand-ink: #93a8ff;
+  --brand-deep: #93a8ff;
+  --brand-soft: rgba(107, 134, 245, 0.14);
   --warn: #d4a017;
   --danger: #e06b63;
   --ok: #3cb87a;
@@ -90,31 +103,42 @@ html[data-theme="dark"] {
   --cyan: #4db8c9;
   --rose: #e88eab;
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-md: 0 16px 32px -18px rgba(0, 0, 0, 0.7);
-  --shadow-lg: 0 30px 60px -36px rgba(0, 0, 0, 0.6);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.42);
+  --shadow-md: 0 16px 32px -18px rgba(0, 0, 0, 0.75);
+  --shadow-lg: 0 30px 60px -36px rgba(0, 0, 0, 0.7);
 
-  --surface-input: #151820;
-  --surface-muted: #1c2029;
-  --surface-soft: #1e232d;
-  --surface-chip: #242936;
-  --btn-solid-hover: #f0f2f6;
-  --ghost-hover: #22262f;
-  --ghost-border-hover: #3a4150;
-  --link-hover-border: #3a4150;
-  --focus-border: #3a5080;
-  --focus-ring: rgba(59, 139, 255, 0.22);
-  --on-ink: #12141a;
-  --notice-err-bg: #2a1c1c;
+  --surface-input: #0c1119;
+  --surface-muted: #0e141d;
+  --surface-soft: #111823;
+  --surface-chip: #151d29;
+  --ghost-hover: #10151e;
+  --ghost-border-hover: #2a3344;
+  --link-hover-border: #2a3344;
+  --focus-border: #35456b;
+  --focus-ring: rgba(107, 134, 245, 0.22);
+  --on-ink: #05070d;
+  --notice-err-bg: #1d1214;
   --notice-err-bar: #e06b63;
-  --notice-warn-bg: #2a2418;
+  --notice-warn-bg: #1e180f;
   --notice-warn-bar: #d4a017;
-  --notice-info-bg: #1a2233;
+  --notice-info-bg: #0d1520;
   --notice-info-bar: #6a8fd4;
-  --tag-blue-bg: #1a2740;
-  --tag-blue-border: #2a3f66;
-  --tip-bg: #1a2233;
-  --warn-soft-bg: #2a2418;
+  --tag-blue-bg: #101a2e;
+  --tag-blue-border: #1e2f4d;
+  --tip-bg: #0d1520;
+  --warn-soft-bg: #1e180f;
+
+  /* 实底控件：深空里改用靛蓝实底 + 细亮边，替代近白实块（白块在近黑底上过曝） */
+  --solid-bg: #4e63d8;
+  --solid-bg-hover: #5d73e8;
+  --solid-ink: #ffffff;
+  --solid-border: #6479e9;
+  /* 选中态：半透明白，安静地压在深空上，不抢正文 */
+  --select-bg: rgba(255, 255, 255, 0.075);
+  --select-ink: var(--ink);
+  --select-border: rgba(255, 255, 255, 0.1);
+  --glass-bg: rgba(9, 14, 23, 0.78);
+  --glass-border: rgba(255, 255, 255, 0.12);
 
   color-scheme: dark;
 }
@@ -129,6 +153,73 @@ body {
   line-height: 1.6;
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
+}
+
+/* —— 深色主题 = 深空 + 星场 ——
+   星场由 GalaxyBackdrop 画在视口最底层（body 直属、z-index 0），
+   这里补一层极淡的星云渐变做纵深，并把 #app 抬到星场之上，正文才不会被盖住。 */
+html[data-theme="dark"] body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(1100px 620px at 50% -12%, rgba(107, 134, 245, 0.10), transparent 62%),
+    radial-gradient(820px 520px at 96% 2%, rgba(143, 212, 255, 0.055), transparent 60%);
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+html[data-theme="dark"] #app {
+  position: relative;
+  z-index: 1;
+}
+/* 顶栏/二级导航做成毛玻璃，让星场从底下透出来（贴壁纸时另有规则覆盖） */
+html[data-theme="dark"] .topbar,
+html[data-theme="dark"] .subnav {
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+}
+
+/* 首页原本用 .hp 铺了一层实底，会把星场整块挡住；深色下交给 body 兜底 */
+html[data-theme="dark"] .hp { background: transparent; }
+
+/* —— 深色层次微调 ——
+   近黑底上纯色面板会显得"贴纸"，加一层极淡的顶部受光模拟环境光；
+   hover 描边用半透明白，替代浅色主题里的灰色描边（深色下灰边几乎不可见）。 */
+html[data-theme="dark"] .panel,
+html[data-theme="dark"] .auth-card,
+html[data-theme="dark"] .row-item {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.026), rgba(255, 255, 255, 0) 110px);
+}
+html[data-theme="dark"] .is-link:hover {
+  box-shadow: var(--shadow-md), 0 0 0 1px rgba(255, 255, 255, 0.07);
+}
+html[data-theme="dark"] .auth-card {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.035), var(--shadow-lg);
+}
+html[data-theme="dark"] .table th { color: var(--muted); }
+html[data-theme="dark"] .code-block { border-color: rgba(255, 255, 255, 0.09); }
+
+/* —— 深色主题：卡片玻璃化（全透明）——
+   星场是纵向铺开的，整块实底卡片会把画面切成一个个方块；这里把卡片底色彻底去掉，
+   只靠「毛玻璃模糊 + 一圈细亮边 + 顶部一道受光」立起体积，卡片像悬在星空上的玻璃片。
+   适用范围：卡片网格里的独立卡片；编辑器、课时正文、弹窗、表格这些承载正文的容器仍保持不透明面板，
+   避免星点透到正文下面影响阅读。
+   注意：① 底色必须真透明（background-color: transparent + background-image: none），
+   不要用半透明白去凑「玻璃感」，深色下会整体发灰；② 边框比 --line 略亮一点，否则透明卡片只剩模糊、看不到边界；
+   ③ 不要写 box-shadow，组件自身的 hover 阴影会被这里的规则整条覆盖掉。 */
+html[data-theme="dark"] :is(.course-card, .pcard, .path-card, .post, .mcard, .rec, .rel),
+html[data-theme="dark"] .hp .card {
+  background-color: transparent;
+  background-image: none;
+  -webkit-backdrop-filter: blur(12px) saturate(1.2);
+  backdrop-filter: blur(12px) saturate(1.2);
+  border-color: rgba(255, 255, 255, 0.11);
+  border-top-color: rgba(255, 255, 255, 0.19);
+}
+/* 悬停：边框提亮 + 极淡的一层白，作为可点击的反馈（静止态仍保持全透明） */
+html[data-theme="dark"] :is(.course-card, .pcard, .path-card, .post, .mcard, .rec, .rel):hover,
+html[data-theme="dark"] .hp .card:hover {
+  border-color: rgba(255, 255, 255, 0.22);
+  background-color: rgba(255, 255, 255, 0.035);
 }
 
 /* 自定义 / 官方壁纸：底图 + 半透明遮罩，保证正文可读 */
@@ -187,24 +278,35 @@ main { flex: 1; }
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.5rem;
   font-weight: 700;
-  font-size: 1.2rem;
+  font-size: 1.15rem;
+  line-height: 1;
   color: var(--ink);
   text-decoration: none;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
 }
 .brand:hover { color: var(--ink); }
 .brand .logo-mark {
-  width: 28px; height: 28px; flex: none; display: block;
-  border-radius: 6px;
+  width: 26px; height: 26px; flex: none; display: block;
+  border-radius: 7px;
+  /* 图标自带深色底，深色主题下会和页面底融成一片，靠一圈极淡描边把边界立住 */
+  box-shadow: 0 0 0 1px var(--line);
+}
+html[data-theme="dark"] .brand .logo-mark {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.11);
 }
 .brand .ver {
   font-family: var(--font-mono);
-  font-size: 0.68rem; font-weight: 500; color: var(--muted);
-  border: 1px solid var(--line); background: var(--surface-input);
-  border-radius: 999px; padding: 0.08rem 0.45rem;
+  font-size: 0.66rem; font-weight: 500; line-height: 1;
+  letter-spacing: 0;
+  color: var(--muted);
+  background: var(--surface-muted);
+  border: 1px solid var(--line-soft);
+  border-radius: 999px; padding: 0.22rem 0.42rem;
+  transition: color 160ms var(--ease), border-color 160ms var(--ease);
 }
+.brand:hover .ver { color: var(--ink2); border-color: var(--line); }
 .top-search {
   max-width: 520px; width: 100%; margin: 0 auto;
   display: flex; align-items: center; gap: 0.35rem;
@@ -235,7 +337,7 @@ main { flex: 1; }
   transition: background 160ms var(--ease), color 160ms var(--ease);
 }
 .top-search__go:hover { background: var(--line-soft); color: var(--ink); }
-.top-search__go:active { background: #e9ecf3; }
+.top-search__go:active { background: var(--surface-soft); }
 .top-search__go:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 .top-search__go svg { display: block; }
 .top-actions { display: flex; align-items: center; gap: 0.5rem; }
@@ -259,8 +361,8 @@ a.avatar { text-decoration: none; }
 .icon-btn:hover { background: var(--line-soft); color: var(--ink); }
 .avatar {
   width: 30px; height: 30px; border-radius: 50%;
-  background: var(--ink);
-  color: var(--on-ink); font-size: 0.72rem; font-weight: 700;
+  background: var(--solid-bg);
+  color: var(--solid-ink); font-size: 0.72rem; font-weight: 700;
   display: grid; place-items: center;
 }
 
@@ -285,7 +387,8 @@ a.avatar { text-decoration: none; }
   color: var(--ink); background: var(--line-soft);
 }
 .subnav a.router-link-active, .subnav a.active, .subnav button.active, .subnav .nav-pill.active {
-  color: var(--on-ink); background: var(--ink);
+  color: var(--select-ink); background: var(--select-bg);
+  box-shadow: inset 0 0 0 1px var(--select-border);
 }
 
 /* —— 通用文本 —— */
@@ -455,10 +558,10 @@ a.avatar { text-decoration: none; }
   gap: 7px;
   height: var(--btn-h);
   padding: 0 16px;
-  border: 1px solid var(--ink);
+  border: 1px solid var(--solid-border);
   border-radius: var(--radius-sm);
-  background: var(--ink);
-  color: var(--on-ink);
+  background: var(--solid-bg);
+  color: var(--solid-ink);
   font-size: 13px;
   font-weight: 600;
   line-height: 1;
@@ -472,7 +575,7 @@ a.avatar { text-decoration: none; }
     color 180ms var(--ease),
     transform 180ms var(--ease);
 }
-.btn:hover { background: var(--btn-solid-hover); border-color: var(--btn-solid-hover); color: var(--on-ink); }
+.btn:hover { background: var(--solid-bg-hover); border-color: var(--solid-bg-hover); color: var(--solid-ink); }
 .btn:active { transform: translateY(1px); }
 .btn:disabled,
 .btn[disabled] {
@@ -489,7 +592,7 @@ a.avatar { text-decoration: none; }
 .btn.sm { --btn-h: 30px; padding: 0 12px; font-size: 12.5px; border-radius: 8px; }
 .btn.lg { --btn-h: 42px; padding: 0 20px; font-size: 13.5px; border-radius: 10px; }
 .btn.block { width: 100%; }
-.btn.on { border-color: var(--ink); background: var(--ink); color: var(--on-ink); }
+.btn.on { border-color: var(--solid-border); background: var(--solid-bg); color: var(--solid-ink); }
 /* 顶栏动作区与全局同语汇，唯一差别是 32px 高 */
 .top-actions .btn { --btn-h: 32px; padding: 0 14px; }
 
@@ -503,7 +606,7 @@ a.avatar { text-decoration: none; }
   letter-spacing: 0;
   transition: background-color 160ms var(--ease);
 }
-.top-actions .top-register:hover { background: #161a22; }
+.top-actions .top-register:hover { background: var(--surface-soft); }
 
 /* —— 表单 —— */
 .input, .select, .textarea {
@@ -520,16 +623,12 @@ a.avatar { text-decoration: none; }
 .input::placeholder, .textarea::placeholder { color: var(--faint); }
 .input:focus, .select:focus, .textarea:focus {
   outline: none;
-  border-color: #c3cdf5;
-  box-shadow: 0 0 0 4px rgba(22, 119, 255, 0.12);
+  border-color: var(--focus-border);
+  box-shadow: 0 0 0 4px var(--focus-ring);
 }
-.select {
-  appearance: none;
-  padding-right: 30px;
-  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236a7180' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 11px center;
-}
+/* 下拉框统一用 components/AppSelect.vue（自绘触发器 + 弹层）。
+   原生 <select> 的展开列表由系统渲染，圆角/间距/选中条都改不了，所以不再使用；
+   上面 .input / .select / .textarea 的共用几何只作原生兜底。 */
 .textarea, textarea.input {
   height: auto;
   min-height: 120px;
@@ -552,7 +651,7 @@ a.avatar { text-decoration: none; }
   border: 1px solid var(--line);
   border-radius: 5px;
   background: var(--surface-muted);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 10.5px;
   font-weight: 400;
   color: var(--ink2);
@@ -656,8 +755,13 @@ a.avatar { text-decoration: none; }
   transition: background 160ms var(--ease), color 160ms var(--ease);
 }
 .sidebar a:hover, .sidebar button.nav-item:hover { background: var(--line-soft); color: var(--ink); }
-.sidebar a.active, .sidebar button.nav-item.active { background: var(--ink); color: var(--on-ink); }
-.sidebar a.active:hover, .sidebar button.nav-item.active:hover { background: var(--ink); color: var(--on-ink); }
+.sidebar a.active, .sidebar button.nav-item.active {
+  background: var(--select-bg); color: var(--select-ink);
+  box-shadow: inset 0 0 0 1px var(--select-border);
+}
+.sidebar a.active:hover, .sidebar button.nav-item.active:hover {
+  background: var(--select-bg); color: var(--select-ink);
+}
 .content-area { padding: 32px 0 56px 32px; min-width: 0; }
 .drawer-toggle { display: none; }
 
@@ -703,8 +807,9 @@ a.avatar { text-decoration: none; }
   margin: auto -17px 0;
   padding: 10px 17px;
   border-top: 1px solid var(--line-soft);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
 .course-card .foot .st { color: var(--ink2); font-weight: 500; }
@@ -728,7 +833,7 @@ a.avatar { text-decoration: none; }
 .prose { font-size: 14.5px; line-height: 1.85; color: var(--ink2); }
 .prose p { margin: 0 0 1.05em; max-width: var(--read-width); }
 .prose h2, .prose h3 { color: var(--ink); letter-spacing: -0.4px; }
-.prose a { color: var(--brand-ink); text-decoration: underline; text-decoration-color: rgba(9, 88, 217, 0.28); text-underline-offset: 2px; }
+.prose a { color: var(--brand-ink); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--brand-ink) 35%, transparent); text-underline-offset: 2px; }
 .prose a:hover { color: var(--brand); }
 .prose .tip {
   border: 1px solid var(--line);
@@ -741,6 +846,8 @@ a.avatar { text-decoration: none; }
 }
 .prose .tip strong { display: block; margin-bottom: 2px; color: var(--ink); }
 .prose table { width: 100%; border-collapse: collapse; margin: 1.2em 0; font-size: 13px; }
+.prose .table-wrap { margin: 1.2em 0; overflow-x: auto; max-width: 100%; }
+.prose .table-wrap table { margin: 0; }
 .prose table th, .prose table td { border-bottom: 1px solid var(--line); padding: 9px 12px; text-align: left; }
 .prose table th { font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--faint); font-weight: 600; }
 .code-block {
@@ -772,8 +879,8 @@ a.avatar { text-decoration: none; }
   color: #e6eaf1;
 }
 .pager { display: flex; gap: 10px; margin-top: 28px; flex-wrap: wrap; align-items: center; }
-.lesson-item.current { background: var(--ink); color: var(--on-ink); }
-.lesson-item.current:hover { background: var(--ink); color: var(--on-ink); }
+.lesson-item.current { background: var(--select-bg); color: var(--select-ink); }
+.lesson-item.current:hover { background: var(--select-bg); color: var(--select-ink); }
 .lesson-item.done::after { content: "✓"; margin-left: auto; color: var(--ok); font-size: 11px; }
 .lesson-item.current.done::after { color: #6fe0a8; }
 
@@ -851,8 +958,16 @@ a.avatar { text-decoration: none; }
   .page-actions { width: 100%; }
   .section-head h2 { font-size: 16.5px; }
   .course-grid { grid-template-columns: minmax(0, 1fr); }
+  /* 窄屏表格：单行塞不下时横向滚动，避免单元格逐字竖排 */
+  .prose .table-wrap table { min-width: 460px; }
   .btn { --btn-h: 38px; }
   .btn.sm { --btn-h: 30px; }
+  /* 窄屏表单控件：38px 与按钮同高，16px 字号避免 iOS 聚焦时整页缩放 */
+  .input,
+  .select,
+  .textarea { font-size: 16px; }
+  .input, .select { height: 38px; }
+  .select { padding-right: 36px; background-size: 13px 13px; }
   .auth-page { padding: 36px 16px 56px; }
 
   /* 窄屏顶栏：隐藏装饰入口，保留主题切换、搜索与登录 */

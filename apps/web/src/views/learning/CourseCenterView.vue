@@ -40,12 +40,13 @@
             :aria-pressed="onlyFavs"
             @click="onlyFavs = !onlyFavs"
           >{{ onlyFavs ? '显示全部' : '仅看收藏' }}</button>
-          <select class="select" v-model="difficulty" aria-label="按难度筛选" @change="syncLearnQuery">
-            <option value="">全部难度</option>
-            <option value="BEGINNER">入门</option>
-            <option value="INTERMEDIATE">进阶</option>
-            <option value="ADVANCED">进阶加深</option>
-          </select>
+          <AppSelect
+            v-model="difficulty"
+            class="diff-select"
+            :options="difficultyOptions"
+            aria-label="按难度筛选"
+            @change="syncLearnQuery"
+          />
           <div class="head-search">
             <input
               v-model="keyword"
@@ -79,8 +80,8 @@
           <div class="ctop">
             <span class="icbox">
               <img
-                :src="iconSrc(course.categoryCode)"
-                :alt="course.categoryName || '课程'"
+                :src="courseIconSrc(course.slug, course.categoryCode)"
+                :alt="course.title"
                 width="24"
                 height="24"
                 loading="lazy"
@@ -102,7 +103,7 @@
           </div>
 
           <h3>{{ course.title }}</h3>
-          <p class="slug mono">{{ course.slug }}</p>
+          <p class="slug">{{ course.slug }}</p>
           <p class="desc">{{ course.summary || '暂无简介，进入课程查看章节正文与代码示例。' }}</p>
 
           <div class="foot">
@@ -121,13 +122,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import AppIcon from '../../components/AppIcon.vue'
+import AppSelect from '../../components/AppSelect.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { fetchCategories, fetchCourses, type Category, type CourseCard } from '../../api/content'
 import { http } from '../../api/http'
 import { useFavoritesStore } from '../../stores/favorites'
-import { categoryIconSrc } from '../../utils/categoryIcons'
+import { courseIconSrc } from '../../utils/courseIcons'
 
-const iconSrc = categoryIconSrc
 const router = useRouter()
 const route = useRoute()
 const categories = ref<Category[]>([])
@@ -136,6 +137,12 @@ const courses = ref<CourseCard[]>([])
 const category = ref(typeof route.query.category === 'string' ? route.query.category : 'all')
 const keyword = ref(typeof route.query.q === 'string' ? route.query.q : '')
 const difficulty = ref(typeof route.query.difficulty === 'string' ? route.query.difficulty : '')
+const difficultyOptions = [
+  { value: '', label: '全部难度' },
+  { value: 'BEGINNER', label: '入门' },
+  { value: 'INTERMEDIATE', label: '进阶' },
+  { value: 'ADVANCED', label: '进阶加深' },
+]
 const loading = ref(false)
 const error = ref('')
 const drawerOpen = ref(false)
@@ -259,14 +266,17 @@ watch(
 
 <style scoped>
 .content-area .page-head { margin-bottom: 22px; }
+/* 下拉框在工具栏里按内容取宽，否则共享的 width:100% 会让它单独占满一行 */
+.content-area .page-actions .diff-select { width: auto; min-width: 148px; }
 
 .nav-n {
   margin-left: auto;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 11px;
+  font-variant-numeric: tabular-nums;
   color: var(--faint);
 }
-.sidebar button.nav-item.active .nav-n { color: rgba(255, 255, 255, 0.55); }
+.sidebar button.nav-item.active .nav-n { color: var(--muted); }
 
 .head-search { display: flex; align-items: center; gap: 8px; }
 .head-search .input { width: 220px; }
@@ -324,11 +334,23 @@ watch(
   flex: 0 0 auto;
   width: 40px;
   height: 40px;
-  border: 1px solid #eef0f5;
+  border: 1px solid var(--line);
   border-radius: 11px;
   background: var(--surface-soft);
 }
 .icbox img { width: 22px; height: 22px; object-fit: contain; display: block; }
+/* 深色底板上给 Logo 一点浅色承载：MySQL / Jest 这类深色标识否则会糊成一团 */
+html[data-theme="dark"] .icbox {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+html[data-theme="dark"] .icbox img {
+  filter: brightness(1.2) saturate(1.05);
+}
+/* MySQL 的海豚是深蓝描边，统一提亮仍偏暗，单独再提一档 */
+html[data-theme="dark"] .icbox img[src$="/courses/mysql.svg"] {
+  filter: brightness(1.55) saturate(1.1);
+}
 
 .course-card h3 { margin-bottom: 3px; }
 .course-card .slug {
@@ -355,5 +377,7 @@ watch(
 }
 @media (max-width: 680px) {
   .head-search { width: 100%; }
+  /* 窄屏还原整行：下拉与搜索各自独占一行，更好点按 */
+  .content-area .page-actions .diff-select { width: 100%; }
 }
 </style>

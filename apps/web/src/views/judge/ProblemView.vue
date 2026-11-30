@@ -62,9 +62,13 @@
       <section class="block">
         <div class="editor-card panel">
           <div class="runbar">
-            <select class="select lang" v-model="language" aria-label="编程语言" @change="onLanguageChange">
-              <option v-for="l in languages" :key="l.id" :value="l.id">{{ l.label }} · {{ l.runtime }}</option>
-            </select>
+            <AppSelect
+              v-model="language"
+              class="lang"
+              :options="languageOptions"
+              aria-label="编程语言"
+              @change="onLanguageChange"
+            />
             <button class="btn ghost" type="button" @click="resetTemplate">重置模板</button>
             <span v-if="!auth.token" class="hint">登录后可提交</span>
             <button class="btn submit" :disabled="submitting || !auth.token" @click="submit">
@@ -161,6 +165,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import AppIcon from '../../components/AppIcon.vue'
+import AppSelect from '../../components/AppSelect.vue'
 import { useRoute, useRouter } from 'vue-router'
 import type * as Monaco from 'monaco-editor'
 import type { LanguageMeta, ProblemDetail, SubmissionStatus, SubmissionSummary } from '@codepath/api'
@@ -215,6 +220,10 @@ const languages = ref<LanguageMeta[]>([
   { id: 'cpp', label: 'C++17', runtime: 'g++ C++17' },
   { id: 'python', label: 'Python 3.11', runtime: 'CPython 3.11' },
 ])
+
+const languageOptions = computed(() =>
+  languages.value.map((l) => ({ value: l.id, label: `${l.label} · ${l.runtime}` })),
+)
 
 function diffLabel(d?: string) {
   return d === 'EASY' ? '简单' : d === 'MEDIUM' ? '中等' : d === 'HARD' ? '困难' : d || '—'
@@ -686,18 +695,18 @@ onUnmounted(() => {
   background: var(--surface-soft, var(--panel));
 }
 .hist .verdict[data-v="AC"] {
-  color: #1b7a4e;
-  border-color: color-mix(in srgb, #1b7a4e 30%, var(--line));
-  background: color-mix(in srgb, #1b7a4e 10%, transparent);
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 30%, var(--line));
+  background: color-mix(in srgb, var(--ok) 10%, transparent);
 }
 .hist .verdict[data-v="WA"],
 .hist .verdict[data-v="RE"],
 .hist .verdict[data-v="CE"],
 .hist .verdict[data-v="TLE"],
 .hist .verdict[data-v="MLE"] {
-  color: #b42318;
-  border-color: color-mix(in srgb, #b42318 28%, var(--line));
-  background: color-mix(in srgb, #b42318 8%, transparent);
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 28%, var(--line));
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
 }
 .hist .time { margin-left: auto; color: var(--faint); }
 
