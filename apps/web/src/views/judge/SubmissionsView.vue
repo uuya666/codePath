@@ -4,7 +4,6 @@
 
     <header class="page-head">
       <div>
-        <span class="eyebrow"><i class="pip" aria-hidden="true" />判题 · 提交记录</span>
         <h1>我的提交</h1>
         <p class="sub">跨题目查看最近判题结果，可回看详情或重练</p>
       </div>
@@ -54,9 +53,21 @@
           </div>
         </article>
       </div>
-      <p v-else class="empty">没有匹配的提交记录</p>
+      <p v-else class="empty">
+        没有匹配的提交记录。
+        <button class="linkish" type="button" @click="setVerdict('all')">查看全部</button>
+        或去
+        <RouterLink to="/problems">题库</RouterLink>
+        。
+      </p>
     </template>
-    <p v-else-if="auth.token && !error" class="empty">还没有提交，去题库练一道吧。</p>
+    <p v-else-if="auth.token && !error" class="empty">
+      还没有提交。
+      <RouterLink to="/problems">去题库</RouterLink>
+      或
+      <RouterLink to="/practice">练习沙箱</RouterLink>
+      先写一段。
+    </p>
   </div>
 </template>
 
@@ -180,6 +191,11 @@ onMounted(load)
   border-color: color-mix(in srgb, var(--brand, #1677ff) 35%, var(--line));
   background: color-mix(in srgb, var(--brand, #1677ff) 10%, transparent);
 }
+.empty a {
+  color: var(--brand);
+  text-decoration: none;
+}
+.empty a:hover { text-decoration: underline; }
 .list { display: grid; gap: 10px; }
 .item { padding: 14px 16px; }
 .top {
@@ -224,4 +240,15 @@ onMounted(load)
 }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.linkish {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  color: var(--brand);
+  font: inherit;
+  cursor: pointer;
+}
+.linkish:hover { text-decoration: underline; }
 </style>

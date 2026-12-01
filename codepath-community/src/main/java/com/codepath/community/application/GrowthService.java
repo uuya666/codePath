@@ -65,12 +65,22 @@ public class GrowthService implements GrowthAwarder {
             LocalDate d = last instanceof LocalDate ld ? ld : LocalDate.parse(String.valueOf(last).substring(0, 10));
             checkedToday = d.equals(LocalDate.now());
         }
+        List<String> checkinDays = jdbcTemplate.query(
+                """
+                SELECT checkin_date FROM user_checkin
+                WHERE user_id=? AND checkin_date >= ?
+                ORDER BY checkin_date
+                """,
+                (rs, i) -> rs.getDate("checkin_date").toLocalDate().toString(),
+                userId,
+                LocalDate.now().minusDays(83));
         return GrowthProfile.builder()
                 .userId(userId)
                 .totalPoints(((Number) g.get("total_points")).intValue())
                 .checkinStreak(((Number) g.get("checkin_streak")).intValue())
                 .lastCheckinDate(last == null ? null : String.valueOf(last).substring(0, 10))
                 .checkedInToday(checkedToday)
+                .checkinDays(checkinDays)
                 .abilities(abilities)
                 .recent(recentLedger(userId, 10))
                 .build();
@@ -366,6 +376,8 @@ public class GrowthService implements GrowthAwarder {
         private int checkinStreak;
         private String lastCheckinDate;
         private boolean checkedInToday;
+        /** 近 12 周已打卡日期（yyyy-MM-dd），供日历热力图 */
+        private List<String> checkinDays;
         private List<AbilityItem> abilities;
         private List<LedgerItem> recent;
     }

@@ -71,7 +71,15 @@
           <span>{{ plugins.busyId === p.id ? '处理中' : (plugins.isEnabled(p.id) ? '已启用' : '启用') }}</span>
         </button>
       </li>
-      <li v-if="!filtered.length" class="pp-empty">没有匹配的插件</li>
+      <li v-if="!filtered.length" class="pp-empty">
+        没有匹配的插件
+        <button
+          v-if="query.trim() || filter !== 'all'"
+          type="button"
+          class="pp-clear"
+          @click="query = ''; filter = 'all'"
+        >清除筛选</button>
+      </li>
     </ul>
   </div>
 </template>
@@ -344,6 +352,23 @@ async function onToggle(id: string) {
   text-align: center;
   color: var(--muted);
   font-size: 13px;
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+}
+.pp-clear {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink2);
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.pp-clear:hover {
+  border-color: var(--link-hover-border, var(--line));
+  color: var(--ink);
 }
 @media (max-width: 520px) {
   .pp-item {

@@ -4,12 +4,16 @@
       <AppIcon name="arrow-left" :size="13" />
       题库
     </RouterLink>
-
+    <p v-if="fromCamp" class="notice notice--info camp-back">
+      正在完成集训营任务。
+      <RouterLink :to="`/camps/${fromCamp}`">返回集训营</RouterLink>
+    </p>
     <p v-if="loading" class="empty">题目加载中…</p>
     <div v-else-if="notFound" class="panel not-found">
       <h1>题目不存在</h1>
       <p class="sub">链接可能无效，或题目尚未发布。</p>
       <RouterLink class="btn ghost" to="/problems">返回题库</RouterLink>
+      <RouterLink class="btn ghost" to="/practice">练习沙箱</RouterLink>
     </div>
     <div v-else-if="error && !problem" class="notice notice--err">
       <div class="row">
@@ -21,13 +25,14 @@
     <template v-else-if="problem">
       <header class="page-head">
         <div>
-          <span class="eyebrow"><i class="pip" aria-hidden="true" />判题 · {{ diffLabel(problem.difficulty) }}</span>
           <h1>{{ problem.title }}</h1>
           <p class="sub mono">
+            <span class="diff-tag" :data-d="problem.difficulty">{{ diffLabel(problem.difficulty) }}</span>
             {{ problem.slug }} · 时间限制 {{ problem.timeLimitMs }}ms · 内存 {{ problem.memoryLimitMb }}MB
           </p>
         </div>
         <div class="page-actions">
+          <RouterLink class="btn ghost" to="/practice">练习沙箱</RouterLink>
           <RouterLink class="btn ghost" to="/submissions">提交记录</RouterLink>
           <button class="btn ghost" type="button" @click="copyLink">
             {{ linkCopied ? '已复制链接' : '复制本页链接' }}
@@ -76,9 +81,25 @@
               type="button"
               @click="formatCode"
             >格式化</button>
+            <div v-if="plugins.isEnabled('tool-snippets') && snippets.length" class="snip">
+              <AppSelect
+                v-model="snippetId"
+                :options="snippetOptions"
+                aria-label="插入代码片段"
+              />
+              <button class="btn ghost" type="button" :disabled="!snippetId" @click="insertSnippet">插入片段</button>
+            </div>
             <span v-if="!auth.token" class="hint">登录后可提交</span>
-            <button class="btn submit" :disabled="submitting || !auth.token" @click="submit">
+            <span v-else-if="dirty" class="hint draft">已存草稿</span>
+            <button
+              class="btn submit"
+              type="button"
+              :disabled="submitting || !auth.token"
+              title="Ctrl/⌘ + Enter"
+              @click="submit"
+            >
               {{ submitting ? '提交中…' : '提交代码' }}
+              <kbd v-if="!submitting && auth.token" class="run-kbd">⌃↵</kbd>
             </button>
           </div>
           <div ref="editorEl" class="monaco-host" />
@@ -118,7 +139,11 @@
               <span class="mono time">{{ h.createdAt }}</span>
             </li>
           </ul>
-          <p v-else class="empty">暂无提交</p>
+          <p v-else class="empty">
+            暂无提交。写好代码后点上方提交，或先去
+            <RouterLink to="/practice">练习沙箱</RouterLink>
+            热身。
+          </p>
         </div>
       </section>
 
@@ -160,6 +185,10 @@
               </button>
               <RouterLink v-if="mistakeAdded" class="btn ghost sm" to="/mistakes">查看错题本 →</RouterLink>
             </div>
+            <div v-if="fromCamp && isAc" class="mistake-act camp-done">
+              <span class="ok-text">本题已通过，可计入集训营进度。</span>
+              <RouterLink class="btn sm" :to="`/camps/${fromCamp}`">返回集训营继续 →</RouterLink>
+            </div>
           </template>
         </div>
       </section>
@@ -181,7 +210,7 @@ import { http } from '../../api/http'
 import { useAuthStore } from '../../stores/auth'
 import { usePluginsStore } from '../../stores/plugins'
 import { useThemeStore } from '../../stores/theme'
-import { formatByLanguage } from '../../lib/editorPlugins'
+import { formatByLanguage, languageSnippets } from '../../lib/editorPlugins'
 
 const route = useRoute()
 const router = useRouter()
@@ -195,7 +224,19 @@ const problem = ref<ProblemDetail | null>(null)
 const loading = ref(false)
 const notFound = ref(false)
 const error = ref('')
+const fromCamp = computed(() =>
+  typeof route.query.fromCamp === 'string' && route.query.fromCamp.trim()
+    ? route.query.fromCamp.trim()
+    : '',
+)
+
+const isAc = computed(() => {
+  if (!status.value || status.value.status !== 'COMPLETED') return false
+  return String(status.value.verdictSummary || '').toUpperCase() === 'AC'
+})
 const LANG_KEY = 'codepath.judge.language'
+const DRAFT_KEY = 'codepath.judge.problemDrafts'
+type DraftBag = { code: string; dirty?: boolean }
 const savedLang = (() => {
   try {
     return localStorage.getItem(LANG_KEY) || 'java'
@@ -204,7 +245,79 @@ const savedLang = (() => {
   }
 })()
 const language = ref(savedLang)
+let lastLang = language.value
 const linkCopied = ref(false)
+const dirty = ref(false)
+
+function draftSlug() {
+  return String(route.params.slug || '')
+}
+
+function loadAllDrafts(): Record<string, Record<string, DraftBag>> {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY)
+    if (!raw) return {}
+    const parsed = JSON.parse(raw)
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+function restoreDraft(slug: string, lang: string): DraftBag | null {
+  if (!slug) return null
+  const d = loadAllDrafts()[slug]?.[lang]
+  if (!d || typeof d.code !== 'string' || !d.code.trim()) return null
+  return { code: d.code, dirty: !!d.dirty }
+}
+
+function persistDraftFor(lang: string) {
+  const slug = draftSlug()
+  if (!slug) return
+  const src = (editor?.getValue() || code.value || '').slice(0, 120_000)
+  if (!src.trim()) return
+  try {
+    const all = loadAllDrafts()
+    const bySlug = { ...(all[slug] || {}) }
+    bySlug[lang] = { code: src, dirty: dirty.value }
+    all[slug] = bySlug
+    /* 最多保留 40 题草稿，避免撑爆 localStorage */
+    const keys = Object.keys(all)
+    if (keys.length > 40) {
+      for (const k of keys.slice(0, keys.length - 40)) delete all[k]
+    }
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(all))
+  } catch {
+    /* ignore quota / private mode */
+  }
+}
+
+function persistDraft() {
+  persistDraftFor(language.value)
+}
+
+function applyDraftOrTemplate(lang: string) {
+  const draft = restoreDraft(draftSlug(), lang)
+  if (draft) {
+    code.value = draft.code
+    dirty.value = true
+  } else {
+    code.value = buildTemplate(lang || 'java')
+    dirty.value = false
+  }
+  snippetId.value = ''
+}
+
+function onBeforeUnload() {
+  persistDraft()
+}
+
+function onGlobalKeydown(e: KeyboardEvent) {
+  if (!(e.ctrlKey || e.metaKey) || e.key !== 'Enter') return
+  if (!auth.token || submitting.value || !problem.value) return
+  e.preventDefault()
+  void submit()
+}
 
 function isNotFoundError(e: any) {
   const status = e?.response?.status ?? e?.status
@@ -228,11 +341,24 @@ const languages = ref<LanguageMeta[]>([
   { id: 'java', label: 'Java 17', runtime: 'OpenJDK 17' },
   { id: 'cpp', label: 'C++17', runtime: 'g++ C++17' },
   { id: 'python', label: 'Python 3.11', runtime: 'CPython 3.11' },
+  { id: 'javascript', label: 'JavaScript (Node)', runtime: 'Node.js 12+' },
+  { id: 'go', label: 'Go', runtime: 'Go 1.18+' },
+  { id: 'rust', label: 'Rust', runtime: 'rustc' },
+  { id: 'csharp', label: 'C# (Mono)', runtime: 'Mono mcs' },
 ])
 
-const languageOptions = computed(() =>
-  languages.value.map((l) => ({ value: l.id, label: `${l.label} · ${l.runtime}` })),
-)
+const languageOptions = computed(() => {
+  const enabled = new Set(plugins.enabledLanguages.map((p) => p.language))
+  const list = languages.value.filter((l) => enabled.size === 0 || enabled.has(l.id as any))
+  const src = list.length ? list : languages.value
+  return src.map((l) => ({ value: l.id, label: `${l.label} · ${l.runtime}` }))
+})
+const snippetId = ref('')
+const snippets = computed(() => languageSnippets(language.value))
+const snippetOptions = computed(() => [
+  { value: '', label: '选择片段…' },
+  ...snippets.value.map((s) => ({ value: s.id, label: s.label })),
+])
 
 function diffLabel(d?: string) {
   return d === 'EASY' ? '简单' : d === 'MEDIUM' ? '中等' : d === 'HARD' ? '困难' : d || '—'
@@ -302,6 +428,59 @@ ${sampleOut ? `  // cout << ${JSON.stringify(sampleOut.split('\n')[0])} << endl;
 }
 `
   }
+  if (lang === 'javascript') {
+    return `${head}
+const fs = require('fs');
+const data = fs.readFileSync(0, 'utf8').trim().split(/\\s+/);
+// TODO: 按题意处理 data
+${sampleOut ? `// console.log(${JSON.stringify(sampleOut.split('\n')[0])});` : '// console.log(...);'}
+`
+  }
+  if (lang === 'go') {
+    return `${head}
+package main
+
+import (
+  "bufio"
+  "fmt"
+  "os"
+)
+
+func main() {
+  in := bufio.NewReader(os.Stdin)
+  _ = in
+  // TODO: 按题意处理输入
+${sampleOut ? `\t// fmt.Println(${JSON.stringify(sampleOut.split('\n')[0])})` : '\t// fmt.Println(...)'}
+}
+`
+  }
+  if (lang === 'rust') {
+    return `${head}
+use std::io::{self, BufRead};
+
+fn main() {
+    let stdin = io::stdin();
+    let mut lines = stdin.lock().lines();
+    let _ = lines.next();
+    // TODO: 按题意处理输入
+${sampleOut ? `    // println!(\"{}\", ${JSON.stringify(sampleOut.split('\n')[0])});` : '    // println!(...);'}
+}
+`
+  }
+  if (lang === 'csharp') {
+    return `${head}
+using System;
+using System.Linq;
+
+class MainClass {
+  static void Main() {
+    var parts = (Console.ReadLine() ?? "").Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+    // TODO: 按题意处理输入
+${sampleOut ? `    // Console.WriteLine(${JSON.stringify(sampleOut.split('\n')[0])});` : '    // Console.WriteLine(...);'}
+  }
+}
+`
+  }
   return `${head}
 import sys
 
@@ -351,12 +530,15 @@ const editorEl = ref<HTMLElement | null>(null)
 let editor: Monaco.editor.IStandaloneCodeEditor | null = null
 let monacoApi: typeof Monaco | null = null
 let timer: number | undefined
-let dirty = false
 
 const langMap: Record<string, string> = {
   java: 'java',
   cpp: 'cpp',
   python: 'python',
+  javascript: 'javascript',
+  go: 'go',
+  rust: 'rust',
+  csharp: 'csharp',
 }
 
 async function ensureEditor() {
@@ -377,7 +559,8 @@ async function ensureEditor() {
     })
     editor.onDidChangeModelContent(() => {
       code.value = editor?.getValue() || ''
-      dirty = true
+      dirty.value = true
+      persistDraft()
     })
   } else {
     monacoApi.editor.setModelLanguage(editor.getModel()!, langMap[language.value] || 'java')
@@ -389,24 +572,54 @@ async function ensureEditor() {
 function formatCode() {
   const src = formatByLanguage(editor?.getValue() || code.value, language.value)
   code.value = src
-  dirty = true
+  dirty.value = true
   editor?.setValue(src)
+  persistDraft()
+}
+
+function insertSnippet() {
+  const snip = snippets.value.find((s) => s.id === snippetId.value)
+  if (!snip || !editor) return
+  const selection = editor.getSelection()
+  if (!selection) return
+  editor.executeEdits('snippet', [
+    {
+      range: selection,
+      text: snip.body,
+      forceMoveMarkers: true,
+    },
+  ])
+  editor.focus()
+  dirty.value = true
+  persistDraft()
 }
 
 function onLanguageChange() {
-  try {
-    localStorage.setItem(LANG_KEY, language.value)
-  } catch {
-    /* ignore */
-  }
-  if (!dirty || confirm('切换语言将加载该语言模板，是否继续？')) {
-    resetTemplate()
+  const next = language.value
+  const prev = lastLang
+  if (next === prev) return
+  persistDraftFor(prev)
+  snippetId.value = ''
+  const hasDraft = !!restoreDraft(draftSlug(), next)?.code
+  if (hasDraft || !dirty.value || confirm('切换语言将加载该语言草稿/模板，是否继续？')) {
+    applyDraftOrTemplate(next)
+    lastLang = next
+    try {
+      localStorage.setItem(LANG_KEY, next)
+    } catch {
+      /* ignore */
+    }
+    void ensureEditor()
+  } else {
+    language.value = prev
   }
 }
 
 function resetTemplate() {
   code.value = buildTemplate(language.value || 'java')
-  dirty = false
+  dirty.value = false
+  snippetId.value = ''
+  persistDraft()
   void ensureEditor()
 }
 
@@ -434,8 +647,8 @@ async function load() {
       return
     }
     problem.value = data
-    dirty = false
-    code.value = buildTemplate(language.value || 'java')
+    lastLang = language.value
+    applyDraftOrTemplate(language.value)
   } catch (e: any) {
     if (isNotFoundError(e)) {
       notFound.value = true
@@ -578,7 +791,26 @@ function poll(id: number) {
   }, 800)
 }
 
-watch(() => route.params.slug, load)
+watch(
+  () => String(route.params.slug || ''),
+  (slug, prev) => {
+    if (prev) {
+      const src = (editor?.getValue() || code.value || '').slice(0, 120_000)
+      if (src.trim()) {
+        try {
+          const all = loadAllDrafts()
+          const bySlug = { ...(all[prev] || {}) }
+          bySlug[lastLang] = { code: src, dirty: dirty.value }
+          all[prev] = bySlug
+          localStorage.setItem(DRAFT_KEY, JSON.stringify(all))
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+    if (slug && slug !== prev) void load()
+  },
+)
 watch(
   () => problem.value?.title,
   (title) => {
@@ -600,11 +832,26 @@ watch(isDark, () => {
 watch(
   () => plugins.enabledIds.slice(),
   () => {
-    editor?.updateOptions(plugins.editorOptions())
+    const stillOk = languageOptions.value.some((o) => o.value === language.value)
+    if (!stillOk && languageOptions.value[0]) {
+      language.value = languageOptions.value[0].value
+      resetTemplate()
+    } else {
+      editor?.updateOptions(plugins.editorOptions())
+    }
   },
 )
-onMounted(load)
+onMounted(() => {
+  window.addEventListener('keydown', onGlobalKeydown)
+  window.addEventListener('beforeunload', onBeforeUnload)
+  window.addEventListener('pagehide', onBeforeUnload)
+  void load()
+})
 onUnmounted(() => {
+  persistDraft()
+  window.removeEventListener('keydown', onGlobalKeydown)
+  window.removeEventListener('beforeunload', onBeforeUnload)
+  window.removeEventListener('pagehide', onBeforeUnload)
   stopWatch()
   editor?.dispose()
   editor = null
@@ -621,6 +868,44 @@ onUnmounted(() => {
   color: var(--muted);
 }
 .crumb:hover { color: var(--ink); }
+.camp-back { margin: -6px 0 16px; }
+.camp-done {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.camp-done .ok-text {
+  font-size: 13px;
+  color: var(--ok);
+  font-weight: 550;
+}
+
+.diff-tag {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+  font-family: var(--font-sans, inherit);
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--muted);
+}
+.diff-tag[data-d='EASY'] {
+  border-color: color-mix(in srgb, #1f8a5b 30%, var(--line));
+  color: #1f8a5b;
+}
+.diff-tag[data-d='MEDIUM'] {
+  border-color: color-mix(in srgb, #c47a1a 30%, var(--line));
+  color: #c47a1a;
+}
+.diff-tag[data-d='HARD'] {
+  border-color: color-mix(in srgb, #c0392f 30%, var(--line));
+  color: #c0392f;
+}
 
 .not-found {
   padding: 28px 24px;
@@ -685,9 +970,33 @@ onUnmounted(() => {
   background: var(--surface-muted);
 }
 .runbar .lang { width: auto; min-width: 200px; }
+.runbar .snip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.runbar .snip :deep(.app-select),
+.runbar .snip > :first-child { width: min(140px, 36vw); }
 .runbar .hint { margin-left: auto; font-size: 12px; color: var(--faint); }
-.runbar .submit { margin-left: auto; }
+.runbar .hint.draft { color: var(--muted); }
+.runbar .submit {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
 .runbar .hint + .submit { margin-left: 0; }
+.run-kbd {
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 1px 5px;
+  border-radius: 5px;
+  border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+  opacity: 0.78;
+}
 .monaco-host { height: 380px; background: #0d1017; }
 .monaco-host :deep(.monaco-editor) { border-radius: 0; }
 .submit-err { margin-top: 10px; }

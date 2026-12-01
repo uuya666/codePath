@@ -2,13 +2,13 @@
 
 > 供后续对话 / Agent 接续使用。产品边界以根目录 `README.md` 为准；本文件只记录**实现进度与运行事实**，不新增产品需求。
 >
-> 更新日期：2026-11-30（主流技术栈课程）
+> 更新日期：2026-12-01（删除比赛）
 
 ---
 
 ## 1. 当前阶段
 
-**v0.1 平台化（跳过微信）。** 主题设置：外观（浅/深/系统）+ 官方色板 + 自定义强调色 + 壁纸。
+**v0.1+ 可演示闭环（跳过微信）。**
 
 ---
 
@@ -16,38 +16,23 @@
 
 | 项 | 值 |
 | --- | --- |
-| 主题 | 官方色板 + 自定义强调色；明暗可跟随系统；深色主题为「深空 + 星场」皮肤（`GalaxyBackdrop.vue`，WebGL2，仅深色且未选壁纸时渲染） |
-| 壁纸 | 无/薄雾/宣纸/暮色/极光；自定义上传或 URL；遮罩 20–88% |
-| 持久化 | `cp_theme_v2`（含 followSystem）+ `cp_wallpaper_data` |
-| 面板 | `ThemePicker` 分栏（外观/强调色/壁纸），毛玻璃弹层 |
-| 前端 | Vite `5173` |
-| 已移除 | 比赛模块 |
-| 暂缓 | 微信；LiveKit Ingress |
+| 判题语言 | java / cpp / python / javascript / go / rust / csharp（Mono） |
+| 语言白名单 | `JudgeLanguages.java` |
+| 已移除 | 比赛（V37）；微信 / uni-app |
+| 暂缓 | LiveKit 语音面试 |
 
 ---
 
-## 3. 本轮新增
+## 3. 本轮变更
 
-- 主题弹窗分栏、动效、恢复默认；跟随系统明暗  
-- 首页 Hero 浮卡改为「今日一句」  
-- 学习站新增内容域 `AI`：提示词 / RAG·Agent / 评测与安全（V22–V23）  
-- V23 再补 TypeScript、SQL·JPA、SSE、Git·CI、Mock 等课程，已发布课程约 22 门  
-- 课程中心一次拉取全量（避免默认 12 条截断），侧栏计数 + 难度筛选；学习计划补空态/重试  
-- 站内检索：课程直达首节、命中知识点；知识点页展示说明
-- V24 给「Java 后端入门」的进阶要点章节补 4 节课时（JVM 内存 / GC 选型 / 线程池 / Spring 事务），并把该章 sort_order 由 2 修正为 3
-- 课时页：问答/笔记收成标题行两个图标按钮（笔记本 / 机器人）+ 居中弹窗；正文改为「阅读窗口」（面包屑、代码块着色），窗口表面色、边框、强调色全部取主题令牌，浅色/深色都跟随全局主题；左侧目录改为菜单面板（课程名作菜单标题、章节名作分组标签、课时为 42px 高整行菜单项、当前项深色圆角高亮）；标题区只保留两个功能入口，不再展示课程 slug / 内容版本号 / 复制链接
-- 学习站界面移除等宽字体；README「七、界面与体验」新增字体规范
-- V25 修复种子代码块里字面量 `\n` 未换行的问题  
-- V26 按 Java 教程大纲给「Java 后端入门」补「Java 入门」（4 节）与「Java 语言核心」（13 节）两章，共 17 课时、68 个内容块；原三章后移，原「环境与语言基础」更名「工程与面向对象」
-- V27–V32 按进阶大纲再补 5 章 37 节：「Java 面向对象」(11)、「Java 常用类库」(6)、「Java 集合与泛型」(8)、「Java IO、网络与并发」(7)、「Java 新特性与数据库」(4)，以及「Java 语言核心」末尾的「异常处理」；共 149 个内容块、8 个新知识点。课程现为 10 章 62 节，原三章后移到 8–10
-- 全站下拉框统一（web）：新增 `components/AppSelect.vue`（button 触发器 + teleport 到 body 的 listbox 弹层），替换全部 6 处原生 `<select>`——原生弹层由系统渲染，圆角/间距/选中条不可控。触发器沿用 36px（窄屏 38px）/ `--radius-sm` / `--surface-input`，四态走令牌；弹层 10px 圆角 + `--panel` 底 + 浮起阴影 + 32px 选项，选中项品牌色 + check；支持 ↑↓/Home/End/Enter/Esc/Tab、点击外部关闭、滚动跟随、下方不足翻转到上方。主样式表移除原生 `.select` 自绘箭头块；工具栏宽度规则改挂 `.diff-select` / `.lang`（fragment 根节点不继承 attrs，组件必须单根）。
-- V33 补 7 门主流技术栈课程（均 3 章 6 节 18 个内容块，共 42 节 126 块）：`python-basics`、`python-data-automation`（pandas）、`mysql-database-basics`、`mysql-index-tuning`、`nodejs-server-basics`、`javascript-core`、`linux-command-line`；已发布课程 22 → 29 门；课时页 `highlightCode` 补 Python 关键字与 `#` 注释；图标已登记 `utils/courseIcons.ts`。
+- 删除比赛：服务端 / 用户端 / 运营后台 / 提交 contestId；Flyway `V37__drop_contest_again.sql`
+- README 与 ops-stack 去掉比赛相关描述
 
 ---
 
 ## 4. 建议下一步
 
-1. 其它体验打磨  
-2. 勿主动做微信  
+1. Kotlin 等语言或运营侧配额面板  
+2. 勿主动做微信 / LiveKit / 比赛  
 
-**接续：`README.md` → 本文件。勿主动做微信。**
+**接续：`README.md` → 本文件 → `docs/ops-stack.md`。**

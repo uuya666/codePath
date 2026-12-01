@@ -4,13 +4,13 @@
 
     <header class="page-head">
       <div>
-        <span class="eyebrow"><i class="pip" aria-hidden="true" />训练 · 反馈闭环</span>
         <h1>训练反馈</h1>
         <p class="sub">汇总判题错题与面试薄弱点，给出下一轮训练入口</p>
       </div>
       <div class="page-actions">
+        <RouterLink class="btn ghost" to="/camps">项目集训营</RouterLink>
         <RouterLink class="btn ghost" to="/plan">学习计划</RouterLink>
-        <RouterLink class="btn ghost" to="/growth">打卡 / 排行榜</RouterLink>
+        <RouterLink class="btn ghost" to="/growth">打卡日历</RouterLink>
         <button class="btn ghost" type="button" :disabled="loading || !auth.token" @click="load">
           {{ loading ? '刷新中…' : '刷新' }}
         </button>
@@ -44,7 +44,13 @@
           <span class="tag plain">{{ dash.weaknesses?.length || 0 }} 项</span>
         </div>
         <p v-if="!dash.weaknesses?.length" class="empty">
-          暂无薄弱点记录，可先完成一次 AI 面试或错题沉淀。
+          暂无薄弱点。可先
+          <RouterLink to="/interview">AI 面试</RouterLink>
+          、
+          <RouterLink to="/mistakes">错题本</RouterLink>
+          或
+          <RouterLink to="/practice">练习沙箱</RouterLink>
+          沉淀。
         </p>
         <div v-else class="weak-list">
           <article v-for="w in dash.weaknesses || []" :key="w.id" class="panel weak">
@@ -96,7 +102,13 @@
             <span class="go">开始作答 <AppIcon name="arrow-right" :size="13" /></span>
           </RouterLink>
         </div>
-        <p v-else class="empty">暂无推荐，先去题库热身。</p>
+        <p v-else class="empty">
+          暂无推荐。
+          <RouterLink to="/problems">去题库</RouterLink>
+          或
+          <RouterLink to="/practice">练习沙箱</RouterLink>
+          热身。
+        </p>
       </section>
     </template>
   </div>

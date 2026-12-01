@@ -7,6 +7,7 @@ import com.codepath.api.config.CodepathProperties;
 import com.codepath.content.application.SearchService;
 import com.codepath.judge.application.JudgeService;
 import com.codepath.judge.application.JudgeTaskDispatcher;
+import com.codepath.judge.sandbox.JudgeLanguages;
 import com.codepath.judge.sandbox.SandboxExecutorConfig;
 import lombok.Builder;
 import lombok.Data;
@@ -15,7 +16,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 @Service
@@ -81,6 +84,18 @@ public class SystemStatusService {
     @Value("${codepath.judge.sandbox.image:codepath/sandbox:0.1}")
     private String sandboxImage;
 
+    @Value("${codepath.judge.sandbox.cpus:1}")
+    private double sandboxCpus;
+
+    @Value("${codepath.judge.sandbox.pids-limit:64}")
+    private int sandboxPidsLimit;
+
+    @Value("${codepath.judge.sandbox.tmpfs-size-mb:512}")
+    private int sandboxTmpfsMb;
+
+    @Value("${codepath.judge.sandbox.compile-timeout-ms:90000}")
+    private long sandboxCompileTimeoutMs;
+
     private Map<String, Object> sandboxStats() {
         Map<String, Object> m = new LinkedHashMap<>(SandboxExecutorConfig.SandboxRuntimeStatusHolder.asMap());
         m.put("executor", judgeService.sandboxName());
@@ -90,6 +105,11 @@ public class SystemStatusService {
         if (!m.containsKey("image")) {
             m.put("image", sandboxImage);
         }
+        m.put("cpus", sandboxCpus);
+        m.put("pidsLimit", sandboxPidsLimit);
+        m.put("tmpfsSizeMb", sandboxTmpfsMb);
+        m.put("compileTimeoutMs", sandboxCompileTimeoutMs);
+        m.put("languages", new ArrayList<>(JudgeLanguages.SUPPORTED));
         String active = String.valueOf(m.getOrDefault("active", judgeService.sandboxName()));
         boolean degraded = Boolean.TRUE.equals(m.get("degraded"));
         if ("docker".equalsIgnoreCase(active) && !degraded) {

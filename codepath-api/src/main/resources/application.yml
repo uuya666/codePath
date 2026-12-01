@@ -74,6 +74,12 @@ codepath:
       work-dir: ${CODEPATH_SANDBOX_WORK_DIR:}
       seccomp-profile: ${CODEPATH_SANDBOX_SECCOMP:}
       nsjail: ${CODEPATH_SANDBOX_NSJAIL:true}
+      # 资源配额（Docker cgroup）；tmpfs 供 Go/Rust 编译缓存
+      cpus: ${CODEPATH_SANDBOX_CPUS:1}
+      pids-limit: ${CODEPATH_SANDBOX_PIDS_LIMIT:64}
+      tmpfs-size-mb: ${CODEPATH_SANDBOX_TMPFS_MB:512}
+      compile-timeout-ms: ${CODEPATH_SANDBOX_COMPILE_TIMEOUT_MS:90000}
+      run-timeout-buffer-ms: ${CODEPATH_SANDBOX_RUN_TIMEOUT_BUFFER_MS:5000}
     sse:
       # 分离 Worker 时：API 订阅、Worker 发布（均需 CODEPATH_REDIS_ENABLED=true）
       redis-publish: ${CODEPATH_JUDGE_SSE_PUBLISH:false}

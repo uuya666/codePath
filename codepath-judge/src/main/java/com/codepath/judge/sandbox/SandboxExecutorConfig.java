@@ -30,8 +30,15 @@ public class SandboxExecutorConfig {
             @Value("${codepath.judge.sandbox.docker-bin:docker}") String dockerBin,
             @Value("${codepath.judge.sandbox.work-dir:}") String workDirConfig,
             @Value("${codepath.judge.sandbox.seccomp-profile:}") String seccompProfile,
-            @Value("${codepath.judge.sandbox.nsjail:true}") boolean nsjailEnabled) {
-        return new DockerSandboxExecutor(image, dockerBin, workDirConfig, seccompProfile, nsjailEnabled);
+            @Value("${codepath.judge.sandbox.nsjail:true}") boolean nsjailEnabled,
+            @Value("${codepath.judge.sandbox.cpus:1}") double cpus,
+            @Value("${codepath.judge.sandbox.pids-limit:64}") int pidsLimit,
+            @Value("${codepath.judge.sandbox.tmpfs-size-mb:512}") int tmpfsSizeMb,
+            @Value("${codepath.judge.sandbox.compile-timeout-ms:90000}") long compileTimeoutMs,
+            @Value("${codepath.judge.sandbox.run-timeout-buffer-ms:5000}") long runTimeoutBufferMs) {
+        return new DockerSandboxExecutor(
+                image, dockerBin, workDirConfig, seccompProfile, nsjailEnabled,
+                cpus, pidsLimit, tmpfsSizeMb, compileTimeoutMs, runTimeoutBufferMs);
     }
 
     @Bean

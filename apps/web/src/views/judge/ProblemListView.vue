@@ -4,11 +4,12 @@
 
     <header class="page-head">
       <div>
-        <span class="eyebrow"><i class="pip" aria-hidden="true" />判题 · 题库</span>
         <h1>题库</h1>
         <p class="sub">已发布题目 · 提交后可看判题状态与错题回流</p>
       </div>
       <div class="page-actions">
+        <RouterLink class="btn ghost" to="/camps">项目集训营</RouterLink>
+        <RouterLink class="btn ghost" to="/practice">练习沙箱</RouterLink>
         <input
           v-model="q"
           class="input search"
@@ -81,7 +82,15 @@
       </RouterLink>
     </div>
     <p v-else class="empty">
-      {{ q.trim() || progressFilter !== 'all' ? '没有匹配的题目' : '暂无已发布题目' }}
+      <template v-if="q.trim() || progressFilter !== 'all' || difficulty">
+        没有匹配的题目。
+        <button class="btn ghost sm" type="button" @click="clearFilters">清空筛选</button>
+      </template>
+      <template v-else>
+        暂无已发布题目。可先去
+        <RouterLink to="/practice">练习沙箱</RouterLink>
+        。
+      </template>
     </p>
   </div>
 </template>
@@ -159,6 +168,14 @@ function onDifficultyChange() {
 function setProgress(v: ProgressFilter) {
   progressFilter.value = v
   syncQuery()
+}
+
+function clearFilters() {
+  q.value = ''
+  difficulty.value = ''
+  progressFilter.value = 'all'
+  syncQuery()
+  void load()
 }
 
 function levelOf(d?: string) {

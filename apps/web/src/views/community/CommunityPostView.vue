@@ -62,22 +62,37 @@
             <p class="cmt-body">{{ c.bodyMd }}</p>
           </div>
         </div>
-        <p v-else class="empty">还没有评论。</p>
+        <p v-else class="empty">
+          还没有评论。
+          <button
+            v-if="auth.token"
+            class="linkish"
+            type="button"
+            @click="focusComment"
+          >写下第一条</button>
+          <RouterLink
+            v-else
+            :to="{ path: '/login', query: { redirect: route.fullPath } }"
+          >登录后评论</RouterLink>
+        </p>
 
-        <div v-if="auth.token" class="cmt-form">
+        <div v-if="auth.token" id="comment" class="cmt-form">
           <textarea class="textarea" v-model="comment" rows="3" placeholder="写下评论…" />
           <div class="cmt-foot">
             <button class="btn" :disabled="busy" @click="send">{{ busy ? '发送中…' : '发送' }}</button>
           </div>
         </div>
-        <p v-else class="notice notice--info">登录后可评论</p>
+        <p v-else class="notice notice--info">
+          <RouterLink :to="{ path: '/login', query: { redirect: route.fullPath } }">登录</RouterLink>
+          后可评论
+        </p>
       </section>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import AppIcon from '../../components/AppIcon.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { fetchCategories, type Category } from '../../api/content'
@@ -145,6 +160,15 @@ async function load() {
   }
 }
 
+function focusComment() {
+  if (!auth.token) return
+  const el = document.getElementById('comment')
+  if (!el) return
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  const input = el.querySelector('textarea') as HTMLTextAreaElement | null
+  input?.focus()
+}
+
 async function send() {
   busy.value = true
   try {
@@ -179,6 +203,10 @@ onMounted(async () => {
     /* ignore */
   }
   await load()
+  if (route.hash === '#comment') {
+    await nextTick()
+    focusComment()
+  }
 })
 </script>
 
@@ -253,6 +281,17 @@ onMounted(async () => {
 .cmt-body { margin: 0; font-size: 13.2px; line-height: 1.75; color: var(--ink2); }
 .cmt-form { margin-top: 14px; }
 .cmt-foot { display: flex; justify-content: flex-end; margin-top: 9px; }
+.linkish {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  color: var(--brand);
+  font: inherit;
+  cursor: pointer;
+}
+.linkish:hover { text-decoration: underline; }
 
 @media (max-width: 680px) {
   .article { padding: 20px 18px; }

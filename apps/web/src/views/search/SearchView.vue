@@ -2,8 +2,7 @@
   <div class="page page--narrow">
     <header class="page-head">
       <div>
-        <span class="eyebrow"><i class="pip" aria-hidden="true" />检索 · 全站内容</span>
-        <h1>站内检索</h1>
+        <h1>站内搜索</h1>
         <p class="sub">搜索课程、章节与题目 · 支持关键词，启用 ES 时叠加语义召回</p>
       </div>
     </header>
@@ -11,11 +10,12 @@
     <form class="searchbar" role="search" @submit.prevent="load">
       <AppIcon class="search-ico" name="search" :size="16" />
       <input
+        ref="searchInput"
         v-model="q"
         type="search"
         autocomplete="off"
         placeholder="如：面向对象、两数之和、Maven…"
-        aria-label="站内检索"
+        aria-label="站内搜索"
       />
       <button class="btn" type="submit">搜索</button>
     </form>
@@ -39,11 +39,21 @@
       </div>
     </div>
     <p v-if="loading" class="muted">搜索中…</p>
-    <p v-else-if="!q.trim() && !result" class="muted">输入关键词开始检索，可找课程、章节、题目与知识点。</p>
+    <p v-else-if="!q.trim() && !result" class="empty idle">
+      输入关键词开始搜索。也可直接去
+      <RouterLink to="/learn">学习站</RouterLink>
+      /
+      <RouterLink to="/problems">题库</RouterLink>
+      /
+      <RouterLink to="/practice">练习沙箱</RouterLink>
+      /
+      <RouterLink to="/community">社区</RouterLink>
+      。
+    </p>
 
     <template v-if="result && !loading">
       <p v-if="result.backend" class="muted" style="margin:0 0 12px;font-size:12px">
-        检索后端：{{ backendLabel(result.backend) }}
+        搜索后端：{{ backendLabel(result.backend) }}
       </p>
       <section v-if="result.courses?.length" class="group">
         <div class="section-head">
@@ -126,13 +136,23 @@
       <p
         v-if="q.trim() && !result.courses?.length && !result.lessons?.length && !result.problems?.length && !result.knowledgePoints?.length"
         class="empty"
-      >无匹配结果，换个关键词试试。</p>
+      >
+        无匹配结果。换个词，或去
+        <RouterLink to="/learn">学习站</RouterLink>
+        /
+        <RouterLink to="/problems">题库</RouterLink>
+        /
+        <RouterLink to="/camps">项目集训营</RouterLink>
+        /
+        <RouterLink to="/practice">练习沙箱</RouterLink>
+        。
+      </p>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '../../components/AppIcon.vue'
 import { http } from '../../api/http'
@@ -145,6 +165,7 @@ const result = ref<any>(null)
 const error = ref('')
 const loading = ref(false)
 const recent = ref<string[]>(loadRecent())
+const searchInput = ref<HTMLInputElement | null>(null)
 
 function loadRecent(): string[] {
   try {
@@ -214,7 +235,12 @@ watch(() => route.query.q, (v) => {
   load()
 })
 
-onMounted(load)
+onMounted(async () => {
+  await load()
+  await nextTick()
+  searchInput.value?.focus()
+  if (q.value) searchInput.value?.select()
+})
 </script>
 
 <style scoped>

@@ -16,7 +16,8 @@
           <RouterLink to="/learn">课程中心</RouterLink>
           <RouterLink to="/favorites">我的收藏</RouterLink>
           <RouterLink to="/problems">题库</RouterLink>
-          <RouterLink to="/search">知识检索</RouterLink>
+          <RouterLink to="/camps">项目集训营</RouterLink>
+          <RouterLink to="/practice">练习沙箱</RouterLink>
         </nav>
 
         <nav class="hf-col" aria-label="产品">
@@ -41,7 +42,7 @@
       <div class="hf-bar">
         <span>{{ totalText }}</span>
         <span>© {{ year }} CodePath</span>
-        <span class="hf-r">⌘K 搜索 · Enter 检索</span>
+        <span class="hf-r">⌘K 聚焦搜索</span>
       </div>
     </div>
   </footer>

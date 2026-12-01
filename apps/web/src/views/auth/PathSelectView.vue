@@ -2,7 +2,6 @@
   <div class="page page--narrow">
     <header class="page-head">
       <div>
-        <span class="eyebrow"><i class="pip" aria-hidden="true" />入门 · 学习路线</span>
         <h1>选择学习路线</h1>
         <p class="sub">选定目标岗位与准备周期后进入学习站</p>
       </div>
@@ -11,7 +10,12 @@
       </div>
     </header>
 
-    <div v-if="error" class="notice notice--err">{{ error }}</div>
+    <div v-if="error" class="notice notice--err">
+      <div class="row">
+        <span>{{ error }}</span>
+        <button class="btn ghost sm" type="button" @click="load">重试</button>
+      </div>
+    </div>
     <p v-if="loading" class="empty">加载路线…</p>
 
     <div class="path-grid">
@@ -30,7 +34,13 @@
         <p class="desc">{{ p.description }}</p>
         <p class="meta">目标 {{ p.targetRole }} · 约 {{ p.prepareWeeks }} 周</p>
       </button>
-      <p v-if="!loading && !paths.length" class="empty">暂无可选路线</p>
+      <p v-if="!loading && !paths.length" class="empty">
+        暂无可选路线。可先去
+        <RouterLink to="/learn">学习站</RouterLink>
+        或
+        <RouterLink to="/practice">练习沙箱</RouterLink>
+        。
+      </p>
     </div>
 
     <div class="panel confirm">
@@ -84,8 +94,9 @@ function pickPath(p: any) {
   if (p.prepareWeeks) weeks.value = p.prepareWeeks
 }
 
-onMounted(async () => {
+async function load() {
   loading.value = true
+  error.value = ''
   try {
     const { data } = await http.get('/learning-paths')
     paths.value = data || []
@@ -114,6 +125,10 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
+}
+
+onMounted(() => {
+  void load()
 })
 
 async function confirm() {
@@ -146,6 +161,13 @@ async function confirm() {
 </script>
 
 <style scoped>
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
 .path-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));

@@ -2,9 +2,11 @@
   <div class="page page--narrow">
     <header class="page-head">
       <div>
-        <span class="eyebrow"><i class="pip" aria-hidden="true" />求职 · 简历与 JD</span>
         <h1>简历 / JD</h1>
-        <p class="sub">保存文本简历与岗位描述；支持关键词匹配与深度 AI 缺口分析</p>
+        <p class="sub">AI 生成、优化与包装；也可手动粘贴后做关键词 / 深度匹配</p>
+      </div>
+      <div class="page-actions">
+        <a class="btn ghost" href="#ai-craft">AI 工坊</a>
       </div>
     </header>
 
@@ -13,11 +15,156 @@
       <RouterLink :to="{ path: '/login', query: { redirect: '/resume' } }">登录</RouterLink>
       后管理简历与 JD
     </div>
-    <div v-if="error" class="notice notice--err">{{ error }}</div>
+    <div v-if="error" class="notice notice--err">
+      <div class="row">
+        <span>{{ error }}</span>
+        <button class="btn ghost sm" type="button" @click="error = ''">知道了</button>
+      </div>
+    </div>
+    <p v-if="ok" class="notice notice--ok">{{ ok }}</p>
     <p v-if="loading && auth.token" class="empty">简历与 JD 加载中…</p>
 
-    <div v-else-if="auth.token" class="grid">
-      <section class="panel col">
+    <section v-if="auth.token && !loading" id="ai-craft" class="block panel craft">
+      <div class="section-head">
+        <h2>AI 简历工坊</h2>
+        <span class="tag plain">{{ craftBusy ? '处理中…' : '生成 · 优化 · 包装' }}</span>
+      </div>
+
+      <div class="craft-tabs" role="tablist">
+        <button
+          type="button"
+          class="chip"
+          role="tab"
+          :class="{ on: craftTab === 'generate' }"
+          :aria-selected="craftTab === 'generate'"
+          @click="craftTab = 'generate'"
+        >生成</button>
+        <button
+          type="button"
+          class="chip"
+          role="tab"
+          :class="{ on: craftTab === 'optimize' }"
+          :aria-selected="craftTab === 'optimize'"
+          @click="craftTab = 'optimize'"
+        >优化</button>
+        <button
+          type="button"
+          class="chip"
+          role="tab"
+          :class="{ on: craftTab === 'polish' }"
+          :aria-selected="craftTab === 'polish'"
+          @click="craftTab = 'polish'"
+        >包装润色</button>
+      </div>
+
+      <div v-if="craftTab === 'generate'" class="fields craft-fields">
+        <label class="field">
+          <span>目标岗位</span>
+          <input class="input" v-model="gen.targetRole" placeholder="如：Java 后端" />
+        </label>
+        <label class="field">
+          <span>工作年限</span>
+          <input class="input" v-model="gen.years" placeholder="如：应届 / 2 年" />
+        </label>
+        <label class="field">
+          <span>语气风格</span>
+          <AppSelect v-model="gen.tone" :options="toneOptions" aria-label="语气风格" />
+        </label>
+        <label class="field">
+          <span>对齐 JD（可选）</span>
+          <AppSelect v-model="gen.jdId" :options="jdSelectOptions" aria-label="对齐 JD" />
+        </label>
+        <label class="field wide">
+          <span>技能关键词</span>
+          <input class="input" v-model="gen.skillsText" placeholder="逗号或空格分隔，如：Java, Spring, MySQL" />
+        </label>
+        <label class="field wide">
+          <span>项目 / 经历要点</span>
+          <textarea class="textarea" v-model="gen.highlights" rows="3" placeholder="每行一个要点，勿编造未做过的项目" />
+        </label>
+        <label class="field wide">
+          <span>教育经历</span>
+          <input class="input" v-model="gen.education" placeholder="如：XX 大学 · 计算机 · 2024" />
+        </label>
+        <div class="craft-foot">
+          <button class="btn" type="button" :disabled="craftBusy || !gen.targetRole.trim()" @click="runGenerate">
+            {{ craftBusy && craftTab === 'generate' ? '生成中…' : 'AI 生成简历' }}
+          </button>
+        </div>
+      </div>
+
+      <div v-else-if="craftTab === 'optimize'" class="fields craft-fields">
+        <label class="field">
+          <span>目标简历</span>
+          <AppSelect v-model="opt.resumeId" :options="resumeSelectOptions" aria-label="目标简历" />
+        </label>
+        <label class="field">
+          <span>优化侧重</span>
+          <AppSelect v-model="opt.focus" :options="focusOptions" aria-label="优化侧重" />
+        </label>
+        <label class="field wide">
+          <span>对齐 JD（可选）</span>
+          <AppSelect v-model="opt.jdId" :options="jdSelectOptions" aria-label="对齐 JD" />
+        </label>
+        <p class="muted tip">也可不选列表项，直接优化上方编辑器中的正文。</p>
+        <div class="craft-foot">
+          <button class="btn" type="button" :disabled="craftBusy || !canOptimize" @click="runOptimize">
+            {{ craftBusy && craftTab === 'optimize' ? '优化中…' : 'AI 优化' }}
+          </button>
+        </div>
+      </div>
+
+      <div v-else class="fields craft-fields">
+        <label class="field">
+          <span>目标简历</span>
+          <AppSelect v-model="pol.resumeId" :options="resumeSelectOptions" aria-label="目标简历" />
+        </label>
+        <label class="field">
+          <span>包装风格</span>
+          <AppSelect v-model="pol.style" :options="toneOptions" aria-label="包装风格" />
+        </label>
+        <label class="field">
+          <span>篇幅</span>
+          <AppSelect v-model="pol.length" :options="lengthOptions" aria-label="篇幅" />
+        </label>
+        <p class="muted tip">包装只改措辞与结构，不新增虚假经历。</p>
+        <div class="craft-foot">
+          <button class="btn" type="button" :disabled="craftBusy || !canPolish" @click="runPolish">
+            {{ craftBusy && craftTab === 'polish' ? '包装中…' : 'AI 包装润色' }}
+          </button>
+        </div>
+      </div>
+
+      <div v-if="craft" class="craft-result">
+        <div class="section-head">
+          <h3>{{ craftModeLabel }}结果</h3>
+          <span class="tag">{{ craft.templateResult ? '模板降级' : '模型结果' }}</span>
+        </div>
+        <p class="craft-title"><b>{{ craft.title }}</b></p>
+        <ul v-if="craft.changes?.length" class="craft-list">
+          <li v-for="(c, i) in craft.changes" :key="'c'+i">{{ c }}</li>
+        </ul>
+        <ul v-if="craft.tips?.length" class="craft-list tips">
+          <li v-for="(t, i) in craft.tips" :key="'t'+i">{{ t }}</li>
+        </ul>
+        <pre class="parse mono">{{ craft.contentText }}</pre>
+        <div class="acts craft-acts">
+          <button class="btn sm" type="button" @click="applyCraftToEditor">应用到编辑器</button>
+          <button class="btn ghost sm" type="button" :disabled="busy" @click="saveCraftAsNew">另存为新简历</button>
+          <button
+            v-if="craft.resumeId"
+            class="btn ghost sm"
+            type="button"
+            :disabled="busy"
+            @click="overwriteCraft"
+          >覆盖原简历</button>
+          <button class="btn ghost sm" type="button" @click="craft = null">关闭</button>
+        </div>
+      </div>
+    </section>
+
+    <div v-if="auth.token && !loading" class="grid">
+      <section id="resume-form" class="panel col">
         <div class="section-head">
           <h2>简历</h2>
           <span class="tag plain">{{ resumes.length }} 份</span>
@@ -25,11 +172,16 @@
         <div class="fields">
           <label class="field">
             <span>标题</span>
-            <input class="input" v-model="resumeTitle" placeholder="如：Java 后端简历" />
+            <input
+              ref="resumeTitleInput"
+              class="input"
+              v-model="resumeTitle"
+              placeholder="如：Java 后端简历"
+            />
           </label>
           <label class="field">
             <span>正文</span>
-            <textarea class="textarea" v-model="resumeBody" rows="8" placeholder="粘贴简历正文" />
+            <textarea class="textarea" v-model="resumeBody" rows="8" placeholder="粘贴简历正文，或从上方 AI 工坊生成" />
           </label>
         </div>
         <button class="btn" :disabled="busy" @click="saveResume">保存简历</button>
@@ -43,18 +195,27 @@
             <p class="preview">{{ r.preview }}</p>
             <p v-if="r.objectKey" class="mono key">对象键：{{ r.objectKey }}</p>
             <div class="acts">
-              <button class="btn ghost sm" @click="selectedResume = r.id">
+              <button class="btn ghost sm" type="button" @click="selectResume(r.id)">
                 {{ selectedResume === r.id ? '已选中' : '选中匹配' }}
               </button>
-              <button class="btn ghost sm" :disabled="busy" @click="parseResume(r.id)">AI 解析</button>
-              <button class="btn ghost sm" @click="removeResume(r.id)">删除</button>
+              <button class="btn ghost sm" type="button" :disabled="busy || craftBusy" @click="loadResumeToEditor(r.id)">载入编辑</button>
+              <button class="btn ghost sm" type="button" :disabled="busy || craftBusy" @click="parseResume(r.id)">AI 解析</button>
+              <button class="btn ghost sm" type="button" :disabled="busy || craftBusy" @click="quickOptimize(r.id)">优化</button>
+              <button class="btn ghost sm" type="button" :disabled="busy || craftBusy" @click="quickPolish(r.id)">包装</button>
+              <button class="btn ghost sm" type="button" @click="removeResume(r.id)">删除</button>
             </div>
           </div>
-          <p v-if="!resumes.length" class="empty">还没有简历</p>
+          <p v-if="!resumes.length" class="empty">
+            还没有简历。
+            <a href="#ai-craft">去 AI 生成</a>
+            或
+            <button class="linkish" type="button" @click="focusForm('resume')">手动粘贴</button>
+            。
+          </p>
         </div>
       </section>
 
-      <section class="panel col">
+      <section id="jd-form" class="panel col">
         <div class="section-head">
           <h2>JD</h2>
           <span class="tag plain">{{ jds.length }} 条</span>
@@ -62,7 +223,12 @@
         <div class="fields">
           <label class="field">
             <span>标题</span>
-            <input class="input" v-model="jdTitle" placeholder="如：某司 Java 岗" />
+            <input
+              ref="jdTitleInput"
+              class="input"
+              v-model="jdTitle"
+              placeholder="如：某司 Java 岗"
+            />
           </label>
           <label class="field">
             <span>正文</span>
@@ -79,13 +245,16 @@
             </div>
             <p class="preview">{{ j.preview }}</p>
             <div class="acts">
-              <button class="btn ghost sm" @click="selectedJd = j.id">
+              <button class="btn ghost sm" type="button" @click="selectedJd = j.id">
                 {{ selectedJd === j.id ? '已选中' : '选中匹配' }}
               </button>
-              <button class="btn ghost sm" @click="removeJd(j.id)">删除</button>
+              <button class="btn ghost sm" type="button" @click="removeJd(j.id)">删除</button>
             </div>
           </div>
-          <p v-if="!jds.length" class="empty">还没有 JD</p>
+          <p v-if="!jds.length" class="empty">
+            还没有 JD。
+            <button class="linkish" type="button" @click="focusForm('jd')">在上方粘贴保存</button>
+          </p>
         </div>
       </section>
     </div>
@@ -96,8 +265,8 @@
         <span class="tag plain mono">简历 #{{ selectedResume || '-' }} × JD #{{ selectedJd || '-' }}</span>
       </div>
       <div class="match-foot">
-        <button class="btn ghost" :disabled="!selectedResume || !selectedJd || busy" @click="runMatch(false)">关键词匹配</button>
-        <button class="btn" :disabled="!selectedResume || !selectedJd || busy" @click="runMatch(true)">深度 AI 匹配</button>
+        <button class="btn ghost" type="button" :disabled="!selectedResume || !selectedJd || busy" @click="runMatch(false)">关键词匹配</button>
+        <button class="btn" type="button" :disabled="!selectedResume || !selectedJd || busy" @click="runMatch(true)">深度 AI 匹配</button>
         <p v-if="match" class="score">
           得分 <b class="mono">{{ match.score }}</b>
           <span v-if="match.keywordScore != null" class="mono muted">关键词基线 {{ match.keywordScore }}</span>
@@ -160,13 +329,30 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import AppSelect from '../../components/AppSelect.vue'
 import { http } from '../../api/http'
 import { useAuthStore } from '../../stores/auth'
 
+type CraftResult = {
+  resumeId?: number | null
+  title?: string
+  contentText?: string
+  changes?: string[]
+  tips?: string[]
+  templateResult?: boolean
+  traceId?: string
+}
+
+const AI_TIMEOUT = 90000
+
 const auth = useAuthStore()
+const route = useRoute()
 const error = ref('')
+const ok = ref('')
 const busy = ref(false)
+const craftBusy = ref(false)
 const loading = ref(false)
 const resumes = ref<any[]>([])
 const jds = ref<any[]>([])
@@ -174,11 +360,115 @@ const resumeTitle = ref('')
 const resumeBody = ref('')
 const jdTitle = ref('')
 const jdBody = ref('')
+const resumeTitleInput = ref<HTMLInputElement | null>(null)
+const jdTitleInput = ref<HTMLInputElement | null>(null)
 const selectedResume = ref<number | null>(null)
 const selectedJd = ref<number | null>(null)
 const match = ref<any>(null)
 const deepAnalysis = ref<any>(null)
 const parsed = ref<any>(null)
+
+const craftTab = ref<'generate' | 'optimize' | 'polish'>('generate')
+const craft = ref<CraftResult | null>(null)
+const craftMode = ref<'generate' | 'optimize' | 'polish'>('generate')
+
+const gen = reactive({
+  targetRole: 'Java 后端',
+  years: '应届 / 1 年以内',
+  tone: '社招成果导向',
+  jdId: '' as string | number,
+  skillsText: 'Java, Spring Boot, MySQL, Redis',
+  highlights: '',
+  education: '',
+})
+
+const opt = reactive({
+  resumeId: '' as string | number,
+  focus: 'STAR + 量化',
+  jdId: '' as string | number,
+})
+
+const pol = reactive({
+  resumeId: '' as string | number,
+  style: '社招成果导向',
+  length: 'medium',
+})
+
+const toneOptions = [
+  { value: '校招简洁', label: '校招简洁' },
+  { value: '社招成果导向', label: '社招成果导向' },
+  { value: '英文简洁', label: '英文简洁' },
+]
+
+const focusOptions = [
+  { value: 'STAR + 量化', label: 'STAR + 量化' },
+  { value: 'STAR 叙述', label: 'STAR 叙述' },
+  { value: '量化结果', label: '量化结果' },
+  { value: 'ATS 关键词', label: 'ATS 关键词' },
+  { value: '精简篇幅', label: '精简篇幅' },
+]
+
+const lengthOptions = [
+  { value: 'short', label: '精简' },
+  { value: 'medium', label: '适中' },
+  { value: 'long', label: '详尽' },
+]
+
+const resumeSelectOptions = computed(() => [
+  { value: '', label: '使用上方编辑器正文' },
+  ...resumes.value.map((r) => ({ value: r.id, label: `#${r.id} ${r.title}` })),
+])
+
+const jdSelectOptions = computed(() => [
+  { value: '', label: '不对齐 JD' },
+  ...jds.value.map((j) => ({ value: j.id, label: `#${j.id} ${j.title}` })),
+])
+
+const craftModeLabel = computed(() =>
+  craftMode.value === 'generate' ? '生成' : craftMode.value === 'optimize' ? '优化' : '包装',
+)
+
+const canOptimize = computed(() =>
+  !!opt.resumeId || !!resumeBody.value.trim(),
+)
+
+const canPolish = computed(() =>
+  !!pol.resumeId || !!resumeBody.value.trim(),
+)
+
+function splitSkills(text: string) {
+  return text
+    .split(/[,，、/\s]+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+}
+
+function toOptionalId(v: string | number) {
+  if (v === '' || v == null) return undefined
+  const n = Number(v)
+  return Number.isFinite(n) && n > 0 ? n : undefined
+}
+
+function flashOk(msg: string) {
+  ok.value = msg
+  window.setTimeout(() => {
+    if (ok.value === msg) ok.value = ''
+  }, 2200)
+}
+
+async function focusForm(which: 'resume' | 'jd') {
+  const id = which === 'resume' ? 'resume-form' : 'jd-form'
+  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  await nextTick()
+  const input = which === 'resume' ? resumeTitleInput.value : jdTitleInput.value
+  input?.focus()
+}
+
+function selectResume(id: number) {
+  selectedResume.value = id
+  opt.resumeId = id
+  pol.resumeId = id
+}
 
 async function load() {
   if (!auth.token) return
@@ -188,6 +478,10 @@ async function load() {
     const [r, j] = await Promise.all([http.get('/resumes'), http.get('/jds')])
     resumes.value = r.data || []
     jds.value = j.data || []
+    if (!opt.resumeId && resumes.value[0]) opt.resumeId = resumes.value[0].id
+    if (!pol.resumeId && resumes.value[0]) pol.resumeId = resumes.value[0].id
+    if (!selectedResume.value && resumes.value[0]) selectedResume.value = resumes.value[0].id
+    if (!selectedJd.value && jds.value[0]) selectedJd.value = jds.value[0].id
   } catch (e: any) {
     error.value = e?.message || '加载失败'
   } finally {
@@ -202,6 +496,7 @@ async function saveResume() {
     await http.post('/resumes', { title: resumeTitle.value, content: resumeBody.value })
     resumeTitle.value = ''
     resumeBody.value = ''
+    flashOk('简历已保存')
     await load()
   } catch (e: any) {
     error.value = e?.message || '保存简历失败'
@@ -217,6 +512,7 @@ async function saveJd() {
     await http.post('/jds', { title: jdTitle.value, content: jdBody.value })
     jdTitle.value = ''
     jdBody.value = ''
+    flashOk('JD 已保存')
     await load()
   } catch (e: any) {
     error.value = e?.message || '保存 JD 失败'
@@ -230,6 +526,8 @@ async function removeResume(id: number) {
   try {
     await http.delete(`/resumes/${id}`)
     if (selectedResume.value === id) selectedResume.value = null
+    if (Number(opt.resumeId) === id) opt.resumeId = ''
+    if (Number(pol.resumeId) === id) pol.resumeId = ''
     await load()
   } catch (e: any) {
     error.value = e?.message || '删除简历失败'
@@ -241,9 +539,27 @@ async function removeJd(id: number) {
   try {
     await http.delete(`/jds/${id}`)
     if (selectedJd.value === id) selectedJd.value = null
+    if (Number(gen.jdId) === id) gen.jdId = ''
+    if (Number(opt.jdId) === id) opt.jdId = ''
     await load()
   } catch (e: any) {
     error.value = e?.message || '删除 JD 失败'
+  }
+}
+
+async function loadResumeToEditor(id: number) {
+  busy.value = true
+  error.value = ''
+  try {
+    const { data } = await http.get(`/resumes/${id}`)
+    resumeTitle.value = data?.title || ''
+    resumeBody.value = data?.contentText || ''
+    selectResume(id)
+    await focusForm('resume')
+  } catch (e: any) {
+    error.value = e?.message || '载入失败'
+  } finally {
+    busy.value = false
   }
 }
 
@@ -251,8 +567,9 @@ async function parseResume(id: number) {
   busy.value = true
   error.value = ''
   try {
-    const { data } = await http.post(`/resumes/${id}/parse`)
+    const { data } = await http.post(`/resumes/${id}/parse`, null, { timeout: AI_TIMEOUT })
     parsed.value = data
+    selectResume(id)
   } catch (e: any) {
     error.value = e?.message || '解析失败'
   } finally {
@@ -265,10 +582,11 @@ async function runMatch(deep: boolean) {
   error.value = ''
   deepAnalysis.value = null
   try {
-    const { data } = await http.post('/resume-jd-match', {
-      resumeId: selectedResume.value,
-      jdId: selectedJd.value,
-    }, { params: { deep: deep ? 'true' : 'false' } })
+    const { data } = await http.post(
+      '/resume-jd-match',
+      { resumeId: selectedResume.value, jdId: selectedJd.value },
+      { params: { deep: deep ? 'true' : 'false' }, timeout: deep ? AI_TIMEOUT : 15000 },
+    )
     match.value = data
     if (deep) {
       deepAnalysis.value = data?.analysis || null
@@ -286,7 +604,155 @@ async function runMatch(deep: boolean) {
   }
 }
 
-onMounted(load)
+function showCraft(mode: 'generate' | 'optimize' | 'polish', data: CraftResult) {
+  craftMode.value = mode
+  craft.value = data
+  craftTab.value = mode
+  nextTick(() => {
+    document.getElementById('ai-craft')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  })
+}
+
+async function runGenerate() {
+  craftBusy.value = true
+  error.value = ''
+  try {
+    const { data } = await http.post(
+      '/resumes/generate',
+      {
+        targetRole: gen.targetRole.trim(),
+        years: gen.years.trim(),
+        skills: splitSkills(gen.skillsText),
+        highlights: gen.highlights.trim(),
+        education: gen.education.trim(),
+        tone: gen.tone,
+        jdId: toOptionalId(gen.jdId),
+      },
+      { timeout: AI_TIMEOUT },
+    )
+    showCraft('generate', data)
+  } catch (e: any) {
+    error.value = e?.message || '生成失败'
+  } finally {
+    craftBusy.value = false
+  }
+}
+
+async function runOptimize() {
+  craftBusy.value = true
+  error.value = ''
+  try {
+    const resumeId = toOptionalId(opt.resumeId)
+    const body: Record<string, unknown> = {
+      focus: opt.focus,
+      jdId: toOptionalId(opt.jdId),
+    }
+    if (resumeId) body.resumeId = resumeId
+    else {
+      body.title = resumeTitle.value || '未命名简历'
+      body.content = resumeBody.value
+    }
+    const url = resumeId ? `/resumes/${resumeId}/optimize` : '/resumes/optimize'
+    const { data } = await http.post(url, body, { timeout: AI_TIMEOUT })
+    showCraft('optimize', { ...data, resumeId: data?.resumeId ?? resumeId ?? null })
+  } catch (e: any) {
+    error.value = e?.message || '优化失败'
+  } finally {
+    craftBusy.value = false
+  }
+}
+
+async function runPolish() {
+  craftBusy.value = true
+  error.value = ''
+  try {
+    const resumeId = toOptionalId(pol.resumeId)
+    const body: Record<string, unknown> = {
+      style: pol.style,
+      length: pol.length,
+    }
+    if (resumeId) body.resumeId = resumeId
+    else {
+      body.title = resumeTitle.value || '未命名简历'
+      body.content = resumeBody.value
+    }
+    const url = resumeId ? `/resumes/${resumeId}/polish` : '/resumes/polish'
+    const { data } = await http.post(url, body, { timeout: AI_TIMEOUT })
+    showCraft('polish', { ...data, resumeId: data?.resumeId ?? resumeId ?? null })
+  } catch (e: any) {
+    error.value = e?.message || '包装失败'
+  } finally {
+    craftBusy.value = false
+  }
+}
+
+function quickOptimize(id: number) {
+  craftTab.value = 'optimize'
+  opt.resumeId = id
+  selectResume(id)
+  void runOptimize()
+}
+
+function quickPolish(id: number) {
+  craftTab.value = 'polish'
+  pol.resumeId = id
+  selectResume(id)
+  void runPolish()
+}
+
+function applyCraftToEditor() {
+  if (!craft.value) return
+  resumeTitle.value = craft.value.title || resumeTitle.value
+  resumeBody.value = craft.value.contentText || ''
+  void focusForm('resume')
+  flashOk('已写入编辑器，确认后可保存')
+}
+
+async function saveCraftAsNew() {
+  if (!craft.value?.contentText) return
+  busy.value = true
+  error.value = ''
+  try {
+    await http.post('/resumes', {
+      title: craft.value.title || 'AI 简历',
+      content: craft.value.contentText,
+    })
+    flashOk('已另存为新简历')
+    await load()
+  } catch (e: any) {
+    error.value = e?.message || '保存失败'
+  } finally {
+    busy.value = false
+  }
+}
+
+async function overwriteCraft() {
+  if (!craft.value?.resumeId || !craft.value.contentText) return
+  if (!window.confirm('确定用当前结果覆盖原简历？解析缓存将清空。')) return
+  busy.value = true
+  error.value = ''
+  try {
+    await http.put(`/resumes/${craft.value.resumeId}`, {
+      title: craft.value.title || '简历',
+      content: craft.value.contentText,
+    })
+    flashOk('原简历已更新')
+    await load()
+  } catch (e: any) {
+    error.value = e?.message || '覆盖失败'
+  } finally {
+    busy.value = false
+  }
+}
+
+onMounted(async () => {
+  await load()
+  if (route.hash === '#jd-form') await focusForm('jd')
+  else if (route.hash === '#resume-form') await focusForm('resume')
+  else if (route.hash === '#ai-craft') {
+    document.getElementById('ai-craft')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+})
 </script>
 
 <style scoped>
@@ -294,6 +760,8 @@ onMounted(load)
 .col { padding: 18px 20px 20px; }
 .fields { display: grid; gap: 12px; margin-bottom: 14px; }
 .field > span { font-size: 12.5px; font-weight: 600; color: var(--ink2); }
+.field.wide { grid-column: 1 / -1; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 
 .items { margin-top: 18px; display: grid; gap: 0; }
 .item {
@@ -330,6 +798,47 @@ onMounted(load)
 .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
 
 .block { margin-top: 14px; }
+.craft { padding: 18px 20px 20px; margin-bottom: 14px; }
+.craft-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.chip {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink2);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: border-color 160ms var(--ease), background 160ms var(--ease), color 160ms var(--ease);
+}
+.chip:hover { border-color: var(--link-hover-border, var(--line)); color: var(--ink); }
+.chip.on {
+  border-color: var(--solid-border, color-mix(in srgb, var(--brand) 35%, var(--line)));
+  background: var(--solid-bg, color-mix(in srgb, var(--brand) 10%, transparent));
+  color: var(--solid-ink, var(--brand-ink, var(--ink)));
+}
+.craft-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 0;
+}
+.craft-foot { grid-column: 1 / -1; display: flex; gap: 10px; flex-wrap: wrap; }
+.tip { margin: 0; font-size: 12.5px; grid-column: 1 / -1; }
+.craft-result {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-soft);
+}
+.craft-result h3 { margin: 0; font-size: 15px; }
+.craft-title { margin: 8px 0 10px; font-size: 14px; color: var(--ink); }
+.craft-list {
+  margin: 0 0 10px;
+  padding-left: 1.1rem;
+  font-size: 12.8px;
+  color: var(--ink2);
+  line-height: 1.65;
+}
+.craft-list.tips { color: var(--muted); }
+.craft-acts { margin-top: 10px; }
+
 .match { padding: 18px 20px 20px; }
 .match-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .score { margin: 0; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--ink2); }
@@ -343,8 +852,20 @@ onMounted(load)
 .train-item { padding: 8px 0; border-top: 1px solid var(--line-soft); }
 .train-item .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .tag.link { text-decoration: none; color: var(--brand-ink); }
+.linkish {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  color: var(--brand);
+  font: inherit;
+  cursor: pointer;
+}
+.linkish:hover { text-decoration: underline; }
 @media (max-width: 900px) {
   .deep-grid { grid-template-columns: minmax(0, 1fr); }
+  .craft-fields { grid-template-columns: minmax(0, 1fr); }
 }
 
 .parsed { padding: 18px 20px 20px; }
@@ -367,6 +888,6 @@ onMounted(load)
   .grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 680px) {
-  .col { padding: 16px; }
+  .col, .craft { padding: 16px; }
 }
 </style>

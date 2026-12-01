@@ -118,7 +118,13 @@
           </div>
         </div>
       </div>
-      <p v-else class="empty">分类数据暂不可用，可直接进入课程中心浏览。</p>
+      <p v-else class="empty">
+        分类数据暂不可用，可直接进入
+        <RouterLink to="/learn">课程中心</RouterLink>
+        或
+        <RouterLink to="/practice">练习沙箱</RouterLink>
+        。
+      </p>
     </section>
 
     <!-- ④ 本周精选 -->
@@ -196,7 +202,61 @@
         课程数据暂不可用
         <button type="button" class="retry" @click="retryFeatured">重试</button>
       </p>
-      <p v-else class="empty">{{ featuredEmpty }}</p>
+      <p v-else class="empty">
+        {{ featuredEmpty }}
+        <RouterLink to="/problems">题库</RouterLink>
+        ·
+        <RouterLink to="/practice">练习沙箱</RouterLink>
+        ·
+        <RouterLink to="/learn">学习站</RouterLink>
+      </p>
+    </section>
+
+    <!-- ④.5 项目集训营 -->
+    <section id="camps" class="wrap section">
+      <div class="sec-head">
+        <div>
+          <h2>项目集训营</h2>
+          <p>按阶段刷题与复盘，也可用 AI 生成专属营。</p>
+        </div>
+        <div class="more-row">
+          <RouterLink class="more" to="/camps#ai-camp">AI 生成</RouterLink>
+          <RouterLink class="more" to="/camps">
+            查看全部
+            <AppIcon name="arrow-right" :size="14" />
+          </RouterLink>
+        </div>
+      </div>
+
+      <div v-if="campStrip.length" class="camp-strip">
+        <RouterLink
+          v-for="c in campStrip"
+          :key="c.id"
+          class="camp-chip"
+          :to="`/camps/${c.slug}`"
+        >
+          <div class="camp-chip__top">
+            <span class="camp-diff" :data-d="c.difficulty">{{ campDiffLabel(c.difficulty) }}</span>
+            <span v-if="c.mine" class="camp-mark">我的</span>
+            <span v-else-if="c.source === 'AI'" class="camp-mark">AI</span>
+            <span v-if="(c.progressPercent || 0) >= 100" class="camp-mark ok">完成</span>
+            <span v-else-if="c.started" class="camp-mark">进行中</span>
+          </div>
+          <strong>{{ c.title }}</strong>
+          <span class="camp-meta">
+            {{ c.problemDone || 0 }}/{{ c.problemTotal || 0 }} 题 · {{ c.progressPercent || 0 }}%
+          </span>
+          <i class="camp-bar" aria-hidden="true"><b :style="{ width: `${c.progressPercent || 0}%` }" /></i>
+        </RouterLink>
+      </div>
+      <p v-else-if="campsError" class="empty">
+        集训营暂不可用
+        <button type="button" class="retry" @click="retryCamps">重试</button>
+      </p>
+      <p v-else class="empty">
+        {{ campsEmpty }}
+        <RouterLink to="/camps#ai-camp">用 AI 生成</RouterLink>
+      </p>
     </section>
 
     <!-- ⑤ CTA -->
@@ -221,15 +281,23 @@
         <div class="veil" aria-hidden="true" />
         <div class="cta-inner">
           <h2>把今天学到的那一步<br />立刻练成手感</h2>
-          <p>今日一题跟着课程走：判题结果、错题回流、面试复盘都在同一条线上。做完不用自己记，系统会告诉你下一步练什么。</p>
+          <p>今日一题跟课程走；练习沙箱随便试；打卡把坚持攒下来。判题、错题与面试复盘都在同一条线上。</p>
           <div class="btns">
             <RouterLink class="b1" :to="daily ? `/problems/${daily.slug}` : '/problems'">
               开始今日一题
               <AppIcon name="arrow-right" :size="14" />
             </RouterLink>
-            <RouterLink class="b2" to="/plan">
-              查看学习计划
+            <RouterLink class="b2" to="/practice">
+              练习沙箱
+              <AppIcon name="code" :size="14" />
+            </RouterLink>
+            <RouterLink class="b2" to="/camps">
+              项目集训营
               <AppIcon name="arrow-right" :size="14" />
+            </RouterLink>
+            <RouterLink class="b2" to="/growth">
+              打卡日历
+              <AppIcon name="calendar" :size="14" />
             </RouterLink>
           </div>
         </div>
@@ -262,6 +330,19 @@ interface ProblemBrief {
   difficulty: string
 }
 
+interface CampBrief {
+  id: number
+  slug: string
+  title: string
+  difficulty?: string
+  source?: string
+  mine?: boolean
+  started?: boolean
+  progressPercent?: number
+  problemDone?: number
+  problemTotal?: number
+}
+
 /* 方向墙里的一个格子：真实分类，或补位空框 */
 interface WallItem {
   cat?: Category
@@ -282,6 +363,8 @@ const courseTotal = ref<number | null>(null)
 const categoriesOk = ref(false)
 const problemsOk = ref(false)
 const featuredError = ref(false)
+const camps = ref<CampBrief[]>([])
+const campsError = ref(false)
 const loading = ref(true)
 const keyword = ref('')
 const searchInput = ref<HTMLInputElement | null>(null)
@@ -334,7 +417,27 @@ const featured = computed(() =>
     .slice(0, 6),
 )
 
-const featuredEmpty = computed(() => (loading.value ? '课程加载中…' : '暂无已发布课程，可先去题库练两道。'))
+const featuredEmpty = computed(() => (loading.value ? '课程加载中…' : '暂无已发布课程。'))
+
+const campStrip = computed(() =>
+  [...camps.value]
+    .sort((a, b) => {
+      const am = a.mine ? 1 : 0
+      const bm = b.mine ? 1 : 0
+      if (am !== bm) return bm - am
+      const aa = a.started && (a.progressPercent || 0) < 100 ? 1 : 0
+      const ba = b.started && (b.progressPercent || 0) < 100 ? 1 : 0
+      if (aa !== ba) return ba - aa
+      return (b.progressPercent || 0) - (a.progressPercent || 0)
+    })
+    .slice(0, 4),
+)
+
+const campsEmpty = computed(() => (loading.value ? '集训营加载中…' : '暂无集训营。'))
+
+function campDiffLabel(d?: string) {
+  return d === 'EASY' ? '简单' : d === 'MEDIUM' ? '中等' : d === 'HARD' ? '困难' : d || '—'
+}
 
 /* —— 方向墙：两行跑马灯，分类不足时用空框补足长度 —— */
 const HUES: Record<string, number> = {
@@ -465,12 +568,28 @@ function retryFeatured() {
   void loadCourses()
 }
 
+async function loadCamps() {
+  campsError.value = false
+  try {
+    const { data } = await http.get<CampBrief[]>('/camps')
+    camps.value = Array.isArray(data) ? data : []
+  } catch {
+    campsError.value = true
+    camps.value = []
+  }
+}
+
+function retryCamps() {
+  void loadCamps()
+}
+
 onMounted(async () => {
   const [, categoryRes, problemRes, dailyRes] = await Promise.allSettled([
     loadCourses(),
     fetchCategories(),
     http.get<ProblemBrief[]>('/problems'),
     http.get<ProblemBrief>('/problems/daily'),
+    loadCamps(),
   ])
 
   if (categoryRes.status === 'fulfilled') {
@@ -530,6 +649,11 @@ onMounted(async () => {
   font-size: 13px;
   color: var(--hp-muted);
 }
+.hp .empty a {
+  color: var(--hp-brand, var(--brand));
+  text-decoration: none;
+}
+.hp .empty a:hover { text-decoration: underline; }
 .hp .retry {
   margin-left: 10px;
   height: 26px;
@@ -1351,6 +1475,82 @@ html[data-theme="dark"] .hp .cta .veil {
     radial-gradient(70% 120% at 100% 50%, rgba(8, 12, 20, 0) 46%, rgba(8, 12, 20, 0.4) 100%);
 }
 
+/* ---------------- ④.5 集训营条 ---------------- */
+.hp .camp-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.hp .camp-chip {
+  display: grid;
+  gap: 8px;
+  padding: 14px 15px 13px;
+  border: 1px solid var(--hp-line);
+  border-radius: var(--hp-r);
+  background: var(--hp-card);
+  text-decoration: none;
+  color: inherit;
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+.hp .camp-chip:hover {
+  border-color: var(--link-hover-border);
+  transform: translateY(-2px);
+  box-shadow: 0 16px 32px -22px rgba(16, 20, 30, 0.45);
+}
+.hp .camp-chip__top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.hp .camp-diff {
+  font-size: 11px;
+  font-weight: 650;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--hp-line);
+  color: var(--hp-muted);
+}
+.hp .camp-diff[data-d='EASY'] { color: var(--ok); }
+.hp .camp-diff[data-d='MEDIUM'] { color: #b7791f; }
+.hp .camp-diff[data-d='HARD'] { color: var(--danger); }
+.hp .camp-mark {
+  font-size: 11px;
+  font-weight: 650;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--hp-line);
+  color: var(--hp-muted);
+  background: var(--surface-soft);
+}
+.hp .camp-mark.ok { color: var(--ok); }
+.hp .camp-chip strong {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+  color: var(--hp-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hp .camp-meta {
+  font-size: 12px;
+  color: var(--hp-muted);
+}
+.hp .camp-bar {
+  display: block;
+  height: 5px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--hp-line) 80%, transparent);
+  overflow: hidden;
+}
+.hp .camp-bar b {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--brand, #1677ff);
+}
+
 /* ---------------- 响应式 ---------------- */
 @media (max-width: 1180px) {
   .hp .hero-inner {
@@ -1432,6 +1632,9 @@ html[data-theme="dark"] .hp .cta .veil {
   .hp .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .hp .camp-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .hp .stats {
     grid-template-columns: repeat(2, 1fr);
   }
@@ -1485,6 +1688,9 @@ html[data-theme="dark"] .hp .cta .veil {
     gap: 10px;
   }
   .hp .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hp .camp-strip {
     grid-template-columns: minmax(0, 1fr);
   }
   .hp .cta {

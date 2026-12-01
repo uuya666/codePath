@@ -4,7 +4,6 @@
 
     <header class="page-head">
       <div>
-        <span class="eyebrow"><i class="pip" aria-hidden="true" />判题 · 错题回流</span>
         <h1>错题本</h1>
         <p class="sub">关联知识点、最近提交代码与重练入口</p>
       </div>
@@ -92,8 +91,20 @@
             暂无保存的源码（旧提交可能仅有哈希 {{ m.lastCodeHash?.slice(0, 12) }}…）
           </p>
         </article>
-        <p v-if="auth.token && items.length && !filtered.length && !error" class="empty">没有匹配的错题</p>
-        <p v-if="auth.token && !items.length && !error" class="empty">暂无错题，去题库练两道。</p>
+        <p v-if="auth.token && items.length && !filtered.length && !error" class="empty">
+          没有匹配的错题。
+          <button class="linkish" type="button" @click="clearFilters">清除筛选</button>
+          或去
+          <RouterLink to="/problems">题库</RouterLink>
+          。
+        </p>
+        <p v-if="auth.token && !items.length && !error" class="empty">
+          暂无错题。
+          <RouterLink to="/problems">去题库</RouterLink>
+          或先在
+          <RouterLink to="/practice">练习沙箱</RouterLink>
+          热身。
+        </p>
       </div>
     </template>
   </div>
@@ -120,6 +131,10 @@ const kpFilter = ref(typeof route.query.kp === 'string' ? route.query.kp : '')
 function setKp(code: string) {
   kpFilter.value = code
   void router.replace({ query: code ? { kp: code } : {} })
+}
+
+function clearFilters() {
+  setKp('')
 }
 
 const kpOptions = computed(() => {
@@ -267,12 +282,15 @@ onMounted(load)
 }
 .code-wrap .code-block pre { max-height: 240px; }
 .linkish {
+  appearance: none;
   border: 0;
+  padding: 0;
+  margin: 0;
   background: transparent;
-  color: var(--muted);
-  font-size: 12px;
+  color: var(--brand);
+  font: inherit;
   cursor: pointer;
 }
-.linkish:hover { color: var(--ink); }
+.linkish:hover { text-decoration: underline; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 </style>

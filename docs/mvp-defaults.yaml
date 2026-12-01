@@ -11,6 +11,18 @@ languages:
   - id: python
     runtime: "CPython 3.11"
     note: README 首版建议语言之一
+  - id: javascript
+    runtime: "Node.js 12+"
+    note: 沙箱镜像含 nodejs；与 java/cpp/python 同属判题语言集
+  - id: go
+    runtime: "Go 1.18+"
+    note: 沙箱镜像含 golang-go；单文件 GOPATH 模式编译
+  - id: rust
+    runtime: "rustc (Ubuntu apt)"
+    note: 沙箱镜像含 rustc；单文件 rustc -O，无 cargo 拉依赖
+  - id: csharp
+    runtime: "Mono mcs"
+    note: 沙箱镜像含 mono-mcs / mono-runtime；单文件 mcs → mono Main.exe
 
 ai:
   primary_provider: openai_compatible

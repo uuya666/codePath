@@ -2,7 +2,6 @@
   <div class="page page--narrow">
     <header class="page-head">
       <div>
-        <span class="eyebrow"><i class="pip" aria-hidden="true" />成长 · 个性化计划</span>
         <h1>我的学习计划</h1>
         <p class="sub">按选定路线、进度、错题与薄弱点动态生成下一步</p>
       </div>
@@ -27,6 +26,11 @@
     <p v-else-if="auth.token && !plan" class="empty">
       还没有学习计划。
       <button class="btn ghost sm" type="button" :disabled="busy" @click="refresh">立即生成</button>
+      或先
+      <RouterLink to="/path">选路线</RouterLink>
+      /
+      <RouterLink to="/practice">练习沙箱</RouterLink>
+      。
     </p>
 
     <template v-else-if="plan">
@@ -61,7 +65,15 @@
           </div>
         </li>
       </ol>
-      <p v-else class="empty">计划里还没有下一步，先去选一条学习路线或完成一节课。</p>
+      <p v-else class="empty">
+        计划里还没有下一步。先去
+        <RouterLink to="/path">选路线</RouterLink>
+        、
+        <RouterLink to="/learn">学一节</RouterLink>
+        或
+        <RouterLink to="/practice">练一段</RouterLink>
+        。
+      </p>
     </template>
   </div>
 </template>

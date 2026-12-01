@@ -1,4 +1,4 @@
-# CodePath 判题沙箱：Java 17 / C++17 / Python3 + 可选 nsjail
+# CodePath 判题沙箱：Java 17 / C++17 / Python3 / Node.js / Go / Rust / C#(Mono) + 可选 nsjail
 # 外层 docker run 另施 --network=none / cgroup / seccomp / cap-drop
 FROM docker.m.daocloud.io/library/ubuntu:22.04
 
@@ -10,6 +10,11 @@ RUN apt-get update \
       openjdk-17-jdk-headless \
       g++ \
       python3 \
+      nodejs \
+      golang-go \
+      rustc \
+      mono-mcs \
+      mono-runtime \
       coreutils \
       time \
       ca-certificates \

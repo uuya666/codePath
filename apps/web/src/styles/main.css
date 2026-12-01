@@ -467,6 +467,8 @@ a.avatar { text-decoration: none; }
 
 .empty { margin: 0; padding: 18px 0; font-size: 13px; color: var(--muted); }
 .empty .btn { margin-left: 10px; }
+.empty a { color: var(--brand); text-decoration: none; }
+.empty a:hover { text-decoration: underline; }
 
 /* 折叠块统一指示器：等宽描边 chevron，替代 ▸/▾ 字体符号与浏览器原生三角 */
 .disclosure > summary {
@@ -501,6 +503,11 @@ a.avatar { text-decoration: none; }
 .notice--err { border-left-color: var(--notice-err-bar); background: var(--notice-err-bg); }
 .notice--warn { border-left-color: var(--notice-warn-bar); background: var(--notice-warn-bg); }
 .notice--info { border-left-color: var(--notice-info-bar); background: var(--notice-info-bg); }
+.notice--ok {
+  border-left-color: #1f8a5b;
+  background: color-mix(in srgb, #1f8a5b 10%, var(--panel));
+  color: #1f8a5b;
+}
 .notice .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
 /* KPI 数据条：沿用首页「数据条」的分隔线语言 */
@@ -684,7 +691,7 @@ a.avatar { text-decoration: none; }
 .table tbody tr { transition: background 140ms var(--ease); }
 .table tbody tr:hover { background: var(--surface-muted); }
 
-/* —— 列表行（检索结果 / 流水 / 评论） —— */
+/* —— 列表行（搜索结果 / 流水 / 评论） —— */
 .rows { display: grid; gap: 8px; }
 .row-item {
   display: flex;
