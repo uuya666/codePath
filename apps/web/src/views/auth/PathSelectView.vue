@@ -159,7 +159,7 @@ async function confirm() {
   background: var(--panel);
   transition: transform 180ms var(--ease), box-shadow 180ms var(--ease), border-color 180ms var(--ease);
 }
-.path-card:hover { border-color: var(--link-hover-border); transform: translateY(-2px); box-shadow: var(--shadow-md); }
+.path-card:hover { border-color: var(--link-hover-border); transform: translateY(-2px); box-shadow: var(--glass-elev-2); }
 .path-card.active { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
 .path-card h3 {
   margin: 0 0 6px;

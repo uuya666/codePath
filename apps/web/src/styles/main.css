@@ -33,6 +33,9 @@
   --surface-input: #ffffff;
   --surface-muted: #fcfcfe;
   --surface-soft: #f6f7fa;
+  /* 设置弹窗图标导轨的底色：刻意与 --surface-soft 解耦。
+     导轨的三态是 color-mix(--ink N%, 这个值) 叠出来的，动 --surface-soft 不该连累状态色。 */
+  --rail-surface: #f6f7fa;
   --surface-chip: #f3f4f8;
   --ghost-hover: #fafbfc;
   --ghost-border-hover: #d4d8e1;
@@ -53,6 +56,25 @@
   --select-border: transparent;
   --glass-bg: rgba(255, 255, 255, 0.82);
   --glass-border: rgba(255, 255, 255, 0.72);
+  /* —— 玻璃令牌 ——
+     深色主题才真的“玻璃”；浅色这边给等价实底，组件可以无条件引用这套变量，
+     不必在每个组件里再写一遍 html[data-theme="dark"] 的成对覆盖。
+     --glass-bg / --glass-border 是首页浮层在用的旧令牌，语义不同，别混用。 */
+  --glass-card-bg: var(--panel);
+  --glass-card-bg-hover: var(--panel);
+  --glass-card-bg-active: var(--panel);
+  --glass-window-bg: var(--panel);
+  --glass-flyout-bg: var(--panel);
+  --glass-hairline: var(--line);
+  --glass-hairline-hover: var(--link-hover-border);
+  --glass-elev-1: var(--shadow-sm);
+  --glass-elev-2: var(--shadow-md);
+  /* 浅色下只有设置弹窗用 elev-3，这里原样保留它原来那两层阴影，浅色观感零变化 */
+  --glass-elev-3: var(--shadow-lg), 0 28px 64px -36px rgba(10, 12, 20, 0.45);
+  --glass-blur-card: none;
+  --glass-blur-window: none;
+  --glass-blur-flyout: none;
+  --glass-ink2: var(--ink2);
   --notice-err-bg: #fef7f6;
   --notice-err-bar: #e0857c;
   --notice-warn-bg: #fdf9f0;
@@ -88,7 +110,9 @@ html[data-theme="dark"] {
   --ink: #eef1f8;
   --ink2: #bcc4d3;
   --muted: #8892a6;
-  --faint: #667085;
+  /* 从 #667085 抬一档：原值在 #0c1119 的输入框上只有 3.81:1，placeholder、11px 小字、9.5px 眉标都读不清；
+     抬到 #7a8395 后 4.96:1。--muted 本身在实底上是 7.45:1，不动，保住「主/次/弱」三级。 */
+  --faint: #7a8395;
   --line: rgba(255, 255, 255, 0.08);
   --line-soft: rgba(255, 255, 255, 0.045);
   --panel: #0a0f18;
@@ -110,10 +134,13 @@ html[data-theme="dark"] {
   --surface-input: #0c1119;
   --surface-muted: #0e141d;
   --surface-soft: #111823;
+  --rail-surface: #111823;
   --surface-chip: #151d29;
   --ghost-hover: #10151e;
   --ghost-border-hover: #2a3344;
-  --link-hover-border: #2a3344;
+  /* 深色下灰描边在近黑底上几乎不可见，component 里几十处 :hover 用的是这个令牌，
+     一处换成半透明白就全站生效，不必逐个组件去改 */
+  --link-hover-border: rgba(255, 255, 255, 0.2);
   --focus-border: #35456b;
   --focus-ring: rgba(107, 134, 245, 0.22);
   --on-ink: #05070d;
@@ -130,7 +157,9 @@ html[data-theme="dark"] {
 
   /* 实底控件：深空里改用靛蓝实底 + 细亮边，替代近白实块（白块在近黑底上过曝） */
   --solid-bg: #4e63d8;
-  --solid-bg-hover: #5d73e8;
+  /* hover 从 #5d73e8 收一档：那是全站主按钮的悬停底，白字在 #5d73e8 上只有 4.14:1，
+     压到 4.5 以下。改成 #5569de 后 4.71:1，视觉上几乎看不出差别。 */
+  --solid-bg-hover: #5569de;
   --solid-ink: #ffffff;
   --solid-border: #6479e9;
   /* 选中态：半透明白，安静地压在深空上，不抢正文 */
@@ -139,6 +168,32 @@ html[data-theme="dark"] {
   --select-border: rgba(255, 255, 255, 0.1);
   --glass-bg: rgba(9, 14, 23, 0.78);
   --glass-border: rgba(255, 255, 255, 0.12);
+
+  /* —— 玻璃三档 ——
+     按“离正文有多近”分层。α 与 UX 的实算对齐，最坏底是纯白壁纸 × dim 78% ≈ #3b3d41
+     （不是想象中的 #fff6e6），三档的正文对比度依次是 15.28 / 16.25 / 16.54，都有 2 倍余量：
+       卡片 .76 → 星点透四分之一，正文仍读得清；
+       窗口 .88 → 设置弹窗/认证卡，正文密度最高，只允许一层氛围透上来；
+       浮层 .90 → 下拉与菜单，必须随时压住底下任何东西（与窗口同族，不再往下分第四档）。
+     blur 里的 brightness 是刻意压低合成底亮度的：观感几乎不变，所有层级的对比度都松一档。
+     唯一扛不住低 α 的是 --faint：#667085 在任何一档都到不了 4.5，所以它被抬到 #7a8395（见上）。 */
+  --glass-card-bg: rgba(11, 17, 27, 0.76);
+  --glass-card-bg-hover: color-mix(in srgb, #fff 3%, rgba(11, 17, 27, 0.76));
+  --glass-card-bg-active: color-mix(in srgb, #fff 5.5%, rgba(11, 17, 27, 0.76));
+  --glass-window-bg: rgba(10, 15, 24, 0.88);
+  --glass-flyout-bg: rgba(9, 13, 21, 0.9);
+  --glass-hairline: rgba(255, 255, 255, 0.11);
+  --glass-hairline-hover: rgba(255, 255, 255, 0.2);
+  --glass-elev-1: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 14px 30px -26px rgba(0, 0, 0, 0.55);
+  --glass-elev-2: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 20px 40px -24px rgba(0, 0, 0, 0.68);
+  --glass-elev-3: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 40px 80px -36px rgba(0, 0, 0, 0.8);
+  --glass-blur-card: blur(16px) saturate(1.15) brightness(0.96);
+  --glass-blur-window: blur(22px) saturate(1.2) brightness(0.94);
+  --glass-blur-flyout: blur(22px) saturate(1.18) brightness(0.93);
+  /* 玻璃面内的次文本色：介于 --ink2 #bcc4d3 与 --muted #8892a6 之间。
+     卡片档用它接住 --muted/--faint（静态 9.24:1，叠上 hover 的 3% 白与顶部高光后 8.31:1），
+     窗口/浮层档不用它 —— 那两档的 --muted 本来就有 7.86:1，提亮反而把层级压平。 */
+  --glass-ink2: #b6becd;
 
   color-scheme: dark;
 }
@@ -181,45 +236,148 @@ html[data-theme="dark"] .subnav {
 /* 首页原本用 .hp 铺了一层实底，会把星场整块挡住；深色下交给 body 兜底 */
 html[data-theme="dark"] .hp { background: transparent; }
 
-/* —— 深色层次微调 ——
-   近黑底上纯色面板会显得"贴纸"，加一层极淡的顶部受光模拟环境光；
-   hover 描边用半透明白，替代浅色主题里的灰色描边（深色下灰边几乎不可见）。 */
-html[data-theme="dark"] .panel,
-html[data-theme="dark"] .auth-card,
-html[data-theme="dark"] .row-item {
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.026), rgba(255, 255, 255, 0) 110px);
-}
-html[data-theme="dark"] .is-link:hover {
-  box-shadow: var(--shadow-md), 0 0 0 1px rgba(255, 255, 255, 0.07);
-}
-html[data-theme="dark"] .auth-card {
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.035), var(--shadow-lg);
-}
 html[data-theme="dark"] .table th { color: var(--muted); }
 html[data-theme="dark"] .code-block { border-color: rgba(255, 255, 255, 0.09); }
 
-/* —— 深色主题：卡片玻璃化（全透明）——
-   星场是纵向铺开的，整块实底卡片会把画面切成一个个方块；这里把卡片底色彻底去掉，
-   只靠「毛玻璃模糊 + 一圈细亮边 + 顶部一道受光」立起体积，卡片像悬在星空上的玻璃片。
-   适用范围：卡片网格里的独立卡片；编辑器、课时正文、弹窗、表格这些承载正文的容器仍保持不透明面板，
-   避免星点透到正文下面影响阅读。
-   注意：① 底色必须真透明（background-color: transparent + background-image: none），
-   不要用半透明白去凑「玻璃感」，深色下会整体发灰；② 边框比 --line 略亮一点，否则透明卡片只剩模糊、看不到边界；
-   ③ 不要写 box-shadow，组件自身的 hover 阴影会被这里的规则整条覆盖掉。 */
+/* ============================================================
+   深色主题：玻璃三档（卡片 / 窗口 / 浮层）
+   ------------------------------------------------------------
+   深空 + 星场之下，整块实底会把画面切成一个个方块；玻璃让星场透上来，
+   再靠一圈细亮边 + 顶部一道受光把体积立住。
+   层级按「离正文有多近」分：卡片 .76 → 窗口 .88 → 浮层 .90。
+   α 由 UX 复算过（最坏底：纯白壁纸 × dim 78% ≈ #3b3d41，不是想象中的 #fff6e6）：
+   卡片 / 窗口 / 浮层的正文对比度是 15.28 / 16.25 / 16.54，都有 2 倍余量；
+   真正扛不住的只有 --faint，所以它被抬到 #7a8395，玻璃卡内再交给 --glass-ink2。
+   五条纪律（踩过的坑）：
+   ① 按钮 / 输入框 / 下拉触发器一律 α=1：半透控件在壁纸上明暗不定，可点性就看不出来了；
+   ② 玻璃不得嵌套：窗口里的卡片回落实底 --surface-muted，两层模糊既糊又贵；
+   ③ 顶光用 inset box-shadow 抬 1px 亮线，不要用 border-top-color —— 圆角处会断口，
+      而且任何 hover 改 border-color 都会把它整条冲掉；
+   ④ 不要只把底色设成 transparent 了事：全透明卡上的 --muted 只剩 2:1，星点会直接干扰阅读；
+   ⑤ 窗口的 blur 不能省。实测：身后压着 42% 暗 scrim + 6px 模糊时，α=.88 仍留 12% 透射，
+      而正文近白 #eef1f8，12% 透上来还有约 30 级灰——背后卡片的标题在弹窗里**依然读得出来**，
+      会被当成弹窗自己的内容。所以窗口与认证卡都自带 var(--glass-blur-window)；
+   ⑥ 抬 α 换不来「次文本可以回退到 --muted」：壁纸档 .84 上 --muted 在按下态仍只有 4.48，
+      --glass-ink2 在任何一档都是必需的；
+   ⑦ 这里的注释数字必须与令牌一致。本轮已经出现过「注释写 #fff6e6 / .94，令牌是 #3b3d41 / .90」，
+      下一个人会拿注释里的旧数反推，比数值错本身更危险。
+   ============================================================ */
+html[data-theme="dark"] .panel:not(.panel--solid):not(.table-wrap),
+html[data-theme="dark"] .row-item,
 html[data-theme="dark"] :is(.course-card, .pcard, .path-card, .post, .mcard, .rec, .rel),
 html[data-theme="dark"] .hp .card {
-  background-color: transparent;
-  background-image: none;
-  -webkit-backdrop-filter: blur(12px) saturate(1.2);
-  backdrop-filter: blur(12px) saturate(1.2);
-  border-color: rgba(255, 255, 255, 0.11);
-  border-top-color: rgba(255, 255, 255, 0.19);
+  background-color: var(--glass-card-bg);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0) 96px);
+  -webkit-backdrop-filter: var(--glass-blur-card);
+  backdrop-filter: var(--glass-blur-card);
+  border-color: var(--glass-hairline);
+  box-shadow: var(--glass-elev-1);
+  /* 玻璃面上的次文本就地改写。为什么不能只靠全局抬 --faint：
+     卡片档 .76 上 --muted 7.26、--faint 4.69，暗壁纸下都够；
+     但换成亮壁纸的局部，--muted 掉到 5.09（还撑得住），--faint 直接掉到 2.44。
+     所以 --faint 必须抬到 --glass-ink2，--muted 一起抬是为了不出现
+     「次要文字比弱化文字还暗」的倒挂。改在容器上而不是逐个类上，子组件里的 var() 会跟着继承。 */
+  --muted: var(--glass-ink2);
+  --faint: var(--glass-ink2);
 }
-/* 悬停：边框提亮 + 极淡的一层白，作为可点击的反馈（静止态仍保持全透明） */
+/* ② 嵌套玻璃一律回落实底：两层 backdrop-filter 会把这段文字糊成一团，也白烧一遍合成 */
+html[data-theme="dark"] :is(.panel, .row-item, .auth-card, .sp-panel, .post, .pcard, .mcard, .course-card, .rel, .rec)
+  :is(.panel:not(.panel--solid):not(.table-wrap), .row-item) {
+  background-color: var(--surface-muted);
+  background-image: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* 实底阅读面板（题面 / 编辑器 / 沙箱 / 正文 / 评论）不玻璃化，但保留一层顶部环境光，
+   否则和玻璃卡并排时会显得像一块「贴上去的纯色板」 */
+html[data-theme="dark"] .panel--solid {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.026), rgba(255, 255, 255, 0) 110px);
+}
+/* 认证卡是独立浮起的一整屏卡片，按「窗口」档给，阴影才立得住。
+   刻意不挂在上面那张卡片名单里：名单里带 --muted/--faint 改写，那套是按卡片档 .76 验算的；
+   窗口档 .88 的 --muted 本身就有 7.86:1（UX 复算），不需要提亮。
+   挂在名单里会踩到「自赋值」—— var(--muted) 在自身元素上解析到的是被改写的值，等于噪声，
+   层级也会被压成 3 级。所以描边、顶光、投影在这里补齐。 */
+html[data-theme="dark"] .auth-card {
+  background-color: var(--glass-window-bg);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0) 96px);
+  -webkit-backdrop-filter: var(--glass-blur-window);
+  backdrop-filter: var(--glass-blur-window);
+  border-color: var(--glass-hairline);
+  box-shadow: var(--glass-elev-3);
+}
+
+/* 交互三态：与导轨同一套语言——悬停抬 3% 白、按下 5.5%、描边再提亮一档。
+   必须在这里显式写 hover：这条规则的选择器比组件里那些 .is-link:hover（0,3,0）更重，
+   不写的话组件的 hover 会被整条盖掉、卡片变成点了没反应。 */
+html[data-theme="dark"] .panel:not(.panel--solid):not(.table-wrap):hover,
+html[data-theme="dark"] .row-item:hover,
 html[data-theme="dark"] :is(.course-card, .pcard, .path-card, .post, .mcard, .rec, .rel):hover,
 html[data-theme="dark"] .hp .card:hover {
-  border-color: rgba(255, 255, 255, 0.22);
-  background-color: rgba(255, 255, 255, 0.035);
+  border-color: var(--glass-hairline-hover);
+  background-color: var(--glass-card-bg-hover);
+  box-shadow: var(--glass-elev-2);
+}
+html[data-theme="dark"] .panel:not(.panel--solid):not(.table-wrap):active,
+html[data-theme="dark"] .row-item:active,
+html[data-theme="dark"] :is(.course-card, .pcard, .path-card, .post, .mcard, .rec, .rel):active,
+html[data-theme="dark"] .hp .card:active {
+  background-color: var(--glass-card-bg-active);
+  box-shadow: var(--glass-elev-1);
+}
+/* 窗口 / 浮层里的细分隔线：--line 只有 8% 白，压在玻璃上会整个消失 */
+html[data-theme="dark"] .kpis { border-color: var(--glass-hairline); }
+html[data-theme="dark"] .kpi + .kpi::before { background: var(--glass-hairline); }
+/* 表格行 hover 原本用实底 --surface-muted，压在玻璃上会变成一块「挖空」的深色横条 */
+html[data-theme="dark"] .table tbody tr:hover { background: rgba(255, 255, 255, 0.04); }
+/* 键盘焦点环：全局用的是 --brand，深色玻璃上换更亮的 --brand-ink 才够 3:1 以上 */
+html[data-theme="dark"] .panel:not(.panel--solid):not(.table-wrap):focus-visible,
+html[data-theme="dark"] .row-item:focus-visible,
+html[data-theme="dark"] :is(.course-card, .pcard, .path-card, .post, .mcard, .rec, .rel):focus-visible,
+html[data-theme="dark"] .hp .card:focus-visible {
+  outline-color: var(--brand-ink);
+}
+
+/* 贴壁纸时再抬一档卡片 α（.76 → .84）。
+   照片有高频明暗，同一张卡可能左半压亮部、右半压暗部，字会在卡内「左边清楚右边发糊」，
+   全局统一 α 在单一星场下够，在有照片时就会出问题。只抬卡片层：
+   窗口被 .sp-backdrop 的 scrim 垫住、浮层贴在触发器旁，两者的方差已经被压过。
+   hover / active 必须同步抬，否则会出现「悬停比静止更透」的反向反馈。 */
+html[data-theme="dark"][data-wallpaper="1"] {
+  --glass-card-bg: rgba(11, 17, 27, 0.84);
+  --glass-card-bg-hover: color-mix(in srgb, #fff 3%, rgba(11, 17, 27, 0.84));
+  --glass-card-bg-active: color-mix(in srgb, #fff 5.5%, rgba(11, 17, 27, 0.84));
+  --glass-ink2: #c3cad7;
+}
+
+/* 降级与偏好：改令牌而不是再列一遍选择器。
+   写在令牌层，任何读到 --glass-* 的组件（含尚未写好的）都自动跟着退实底，
+   不会出现「卡片退了、弹窗还没退」这种半退不退的状态。
+   ① 不支持 backdrop-filter：半透就成了纯透明，星点直接糊在字上，必须退；
+   ② 系统「降低透明度」：这是无障碍偏好，无条件服从。悬停/按下另给实底色阶，不能变成点了没反应。 */
+@supports not ((backdrop-filter: blur(2px)) or (-webkit-backdrop-filter: blur(2px))) {
+  html[data-theme="dark"] {
+    --glass-card-bg: var(--surface-muted);
+    --glass-card-bg-hover: var(--surface-chip);
+    --glass-card-bg-active: var(--surface-soft);
+    --glass-window-bg: var(--surface-muted);
+    --glass-flyout-bg: var(--surface-muted);
+    --glass-blur-card: none;
+    --glass-blur-window: none;
+    --glass-blur-flyout: none;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  html[data-theme="dark"] {
+    --glass-card-bg: var(--surface-muted);
+    --glass-card-bg-hover: var(--surface-chip);
+    --glass-card-bg-active: var(--surface-soft);
+    --glass-window-bg: var(--surface-muted);
+    --glass-flyout-bg: var(--surface-muted);
+    --glass-blur-card: none;
+    --glass-blur-window: none;
+    --glass-blur-flyout: none;
+  }
 }
 
 /* 自定义 / 官方壁纸：底图 + 半透明遮罩，保证正文可读 */

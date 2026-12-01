@@ -17,7 +17,7 @@
     <p v-if="loading && auth.token" class="empty">简历与 JD 加载中…</p>
 
     <div v-else-if="auth.token" class="grid">
-      <section class="panel col">
+      <section class="panel panel--solid col">
         <div class="section-head">
           <h2>简历</h2>
           <span class="tag plain">{{ resumes.length }} 份</span>
@@ -54,7 +54,7 @@
         </div>
       </section>
 
-      <section class="panel col">
+      <section class="panel panel--solid col">
         <div class="section-head">
           <h2>JD</h2>
           <span class="tag plain">{{ jds.length }} 条</span>

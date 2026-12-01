@@ -82,7 +82,7 @@
               :class="{ on: activePanel === 'ask' }"
               @click="togglePanel('ask')"
             >
-              <AppIcon name="two-triangles" :size="16" />
+              <AppIcon name="star6" :size="16" />
             </button>
           </div>
           <h1>{{ lesson.title }}</h1>
@@ -180,7 +180,7 @@
             >
               <header class="cp-window__head" @pointerdown="onDragStart">
                 <div class="cp-window__title">
-                  <AppIcon :name="activePanel === 'ask' ? 'two-triangles' : 'notebook'" :size="14" />
+                  <AppIcon :name="activePanel === 'ask' ? 'star6' : 'notebook'" :size="14" />
                   {{ activePanel === 'ask' ? '目录问答' : '阅读笔记' }}
                 </div>
                 <div class="cp-window__actions" @pointerdown.stop>
@@ -200,7 +200,7 @@
                 <template v-if="activePanel === 'ask'">
                   <div v-if="!askResult && !askError && !asking" class="cp-empty">
                     <div class="cp-empty__icon" aria-hidden="true">
-                      <AppIcon name="planet" :size="28" :stroke="1.6" />
+                      <AppIcon name="star6" :size="28" :stroke="1.6" />
                     </div>
                     <h2>想了解本节哪一点？</h2>
                   </div>
@@ -280,9 +280,10 @@
                   />
                   <div class="cp-composer__bar">
                     <div class="cp-composer__left">
-                      <span class="cp-chip">
+                      <!-- 问答面板不放这枚 chip：「仅检索本节资料」是固定行为，不是可选项，占位只会挤掉输入区 -->
+                      <span v-if="activePanel !== 'ask'" class="cp-chip">
                         <AppIcon name="plus" :size="13" />
-                        {{ activePanel === 'ask' ? '仅检索本节资料' : (editingNoteId ? '编辑中' : '新建笔记') }}
+                        {{ editingNoteId ? '编辑中' : '新建笔记' }}
                       </span>
                       <button
                         v-if="activePanel === 'notes' && editingNoteId"

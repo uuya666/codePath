@@ -351,21 +351,20 @@ onBeforeUnmount(() => {
   color: var(--faint);
 }
 
-/* 弹层：面板底色 + 细边 + 浮起阴影，选项 32px 高、6px 圆角 */
+/* 弹层：浮层档玻璃（与设置弹窗同一套令牌），选项 32px 高、6px 圆角 */
 .sel-panel {
   position: fixed;
   z-index: 90;
   padding: 4px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  border: 1px solid var(--line);
+  border: 1px solid var(--glass-hairline);
   border-radius: 10px;
-  background: var(--panel);
-  box-shadow: 0 18px 40px -22px rgba(10, 12, 20, 0.45), 0 2px 6px rgba(10, 12, 20, 0.06);
+  background: var(--glass-flyout-bg);
+  -webkit-backdrop-filter: var(--glass-blur-flyout);
+  backdrop-filter: var(--glass-blur-flyout);
+  box-shadow: var(--glass-elev-2);
   animation: sel-in 120ms var(--ease);
-}
-html[data-theme="dark"] .sel-panel {
-  box-shadow: 0 22px 48px -20px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.04);
 }
 @keyframes sel-in {
   from {

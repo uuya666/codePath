@@ -150,9 +150,15 @@ public class AiRuntimeSettings {
                     ? normalizeBaseUrl(s) : base.baseUrl();
             String model = raw.get("model") instanceof String s && StringUtils.hasText(s)
                     ? s.trim() : base.model();
-            String apiKey = raw.get("apiKey") instanceof String s ? s : base.apiKey();
             boolean enabled = raw.get("enabled") instanceof Boolean b ? b : base.enabled();
-            return new Snapshot(baseUrl, apiKey == null ? "" : apiKey, model, enabled);
+            // 密钥不再从文件读：只认环境变量与服务端内存，浏览器那边另有本地副本
+            Snapshot merged = new Snapshot(baseUrl, base.apiKey(), model, enabled);
+            if (raw.get("apiKey") instanceof String legacy && StringUtils.hasText(legacy)) {
+                // 老版本落过明文，这里读一次就立刻重写，把它从磁盘上抹掉
+                persist(merged);
+                log.info("erased legacy plaintext apiKey from {}", STORE);
+            }
+            return merged;
         } catch (Exception ex) {
             log.warn("failed to read {}: {}", STORE, ex.getMessage());
             return base;
@@ -165,7 +171,7 @@ public class AiRuntimeSettings {
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("baseUrl", snap.baseUrl());
             body.put("model", snap.model());
-            body.put("apiKey", snap.apiKey());
+            // 刻意不落盘 apiKey：它只活在服务端内存与用户浏览器里，重启后由前端补发
             body.put("enabled", snap.enabled());
             objectMapper.writerWithDefaultPrettyPrinter().writeValue(STORE.toFile(), body);
         } catch (Exception ex) {
