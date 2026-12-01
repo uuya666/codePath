@@ -1,7 +1,0 @@
-# apps/uni-mp 独立于仓库根 workspace 安装（见根 pnpm-workspace.yaml 的 !apps/uni-mp）
-# 该文件只用于存放本项目的 pnpm 设置。
-#
-# pnpm 12 在执行 scripts 前会先跑一次依赖校验，本机全局 minimumReleaseAge
-# （24 小时发布冷却）会拦下 lockfile 里刚发布不久的 @babel / rollup 包，
-# 导致每次 dev / build 都先抛一次红错（编译本身不受影响）。这里关掉该校验。
-verifyDepsBeforeRun: false

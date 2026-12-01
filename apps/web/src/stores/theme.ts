@@ -574,7 +574,10 @@ export const useThemeStore = defineStore('theme', () => {
   }
 
   function openPicker() {
-    pickerOpen.value = true
+    // 主题已并入设置弹窗
+    void import('./settings').then(({ useSettingsStore }) => {
+      useSettingsStore().openPicker('theme')
+    })
   }
 
   function closePicker() {

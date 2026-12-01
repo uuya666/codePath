@@ -66,8 +66,10 @@
               class="tool-btn"
               type="button"
               title="阅读笔记"
-              aria-label="打开阅读笔记"
-              @click="openPanel('notes')"
+              :aria-label="activePanel === 'notes' ? '关闭阅读笔记' : '打开阅读笔记'"
+              :aria-pressed="activePanel === 'notes'"
+              :class="{ on: activePanel === 'notes' }"
+              @click="togglePanel('notes')"
             >
               <AppIcon name="notebook" :size="16" />
             </button>
@@ -75,8 +77,10 @@
               class="tool-btn"
               type="button"
               title="目录内问答"
-              aria-label="打开目录内问答"
-              @click="openPanel('ask')"
+              :aria-label="activePanel === 'ask' ? '关闭目录内问答' : '打开目录内问答'"
+              :aria-pressed="activePanel === 'ask'"
+              :class="{ on: activePanel === 'ask' }"
+              @click="togglePanel('ask')"
             >
               <AppIcon name="two-triangles" :size="16" />
             </button>
@@ -164,93 +168,166 @@
 
         <Teleport to="body">
           <Transition name="cp-panel">
-            <div v-if="activePanel" class="cp-modal" @click.self="closePanel">
-              <div
-                class="cp-dialog"
-                role="dialog"
-                aria-modal="true"
-                :aria-label="activePanel === 'ask' ? '目录内问答' : '阅读笔记'"
-              >
-                <header class="cp-dialog-head">
-                  <div class="cp-dialog-title">
-                    <h2>
-                      <AppIcon :name="activePanel === 'ask' ? 'two-triangles' : 'notebook'" :size="17" />
-                      {{ activePanel === 'ask' ? '目录内问答' : '阅读笔记' }}
-                    </h2>
-                    <p class="muted">
-                      {{ activePanel === 'ask'
-                        ? '只检索已发布课程资料，缺资料时会提示「资料未覆盖」'
-                        : '仅自己可见，随课程保存' }}
-                    </p>
-                  </div>
-                  <button class="cp-close" type="button" aria-label="关闭窗口" @click="closePanel">
-                    <AppIcon name="close" :size="16" />
+            <section
+              v-if="activePanel"
+              class="cp-window"
+              :class="{ 'is-dragging': panelDragging, 'is-resizing': panelResizing }"
+              :style="panelStyle"
+              role="dialog"
+              aria-modal="false"
+              :aria-label="activePanel === 'ask' ? '目录内问答' : '阅读笔记'"
+              tabindex="-1"
+            >
+              <header class="cp-window__head" @pointerdown="onDragStart">
+                <div class="cp-window__title">
+                  <AppIcon :name="activePanel === 'ask' ? 'two-triangles' : 'notebook'" :size="14" />
+                  {{ activePanel === 'ask' ? '目录问答' : '阅读笔记' }}
+                </div>
+                <div class="cp-window__actions" @pointerdown.stop>
+                  <button
+                    class="cp-win-btn"
+                    type="button"
+                    aria-label="关闭窗口"
+                    title="关闭"
+                    @click.stop="closePanel"
+                  >
+                    <AppIcon name="close" :size="15" />
                   </button>
-                </header>
+                </div>
+              </header>
 
-                <div class="cp-dialog-body">
-                  <div v-if="activePanel === 'ask'" class="ask-box">
-                    <textarea
-                      ref="askInput"
-                      class="textarea"
-                      v-model="question"
-                      rows="3"
-                      placeholder="针对本节内容提问，例如：这段代码的边界条件是什么？"
-                    />
-                    <div class="ask-actions">
-                      <button class="btn" type="button" :disabled="asking || !question.trim()" @click="ask">
-                        {{ asking ? '检索中…' : '提问' }}
-                      </button>
-                      <span v-if="!auth.token" class="muted">登录后可用</span>
+              <div class="cp-window__body">
+                <template v-if="activePanel === 'ask'">
+                  <div v-if="!askResult && !askError && !asking" class="cp-empty">
+                    <div class="cp-empty__icon" aria-hidden="true">
+                      <AppIcon name="planet" :size="28" :stroke="1.6" />
                     </div>
-                    <p v-if="askError" class="err">{{ askError }}</p>
-                    <div v-if="askResult" class="ask-result">
+                    <h2>想了解本节哪一点？</h2>
+                  </div>
+                  <div v-else class="cp-thread">
+                    <div v-if="lastAsked && (askResult || asking || askError)" class="cp-bubble cp-bubble--user">
+                      {{ lastAsked }}
+                    </div>
+                    <div v-if="asking" class="cp-bubble cp-bubble--ai is-pending">
+                      <span class="cp-dots" aria-hidden="true"><i /><i /><i /></span>
+                      正在检索本节资料…
+                    </div>
+                    <div v-else-if="askError" class="cp-bubble cp-bubble--ai is-err">{{ askError }}</div>
+                    <div v-else-if="askResult" class="cp-bubble cp-bubble--ai">
                       <div v-if="askResult.templateResult" class="degrade">模板降级结果 · 非实时模型推理</div>
-                      <p class="muted" style="margin:0 0 8px;font-size:12px">
-                        检索：{{ retrievalLabel(askResult.retrievalBackend) }}
-                      </p>
+                      <p class="cp-meta">检索：{{ retrievalLabel(askResult.retrievalBackend) }}</p>
                       <p class="answer" :class="{ uncovered: !askResult.covered }">{{ askResult.answer }}</p>
                       <div v-if="askResult.citations?.length" class="cites">
                         <div class="cite-label">引用来源</div>
                         <blockquote v-for="(c, i) in askResult.citations" :key="i">
                           <strong>{{ c.lessonTitle }}</strong>
-                          <span class="muted"> · v{{ c.contentVersion }}</span>
+                          <span class="muted"> · {{ c.contentVersion }}</span>
                           <p>{{ c.excerpt }}</p>
                         </blockquote>
                       </div>
                     </div>
                   </div>
+                </template>
 
-                  <div v-else class="ask-box">
-                    <textarea
-                      ref="noteInput"
-                      class="textarea"
-                      v-model="noteDraft"
-                      rows="3"
-                      placeholder="记下本节要点、疑问或代码片段…"
-                    />
-                    <div class="ask-actions">
-                      <button class="btn" type="button" :disabled="noteBusy || !noteDraft.trim()" @click="saveNote">
-                        {{ editingNoteId ? '更新笔记' : '保存笔记' }}
-                      </button>
-                      <button v-if="editingNoteId" class="btn ghost" type="button" @click="cancelEdit">取消编辑</button>
+                <template v-else>
+                  <div v-if="!notes.length && auth.token && !noteBusy" class="cp-empty">
+                    <div class="cp-empty__icon" aria-hidden="true">
+                      <AppIcon name="notebook" :size="26" />
                     </div>
-                    <p v-if="noteError" class="err">{{ noteError }}</p>
-                    <ul v-if="notes.length" class="note-list">
-                      <li v-for="n in notes" :key="n.id">
-                        <p>{{ n.bodyMd }}</p>
-                        <div class="note-meta">
-                          <span class="muted">{{ n.updatedAt }}</span>
-                          <button class="linkish" type="button" @click="editNote(n)">编辑</button>
-                          <button class="linkish" type="button" @click="removeNote(n.id)">删除</button>
-                        </div>
-                      </li>
-                    </ul>
-                    <p v-else-if="auth.token && !noteBusy" class="muted">暂无笔记</p>
+                    <h2>记下这一节</h2>
+                    <p>仅自己可见，随课程保存</p>
+                  </div>
+                  <div v-else-if="!auth.token" class="cp-empty">
+                    <div class="cp-empty__icon" aria-hidden="true">
+                      <AppIcon name="notebook" :size="26" />
+                    </div>
+                    <h2>登录后保存笔记</h2>
+                    <p>笔记只属于你，不会公开</p>
+                  </div>
+                  <ul v-else class="note-list">
+                    <li v-for="n in notes" :key="n.id">
+                      <p>{{ n.bodyMd }}</p>
+                      <div class="note-meta">
+                        <span class="muted">{{ n.updatedAt }}</span>
+                        <button class="linkish" type="button" @click="editNote(n)">编辑</button>
+                        <button class="linkish" type="button" @click="removeNote(n.id)">删除</button>
+                      </div>
+                    </li>
+                  </ul>
+                  <p v-if="noteError" class="err">{{ noteError }}</p>
+                </template>
+              </div>
+
+              <footer class="cp-window__foot">
+                <div class="cp-composer">
+                  <textarea
+                    v-if="activePanel === 'ask'"
+                    ref="askInput"
+                    class="cp-composer__input"
+                    v-model="question"
+                    rows="2"
+                    placeholder="随便问…"
+                    @keydown="onAskKeydown"
+                  />
+                  <textarea
+                    v-else
+                    ref="noteInput"
+                    class="cp-composer__input"
+                    v-model="noteDraft"
+                    rows="2"
+                    placeholder="记下这一节…"
+                    @keydown="onNoteKeydown"
+                  />
+                  <div class="cp-composer__bar">
+                    <div class="cp-composer__left">
+                      <span class="cp-chip">
+                        <AppIcon name="plus" :size="13" />
+                        {{ activePanel === 'ask' ? '仅检索本节资料' : (editingNoteId ? '编辑中' : '新建笔记') }}
+                      </span>
+                      <button
+                        v-if="activePanel === 'notes' && editingNoteId"
+                        class="cp-chip ghost"
+                        type="button"
+                        @click="cancelEdit"
+                      >取消</button>
+                      <span v-if="!auth.token" class="cp-hint">登录后可用</span>
+                    </div>
+                    <div class="cp-composer__right">
+                      <span class="cp-model">{{ modelLabel }}</span>
+                      <button
+                        v-if="activePanel === 'ask'"
+                        class="cp-send"
+                        type="button"
+                        :disabled="asking || !question.trim()"
+                        :aria-label="asking ? '检索中' : '发送提问'"
+                        @click="ask"
+                      >
+                        <AppIcon name="send" :size="15" :stroke="2.4" />
+                      </button>
+                      <button
+                        v-else
+                        class="cp-send"
+                        type="button"
+                        :disabled="noteBusy || !noteDraft.trim()"
+                        :aria-label="editingNoteId ? '更新笔记' : '保存笔记'"
+                        @click="saveNote"
+                      >
+                        <AppIcon name="send" :size="15" :stroke="2.4" />
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            </div>
+              </footer>
+
+              <div
+                v-for="edge in panelEdges"
+                :key="edge"
+                class="cp-edge"
+                :class="`cp-edge--${edge}`"
+                aria-hidden="true"
+                @pointerdown="onResizeStart(edge, $event)"
+              />
+            </section>
           </Transition>
         </Teleport>
       </template>
@@ -276,9 +353,11 @@ import {
 } from '../../api/content'
 import { useAuthStore } from '../../stores/auth'
 import { diagramSvg } from '../../utils/lessonDiagrams'
+import { useSettingsStore } from '../../stores/settings'
 
 const route = useRoute()
 const auth = useAuthStore()
+const settings = useSettingsStore()
 const lesson = ref<LessonDetail | null>(null)
 const loading = ref(false)
 const notFound = ref(false)
@@ -292,30 +371,196 @@ const activePanel = ref<PanelKey | null>(null)
 const askInput = ref<HTMLTextAreaElement | null>(null)
 const noteInput = ref<HTMLTextAreaElement | null>(null)
 
+const PANEL_MIN_W = 340
+const PANEL_MIN_H = 280
+const PANEL_DEFAULT_W = 560
+const PANEL_DEFAULT_H = 620
+
+const panelX = ref(0)
+const panelY = ref(0)
+const panelW = ref(PANEL_DEFAULT_W)
+const panelH = ref(PANEL_DEFAULT_H)
+const panelDragging = ref(false)
+const panelResizing = ref(false)
+const panelPlaced = ref(false)
+
+const panelStyle = computed(() => ({
+  left: `${panelX.value}px`,
+  top: `${panelY.value}px`,
+  width: `${panelW.value}px`,
+  height: `${panelH.value}px`,
+}))
+
+const modelLabel = computed(() => {
+  if (settings.ai?.usable && settings.ai.model) return settings.ai.model
+  if (settings.ai?.model) return `${settings.ai.model} · 模板`
+  return '模板降级'
+})
+
+function clampPanel() {
+  const maxW = Math.max(PANEL_MIN_W, window.innerWidth - 16)
+  const maxH = Math.max(PANEL_MIN_H, window.innerHeight - 16)
+  panelW.value = Math.min(Math.max(panelW.value, PANEL_MIN_W), maxW)
+  panelH.value = Math.min(Math.max(panelH.value, PANEL_MIN_H), maxH)
+  const w = panelW.value
+  const h = panelH.value
+  panelX.value = Math.min(Math.max(8, panelX.value), Math.max(8, window.innerWidth - w - 8))
+  panelY.value = Math.min(Math.max(8, panelY.value), Math.max(8, window.innerHeight - h - 8))
+}
+
+function placePanelDefault() {
+  const w = Math.min(PANEL_DEFAULT_W, window.innerWidth - 24)
+  const h = Math.min(PANEL_DEFAULT_H, window.innerHeight - 24)
+  panelW.value = w
+  panelH.value = h
+  panelX.value = Math.max(8, Math.round(window.innerWidth - w - 24))
+  panelY.value = Math.max(8, Math.round(window.innerHeight - h - 24))
+  panelPlaced.value = true
+  clampPanel()
+}
+
 function openPanel(key: PanelKey) {
+  const wasClosed = !activePanel.value
   activePanel.value = key
+  if (wasClosed || !panelPlaced.value) placePanelDefault()
+  if (auth.token && !settings.ai) {
+    void settings.loadAiModel().catch(() => undefined)
+  }
   nextTick(() => {
     const el = key === 'ask' ? askInput.value : noteInput.value
     el?.focus()
   })
 }
 
+function togglePanel(key: PanelKey) {
+  if (activePanel.value === key) {
+    closePanel()
+    return
+  }
+  openPanel(key)
+}
+
 function closePanel() {
   activePanel.value = null
+  panelDragging.value = false
+  panelResizing.value = false
+}
+
+function onDragStart(e: PointerEvent) {
+  if (e.button !== 0) return
+  const target = e.target as HTMLElement | null
+  if (target?.closest('button, a, input, textarea')) return
+  e.preventDefault()
+  const startX = e.clientX
+  const startY = e.clientY
+  const originX = panelX.value
+  const originY = panelY.value
+  panelDragging.value = true
+  const onMove = (ev: PointerEvent) => {
+    panelX.value = originX + (ev.clientX - startX)
+    panelY.value = originY + (ev.clientY - startY)
+    clampPanel()
+  }
+  const onUp = () => {
+    panelDragging.value = false
+    window.removeEventListener('pointermove', onMove)
+    window.removeEventListener('pointerup', onUp)
+  }
+  window.addEventListener('pointermove', onMove)
+  window.addEventListener('pointerup', onUp)
+}
+
+type PanelEdge = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw'
+const panelEdges: PanelEdge[] = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw']
+
+function onResizeStart(edge: PanelEdge, e: PointerEvent) {
+  if (e.button !== 0) return
+  e.preventDefault()
+  e.stopPropagation()
+  const startX = e.clientX
+  const startY = e.clientY
+  const originX = panelX.value
+  const originY = panelY.value
+  const originW = panelW.value
+  const originH = panelH.value
+  const moveX = edge.includes('e') || edge.includes('w')
+  const moveY = edge.includes('n') || edge.includes('s')
+  panelResizing.value = true
+  const onMove = (ev: PointerEvent) => {
+    const dx = ev.clientX - startX
+    const dy = ev.clientY - startY
+    let nextX = originX
+    let nextY = originY
+    let nextW = originW
+    let nextH = originH
+    if (moveX) {
+      if (edge.includes('e')) {
+        nextW = originW + dx
+      } else {
+        nextW = originW - dx
+        nextX = originX + dx
+      }
+    }
+    if (moveY) {
+      if (edge.includes('s')) {
+        nextH = originH + dy
+      } else {
+        nextH = originH - dy
+        nextY = originY + dy
+      }
+    }
+    if (nextW < PANEL_MIN_W) {
+      if (edge.includes('w')) nextX = originX + originW - PANEL_MIN_W
+      nextW = PANEL_MIN_W
+    }
+    if (nextH < PANEL_MIN_H) {
+      if (edge.includes('n')) nextY = originY + originH - PANEL_MIN_H
+      nextH = PANEL_MIN_H
+    }
+    panelX.value = nextX
+    panelY.value = nextY
+    panelW.value = nextW
+    panelH.value = nextH
+    clampPanel()
+  }
+  const onUp = () => {
+    panelResizing.value = false
+    window.removeEventListener('pointermove', onMove)
+    window.removeEventListener('pointerup', onUp)
+  }
+  window.addEventListener('pointermove', onMove)
+  window.addEventListener('pointerup', onUp)
+}
+
+function onAskKeydown(e: KeyboardEvent) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault()
+    void ask()
+  }
+}
+
+function onNoteKeydown(e: KeyboardEvent) {
+  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+    e.preventDefault()
+    void saveNote()
+  }
 }
 
 function onWindowKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape' && activePanel.value) closePanel()
 }
 
-watch(activePanel, (panel) => {
-  document.body.style.overflow = panel ? 'hidden' : ''
-})
+function onViewportResize() {
+  if (activePanel.value) clampPanel()
+}
 
-onMounted(() => window.addEventListener('keydown', onWindowKeydown))
+onMounted(() => {
+  window.addEventListener('keydown', onWindowKeydown)
+  window.addEventListener('resize', onViewportResize)
+})
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onWindowKeydown)
-  document.body.style.overflow = ''
+  window.removeEventListener('resize', onViewportResize)
 })
 
 function isNotFoundError(e: any) {
@@ -326,6 +571,7 @@ function isNotFoundError(e: any) {
 }
 
 const question = ref('')
+const lastAsked = ref('')
 const asking = ref(false)
 const askError = ref('')
 const askResult = ref<LessonAskResult | null>(null)
@@ -458,6 +704,7 @@ async function reload() {
   askResult.value = null
   askError.value = ''
   question.value = ''
+  lastAsked.value = ''
   activePanel.value = null
   cancelEdit()
   try {
@@ -496,14 +743,17 @@ async function loadNotes() {
 async function ask() {
   if (!auth.token) {
     askError.value = '请先登录'
+    lastAsked.value = question.value.trim()
     return
   }
   if (!lesson.value || !question.value.trim()) return
+  const q = question.value.trim()
+  lastAsked.value = q
   asking.value = true
   askError.value = ''
   askResult.value = null
   try {
-    askResult.value = await askLesson(lesson.value.id, question.value.trim())
+    askResult.value = await askLesson(lesson.value.id, q)
   } catch (e: any) {
     askError.value = e?.message || '提问失败'
   } finally {
@@ -734,6 +984,11 @@ watch(
   border-color: var(--brand);
   background: var(--brand-soft);
 }
+.tool-btn.on {
+  color: var(--brand-ink);
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
 .tool-btn:active { transform: scale(0.95); }
 .tool-btn:focus-visible {
   outline: 2px solid var(--brand);
@@ -768,56 +1023,59 @@ watch(
 .related { margin-top: 34px; }
 .related-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 
-/* 问答 / 笔记弹窗 */
-.cp-modal {
+/* 问答 / 笔记：可拖动浮动窗口 */
+.cp-window {
   position: fixed;
-  inset: 0;
   z-index: 200;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  background: rgba(12, 15, 22, 0.45);
-  backdrop-filter: blur(4px);
-}
-.cp-dialog {
-  width: min(660px, 100%);
-  max-height: min(82vh, 760px);
-  display: flex;
   flex-direction: column;
-  background: var(--panel);
+  overflow: hidden;
+  min-width: 340px;
   border: 1px solid var(--line);
   border-radius: 16px;
-  box-shadow: var(--shadow-lg);
+  background: var(--panel);
   color: var(--ink);
-  overflow: hidden;
+  box-shadow:
+    var(--shadow-lg),
+    0 28px 64px -36px rgba(10, 12, 20, 0.5);
+  outline: none;
+  touch-action: none;
 }
-.cp-dialog-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 18px 20px 14px;
-  border-bottom: 1px solid var(--line);
+.cp-window.is-dragging,
+.cp-window.is-resizing {
+  user-select: none;
 }
-.cp-dialog-title { min-width: 0; }
-.cp-dialog-title h2 {
+.cp-window__head {
+  flex: none;
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 10px 10px 14px;
+  border-bottom: 1px solid var(--line);
+  cursor: grab;
+  user-select: none;
+}
+.cp-window.is-dragging .cp-window__head {
+  cursor: grabbing;
+}
+.cp-window__title {
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
-  margin: 0 0 4px;
-  font-size: 1.05rem;
-  font-family: var(--font-serif, Georgia, serif);
+  min-width: 0;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  pointer-events: auto;
 }
-/* 标题图标压成辅助色，不和 serif 标题抢注意力 */
-.cp-dialog-title h2 :deep(.app-icon) { color: var(--muted); }
-.cp-dialog-title .muted {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--muted);
+.cp-window__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
 }
-.cp-close {
+.cp-win-btn {
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -826,73 +1084,136 @@ watch(
   height: 30px;
   padding: 0;
   border: 1px solid transparent;
-  border-radius: 9px;
+  border-radius: 8px;
   background: transparent;
   color: var(--muted);
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
 }
-.cp-close:hover {
-  background: var(--ghost-hover);
+.cp-win-btn:hover {
+  background: var(--surface-chip);
   color: var(--ink);
+  border-color: var(--line);
 }
-.cp-close:focus-visible {
-  outline: 2px solid var(--brand);
+.cp-win-btn:focus-visible {
+  outline: 2px solid var(--focus-border);
   outline-offset: 2px;
 }
-.cp-dialog-body {
-  padding: 16px 20px 20px;
-  overflow-y: auto;
+.cp-edge {
+  position: absolute;
+  z-index: 3;
+  touch-action: none;
 }
-.cp-dialog-body .ask-box { border: none; padding: 0; background: transparent; }
-.cp-dialog .textarea:focus,
-.reader-body .textarea:focus {
-  border-color: var(--focus-border);
-  box-shadow: 0 0 0 3px var(--focus-ring);
+.cp-edge--n,
+.cp-edge--s {
+  left: 10px;
+  right: 10px;
+  height: 8px;
 }
-.cp-dialog .note-list li { border-color: var(--line); }
-.cp-dialog .note-list li p { color: var(--ink2); }
-.cp-dialog .cites blockquote {
-  background: var(--brand-soft);
-  border-left-color: var(--brand);
+.cp-edge--e,
+.cp-edge--w {
+  top: 10px;
+  bottom: 10px;
+  width: 8px;
 }
-.cp-dialog .cites blockquote p { color: var(--ink2); }
-.cp-dialog .degrade {
-  background: var(--warn-soft-bg);
-  border-color: var(--warn);
-  color: var(--warn);
+.cp-edge--n { top: -3px; cursor: ns-resize; }
+.cp-edge--s { bottom: -3px; cursor: ns-resize; }
+.cp-edge--e { right: -3px; cursor: ew-resize; }
+.cp-edge--w { left: -3px; cursor: ew-resize; }
+.cp-edge--ne,
+.cp-edge--nw,
+.cp-edge--se,
+.cp-edge--sw {
+  width: 14px;
+  height: 14px;
 }
-.cp-dialog .answer { color: var(--ink2); }
-.cp-dialog .answer.uncovered { color: var(--warn); }
-.cp-dialog .err { color: var(--danger); }
+.cp-edge--ne { top: -4px; right: -4px; cursor: nesw-resize; }
+.cp-edge--nw { top: -4px; left: -4px; cursor: nwse-resize; }
+.cp-edge--se { bottom: -4px; right: -4px; cursor: nwse-resize; }
+.cp-edge--sw { bottom: -4px; left: -4px; cursor: nesw-resize; }
 
-.cp-panel-enter-active,
-.cp-panel-leave-active { transition: opacity 0.18s ease; }
-.cp-panel-enter-from,
-.cp-panel-leave-to { opacity: 0; }
-.cp-panel-enter-active .cp-dialog,
-.cp-panel-leave-active .cp-dialog { transition: transform 0.18s ease; }
-.cp-panel-enter-from .cp-dialog { transform: translateY(8px) scale(0.985); }
-.ask-box {
+.cp-window__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 18px 12px;
+  display: flex;
+  flex-direction: column;
+  background: color-mix(in srgb, var(--bg) 55%, var(--panel));
+}
+
+.cp-empty {
+  margin: auto;
+  text-align: center;
+  max-width: 320px;
+  padding: 28px 8px 36px;
+}
+.cp-empty__icon {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 14px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  color: var(--faint);
+  background: var(--surface-soft);
   border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 14px;
-  background: var(--panel);
 }
-.ask-box .textarea {
+.cp-empty h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+.cp-empty p {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.cp-thread {
+  display: grid;
+  gap: 12px;
   width: 100%;
-  box-sizing: border-box;
-  resize: vertical;
-  min-height: 72px;
 }
-.ask-actions {
+.cp-bubble {
+  border-radius: 14px;
+  padding: 12px 14px;
+  line-height: 1.65;
+  font-size: 14px;
+  white-space: pre-wrap;
+}
+.cp-bubble--user {
+  justify-self: end;
+  max-width: 88%;
+  background: var(--solid-bg, var(--ink));
+  color: var(--solid-ink, #fff);
+  border: 1px solid var(--solid-border, transparent);
+}
+.cp-bubble--ai {
+  justify-self: stretch;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--ink2);
+}
+.cp-bubble--ai.is-pending {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-top: 10px;
+  color: var(--muted);
 }
-.ask-result { margin-top: 14px; }
-.ask-result .degrade {
+.cp-bubble--ai.is-err {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 35%, var(--line));
+}
+.cp-meta {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.cp-bubble .degrade {
   margin-bottom: 8px;
   padding: 8px 10px;
   border-radius: 8px;
@@ -901,12 +1222,125 @@ watch(
   color: var(--warn);
   font-size: 12.5px;
 }
-.ask-result .answer {
+.cp-bubble .answer {
   margin: 0;
   white-space: pre-wrap;
   line-height: 1.7;
+  color: var(--ink2);
 }
-.ask-result .answer.uncovered { color: var(--warn); }
+.cp-bubble .answer.uncovered { color: var(--warn); }
+
+.cp-dots { display: inline-flex; gap: 4px; }
+.cp-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--muted);
+  animation: cp-dot 1s ease-in-out infinite;
+}
+.cp-dots i:nth-child(2) { animation-delay: 0.15s; }
+.cp-dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes cp-dot {
+  0%, 80%, 100% { opacity: 0.35; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-2px); }
+}
+
+.cp-window__foot {
+  flex: none;
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+.cp-composer {
+  display: grid;
+  gap: 6px;
+  padding: 12px 12px 10px;
+  border-radius: 14px;
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+}
+.cp-composer__input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 48px;
+  max-height: 120px;
+  resize: none;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14.5px;
+  line-height: 1.5;
+  padding: 0 2px;
+}
+.cp-composer__input::placeholder { color: var(--faint); }
+.cp-composer__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.cp-composer__left,
+.cp-composer__right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.cp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.cp-chip.ghost {
+  cursor: pointer;
+  border-color: var(--line);
+}
+.cp-chip.ghost:hover {
+  background: var(--surface-chip);
+  color: var(--ink);
+}
+.cp-hint { font-size: 12.5px; color: var(--faint); }
+.cp-model {
+  font-size: 12.5px;
+  color: var(--muted);
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cp-send {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1px solid var(--solid-border, transparent);
+  background: var(--solid-bg, var(--ink));
+  color: var(--solid-ink, #fff);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex: none;
+}
+.cp-send:hover:not(:disabled) {
+  background: var(--solid-bg-hover, var(--brand-ink));
+}
+.cp-send:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+.cp-send:focus-visible {
+  outline: 2px solid var(--focus-border);
+  outline-offset: 2px;
+}
+
 .cites { margin-top: 12px; }
 .cite-label {
   font-size: 12px;
@@ -928,20 +1362,22 @@ watch(
 }
 .note-list {
   list-style: none;
-  margin: 14px 0 0;
+  margin: 0;
   padding: 0;
   display: grid;
   gap: 10px;
 }
 .note-list li {
-  padding: 10px 12px;
+  padding: 12px 14px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 12px;
+  background: var(--panel);
 }
 .note-list li p {
   margin: 0;
   white-space: pre-wrap;
   line-height: 1.6;
+  color: var(--ink2);
 }
 .note-meta {
   display: flex;
@@ -951,6 +1387,30 @@ watch(
   font-size: 12px;
 }
 .err { color: var(--danger); margin: 8px 0 0; }
+
+.cp-panel-enter-active,
+.cp-panel-leave-active { transition: opacity 0.18s ease; }
+.cp-panel-enter-from,
+.cp-panel-leave-to { opacity: 0; }
+.cp-panel-enter-active .cp-window,
+.cp-panel-leave-active .cp-window { transition: transform 0.2s ease, opacity 0.2s ease; }
+.cp-panel-enter-from .cp-window,
+.cp-panel-leave-to .cp-window { transform: translateY(10px) scale(0.985); opacity: 0; }
+
+html[data-theme="dark"] .cp-window {
+  background: var(--panel);
+}
+html[data-theme="dark"] .cp-window__body {
+  background: color-mix(in srgb, var(--bg) 70%, var(--panel));
+}
+html[data-theme="dark"] .cp-bubble--ai,
+html[data-theme="dark"] .note-list li {
+  background: transparent;
+  backdrop-filter: blur(10px) saturate(1.15);
+  -webkit-backdrop-filter: blur(10px) saturate(1.15);
+  border-color: rgba(255, 255, 255, 0.11);
+}
+
 .rel { padding: 12px 14px; }
 .rel b {
   display: block;
@@ -973,16 +1433,13 @@ watch(
   .lesson-head h1 { font-size: 23px; }
   .reader-body { margin-top: 8px; padding: 16px 14px 24px; border-radius: 14px; }
   .crumb { font-size: 12px; }
-  .cp-modal { padding: 12px; }
-  .cp-dialog { max-height: 88vh; }
-  .cp-dialog-head { padding: 16px 16px 12px; }
-  .cp-dialog-body { padding: 14px 16px 16px; }
+  .cp-model { max-width: 88px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .cp-panel-enter-active,
   .cp-panel-leave-active,
-  .cp-panel-enter-active .cp-dialog,
-  .cp-panel-leave-active .cp-dialog { transition: none; }
+  .cp-panel-enter-active .cp-window,
+  .cp-panel-leave-active .cp-window { transition: none; }
 }
 </style>

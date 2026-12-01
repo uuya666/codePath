@@ -15,6 +15,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/problems', component: () => import('../views/judge/ProblemListView.vue'), meta: { title: '题库' } },
   { path: '/submissions', component: () => import('../views/judge/SubmissionsView.vue'), meta: { title: '提交记录' } },
   { path: '/problems/:slug', component: () => import('../views/judge/ProblemView.vue'), meta: { title: '题目' } },
+  { path: '/practice', component: () => import('../views/judge/PracticeView.vue'), meta: { title: '练习沙箱' } },
   { path: '/mistakes', component: () => import('../views/mistakes/MistakeView.vue'), meta: { title: '错题本' } },
   { path: '/training', component: () => import('../views/training/TrainingView.vue'), meta: { title: '训练反馈' } },
   { path: '/interview', component: () => import('../views/interview/InterviewView.vue'), meta: { title: 'AI 面试' } },

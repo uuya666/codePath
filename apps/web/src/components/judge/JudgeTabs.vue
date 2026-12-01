@@ -22,6 +22,7 @@ const route = useRoute()
 
 const tabs = [
   { key: 'bank', label: '题目', to: '/problems' },
+  { key: 'practice', label: '练习沙箱', to: '/practice' },
   { key: 'submissions', label: '我的提交', to: '/submissions' },
   { key: 'mistakes', label: '错题本', to: '/mistakes' },
   { key: 'training', label: '训练反馈', to: '/training' },
@@ -29,6 +30,7 @@ const tabs = [
 
 const active = computed(() => {
   const p = route.path
+  if (p === '/practice') return 'practice'
   if (p === '/submissions') return 'submissions'
   if (p === '/mistakes') return 'mistakes'
   if (p === '/training') return 'training'
