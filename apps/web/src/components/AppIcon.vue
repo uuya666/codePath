@@ -20,7 +20,7 @@ type IconName =
   | 'moon'
   | 'monitor'
   | 'notebook'
-  | 'robot'
+  | 'two-triangles'
 
 withDefaults(defineProps<{ name: IconName; size?: number; stroke?: number; filled?: boolean }>(), {
   size: 16,
@@ -90,17 +90,8 @@ const PATHS: Record<IconName, string[]> = {
     'M9.2 11.6h6.4',
     'M9.2 15h4.1',
   ],
-  /* 目录内问答：机器人头像，天线 + 双眼 + 耳件 */
-  robot: [
-    'M6.2 8.6h11.6a1.6 1.6 0 0 1 1.6 1.6v6.2a1.6 1.6 0 0 1-1.6 1.6H6.2a1.6 1.6 0 0 1-1.6-1.6v-6.2a1.6 1.6 0 0 1 1.6-1.6Z',
-    'M12 4.8v3.8',
-    'M12 3.1a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Z',
-    'M9.3 11.7v1.7',
-    'M14.7 11.7v1.7',
-    'M9.7 15.4h4.6',
-    'M4.6 11.3H3.2v3.2h1.4',
-    'M19.4 11.3h1.4v3.2h-1.4',
-  ],
+  /* AI 问答入口：两个交叠三角形（IconPark `two-triangles` 的轮廓，48 网格坐标 × 0.5 落到 24 网格） */
+  'two-triangles': ['M12 2 20.66 17H3.34Z', 'M12 22 20.66 7H3.34Z'],
 }
 </script>
 

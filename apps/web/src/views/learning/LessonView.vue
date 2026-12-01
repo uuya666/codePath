@@ -78,7 +78,7 @@
               aria-label="打开目录内问答"
               @click="openPanel('ask')"
             >
-              <AppIcon name="robot" :size="16" />
+              <AppIcon name="two-triangles" :size="16" />
             </button>
           </div>
           <h1>{{ lesson.title }}</h1>
@@ -106,6 +106,11 @@
               </header>
               <pre><code v-html="highlightCode(block.bodyMd || '', block.language)" /></pre>
             </div>
+            <figure v-else-if="block.blockType === 'FIGURE'" class="dg-fig">
+              <p class="dg-fig__hint">图示较宽，可左右滑动查看</p>
+              <div class="dg-fig__canvas" v-html="diagramSvg(block.bodyMd)" />
+              <figcaption v-if="block.title">{{ block.title }}</figcaption>
+            </figure>
             <div v-else-if="block.blockType === 'TABLE'" v-html="simpleTable(block.bodyMd || '')" />
             <p v-else-if="block.blockType === 'LINK'">
               <a :href="block.externalUrl" target="_blank" rel="noopener noreferrer" @click="warnExternal">{{ block.title || block.bodyMd }}</a>
@@ -168,7 +173,10 @@
               >
                 <header class="cp-dialog-head">
                   <div class="cp-dialog-title">
-                    <h2>{{ activePanel === 'ask' ? '目录内问答' : '阅读笔记' }}</h2>
+                    <h2>
+                      <AppIcon :name="activePanel === 'ask' ? 'two-triangles' : 'notebook'" :size="17" />
+                      {{ activePanel === 'ask' ? '目录内问答' : '阅读笔记' }}
+                    </h2>
                     <p class="muted">
                       {{ activePanel === 'ask'
                         ? '只检索已发布课程资料，缺资料时会提示「资料未覆盖」'
@@ -267,6 +275,7 @@ import {
   type LessonNote,
 } from '../../api/content'
 import { useAuthStore } from '../../stores/auth'
+import { diagramSvg } from '../../utils/lessonDiagrams'
 
 const route = useRoute()
 const auth = useAuthStore()
@@ -351,12 +360,25 @@ function escapeHtml(text: string) {
 function highlightCode(code: string, lang?: string) {
   const escaped = escapeHtml(code)
   const key = (lang || '').toLowerCase()
-  if (!['java', 'bash', 'shell', 'sh', 'sql', 'js', 'javascript', 'ts', 'typescript', 'python', 'py'].includes(key)) {
+  if (!['java', 'bash', 'shell', 'sh', 'sql', 'js', 'javascript', 'ts', 'typescript', 'python', 'py', 'yaml', 'yml', 'dockerfile', 'docker', 'json', 'html'].includes(key)) {
     return escaped
   }
-  const commentPattern = ['bash', 'shell', 'sh', 'python', 'py'].includes(key) ? '#[^\\n]*' : '\\/\\/[^\\n]*'
+  // 注释前缀按语言分组：SQL 双横线、井号类、HTML 注释、双斜杠类
+  const hashComment = ['bash', 'shell', 'sh', 'python', 'py', 'yaml', 'yml', 'dockerfile', 'docker'].includes(key)
+  const commentPattern =
+    key === 'html'
+      ? '<!--[\\s\\S]*?-->'
+      : key === 'sql'
+        ? '--[^\\n]*'
+        : hashComment
+          ? '#[^\\n]*'
+          : '\\/\\/[^\\n]*'
   const keywordSource =
-    'public|private|protected|class|interface|enum|static|final|void|new|return|if|else|for|while|do|switch|case|break|continue|try|catch|finally|throw|throws|extends|implements|this|super|import|package|abstract|synchronized|volatile|transient|instanceof|SELECT|FROM|WHERE|JOIN|GROUP|ORDER|BY|INSERT|UPDATE|DELETE|CREATE|TABLE|package|echo|java|jcmd|jmap|jar|def|elif|None|True|False|with|as|yield|lambda|and|or|not|in|is|pass|raise|except|from|global|nonlocal|assert|async|await|del'
+    'public|private|protected|class|interface|enum|static|final|void|new|return|if|else|for|while|do|switch|case|break|continue|try|catch|finally|throw|throws|extends|implements|this|super|import|package|abstract|synchronized|volatile|transient|instanceof|SELECT|FROM|WHERE|JOIN|GROUP|ORDER|BY|INSERT|UPDATE|DELETE|CREATE|TABLE|package|echo|java|jcmd|jmap|jar|def|elif|None|True|False|with|as|yield|lambda|and|or|not|in|is|pass|raise|except|from|global|nonlocal|assert|async|await|del' +
+    // JS：声明与字面量关键字（小写，Java/Python 代码里同样成立，不影响可读性）
+    '|const|let|function|typeof|export|default|of|undefined|null|true|false|delete' +
+    // SQL：MySQL 常用关键字与类型（全大写，避免误伤其它语言的标识符）
+    '|ALTER|DROP|UNION|ALL|DISTINCT|HAVING|LIMIT|OFFSET|NULL|LIKE|IN|BETWEEN|VALUES|SET|INTO|ON|AS|ASC|DESC|AND|OR|NOT|IS|EXISTS|CASE|WHEN|THEN|END|BEGIN|COMMIT|ROLLBACK|TRUNCATE|RENAME|MODIFY|COLUMN|INDEX|PRIMARY|UNIQUE|DEFAULT|AUTO_INCREMENT|ENGINE|CONSTRAINT|FOREIGN|REFERENCES|VIEW|TEMPORARY|REPLACE|IGNORE|EXPLAIN|SHOW|USE|DATABASE|GRANT|REVOKE|ANALYZE|KILL|ALGORITHM|LOCK|PARTITION|OVER|COALESCE|CURRENT_TIMESTAMP|INT|BIGINT|TINYINT|SMALLINT|VARCHAR|CHAR|TEXT|DECIMAL|DATETIME|TIMESTAMP|FLOAT|DOUBLE|BLOB|JSON'
   const re = new RegExp(
     `(${commentPattern})|("(?:[^"\\\\]|\\\\.)*"|'(?:[^'\\\\]|\\\\.)*')|\\b(${keywordSource})\\b|\\b(\\d+(?:\\.\\d+)?)\\b`,
     'g',
@@ -403,15 +425,28 @@ async function copyCode(id: string | number, text: string) {
 
 function simpleTable(md: string) {
   // 极简 markdown 表格；正式环境应使用消毒后的渲染器
-  const lines = md.trim().split('\n').filter((l) => l.includes('|'))
-  if (lines.length < 2) return `<p>${md}</p>`
-  const rows = lines.filter((l) => !/^\|\s*-+/.test(l))
-  const html = rows.map((row, idx) => {
-    const cells = row.split('|').filter(Boolean).map((c) => c.trim())
-    const tag = idx === 0 ? 'th' : 'td'
-    return `<tr>${cells.map((c) => `<${tag}>${c}</${tag}>`).join('')}</tr>`
-  }).join('')
-  return `<div class="table-wrap"><table>${html}</table></div>`
+  // 1) 兼容历史上被写成字面量 \n 的表格（V59 已修数据，这里兜底）
+  const normalized = (md || '').replace(/\\r\\n|\\n/g, '\n').replace(/\r/g, '\n')
+  const lines = normalized.split('\n').map((l) => l.trim()).filter(Boolean)
+  const rowsRaw = lines.filter((l) => l.includes('|'))
+  // 2) 表格后面的说明文字不能丢：单独渲染成一段
+  const notes = lines.filter((l) => !l.includes('|'))
+  if (rowsRaw.length < 2) {
+    const fallback = [...rowsRaw, ...notes].join(' ')
+    return `<p>${escapeHtml(fallback || normalized)}</p>`
+  }
+  const rows = rowsRaw.filter((l) => !/^\|\s*:?-+/.test(l))
+  const html = rows
+    .map((row, idx) => {
+      const cells = row.split('|').map((c) => c.trim())
+      if (cells[0] === '') cells.shift()
+      if (cells[cells.length - 1] === '') cells.pop()
+      const tag = idx === 0 ? 'th' : 'td'
+      return `<tr>${cells.map((c) => `<${tag}>${escapeHtml(c)}</${tag}>`).join('')}</tr>`
+    })
+    .join('')
+  const note = notes.length ? `<p class="tbl-note">${escapeHtml(notes.join(' '))}</p>` : ''
+  return `<div class="table-wrap"><table>${html}</table></div>${note}`
 }
 
 async function reload() {
@@ -767,10 +802,15 @@ watch(
 }
 .cp-dialog-title { min-width: 0; }
 .cp-dialog-title h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0 0 4px;
   font-size: 1.05rem;
   font-family: var(--font-serif, Georgia, serif);
 }
+/* 标题图标压成辅助色，不和 serif 标题抢注意力 */
+.cp-dialog-title h2 :deep(.app-icon) { color: var(--muted); }
 .cp-dialog-title .muted {
   margin: 0;
   font-size: 12px;
