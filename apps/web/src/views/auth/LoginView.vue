@@ -6,11 +6,11 @@
         <button
           type="button"
           class="icon-btn"
-          :title="theme.label"
-          :aria-label="theme.label"
-          @click="theme.openPicker()"
+          title="设置"
+          aria-label="设置"
+          @click="settings.openPicker('theme')"
         >
-          <AppIcon name="palette" :size="16" />
+          <AppIcon name="settings" :size="16" />
         </button>
       </div>
       <h1>登录 CodePath</h1>
@@ -42,11 +42,11 @@ import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '../../components/AppIcon.vue'
 import { useAuthStore } from '../../stores/auth'
-import { useThemeStore } from '../../stores/theme'
+import { useSettingsStore } from '../../stores/settings'
 import { safeRedirect } from '../../utils/redirect'
 
 const auth = useAuthStore()
-const theme = useThemeStore()
+const settings = useSettingsStore()
 const route = useRoute()
 const router = useRouter()
 const username = ref('demo')

@@ -26,7 +26,7 @@ import java.util.Map;
 public class ResumeParseService {
 
     private final JdbcTemplate jdbcTemplate;
-    private final List<LlmProvider> providers;
+    private final LlmProviderRouter llmProviderRouter;
     private final TemplateLlmProvider templateLlmProvider;
     private final ObjectMapper objectMapper;
     private final AiCallLogService aiCallLogService;
@@ -61,10 +61,7 @@ public class ResumeParseService {
                 """;
         String userPrompt = "简历标题：" + row.get("title") + "\n\n正文：\n" + row.get("content");
 
-        LlmProvider provider = providers.stream()
-                .filter(p -> !"template".equals(p.name()))
-                .findFirst()
-                .orElse(templateLlmProvider);
+        LlmProvider provider = llmProviderRouter.resolve();
         boolean template = "template".equals(provider.name());
         JsonNode node = null;
         String traceId = aiCallLogService.newTraceId();

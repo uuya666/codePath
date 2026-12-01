@@ -1,5 +1,6 @@
 package com.codepath.api.controller;
 
+import com.codepath.ai.application.PracticeAssistService;
 import com.codepath.api.config.WebConfig;
 import com.codepath.common.api.ApiResponse;
 import com.codepath.common.error.BizException;
@@ -34,6 +35,7 @@ public class JudgeController {
     private final JudgeTaskDispatcher judgeTaskDispatcher;
     private final MistakeService mistakeService;
     private final SubmissionEventHub eventHub;
+    private final PracticeAssistService practiceAssistService;
 
     @GetMapping("/problems")
     public ApiResponse<List<JudgeDtos.ProblemSummary>> problems(
@@ -61,6 +63,20 @@ public class JudgeController {
             @RequestParam(required = false) Long problemId,
             @RequestParam(defaultValue = "20") int limit) {
         return ApiResponse.ok(judgeService.listMine(WebConfig.currentUserId(), problemId, limit));
+    }
+
+    /** 练习沙箱：同步运行代码（不落库、不比对题库答案） */
+    @PostMapping("/practice/run")
+    public ApiResponse<JudgeDtos.PracticeRunResponse> practiceRun(
+            @Valid @RequestBody JudgeDtos.PracticeRunRequest req) {
+        return ApiResponse.ok(judgeService.practiceRun(req));
+    }
+
+    /** 练习沙箱 AI 对话：结合当前代码与运行输出答疑 */
+    @PostMapping("/practice/assist")
+    public ApiResponse<PracticeAssistService.AssistResult> practiceAssist(
+            @RequestBody PracticeAssistService.AssistRequest req) {
+        return ApiResponse.ok(practiceAssistService.ask(WebConfig.currentUserId(), req));
     }
 
     @PostMapping("/submissions")

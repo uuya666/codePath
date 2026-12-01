@@ -36,7 +36,7 @@ public class InterviewService {
 
     private final JdbcTemplate jdbcTemplate;
     private final TemplateLlmProvider templateLlmProvider;
-    private final List<LlmProvider> providers;
+    private final LlmProviderRouter llmProviderRouter;
     private final ReportSchemaValidator reportSchemaValidator;
     private final InterviewEventHub eventHub;
     private final AiCallLogService aiCallLogService;
@@ -187,10 +187,7 @@ public class InterviewService {
             return InterviewPlanBuilder.NextQuestion.done(meta.questionCount());
         }
 
-        LlmProvider provider = providers.stream()
-                .filter(p -> !"template".equals(p.name()))
-                .findFirst()
-                .orElse(templateLlmProvider);
+        LlmProvider provider = llmProviderRouter.resolve();
         boolean canCallLlm = !"template".equals(provider.name()) && used < budget;
 
         // 仍有自适应配额时优先 LLM；否则走题库
@@ -622,10 +619,7 @@ public class InterviewService {
         if (budget <= 0) {
             budget = defaultTokenBudget;
         }
-        LlmProvider provider = providers.stream()
-                .filter(p -> !"template".equals(p.name()))
-                .findFirst()
-                .orElse(templateLlmProvider);
+        LlmProvider provider = llmProviderRouter.resolve();
         boolean isTemplate = "template".equals(provider.name());
         // 预算不足时跳过真实模型，直接模板
         if (!isTemplate && used >= budget) {

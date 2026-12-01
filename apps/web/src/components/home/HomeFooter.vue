@@ -24,7 +24,7 @@
           <RouterLink to="/path">学习路径</RouterLink>
           <RouterLink to="/interview">模拟面试</RouterLink>
           <RouterLink to="/mistakes">错题本</RouterLink>
-          <RouterLink to="/growth">成长</RouterLink>
+          <RouterLink to="/growth">打卡日历</RouterLink>
           <RouterLink to="/community">社区</RouterLink>
         </nav>
 

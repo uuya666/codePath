@@ -1,36 +1,6 @@
 <template>
-  <Teleport to="body">
-    <Transition name="tp">
-      <div
-        v-if="theme.pickerOpen"
-        class="tp-root"
-        role="presentation"
-        @keydown.esc.prevent="theme.closePicker()"
-      >
-        <button class="tp-backdrop" type="button" aria-label="关闭主题设置" @click="theme.closePicker()" />
-        <section
-          class="tp-panel"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="tp-title"
-          tabindex="-1"
-          ref="panelEl"
-        >
-          <header class="tp-head">
-            <div class="tp-head__text">
-              <div class="tp-mark" aria-hidden="true">
-                <AppIcon name="palette" :size="15" />
-              </div>
-              <div>
-                <h2 id="tp-title">主题设置</h2>
-                <p class="sub">外观、强调色与壁纸，即时生效</p>
-              </div>
-            </div>
-            <button class="tp-close" type="button" aria-label="关闭" @click="theme.closePicker()">
-              <AppIcon name="close" :size="15" />
-            </button>
-          </header>
-
+  <div class="tp-embed">
+          <p class="tp-lead">外观、强调色与壁纸，即时生效</p>
           <div class="tp-tabs" role="tablist" aria-label="主题分区">
             <button
               v-for="t in tabs"
@@ -296,12 +266,8 @@
 
           <footer class="tp-foot">
             <button class="btn ghost sm" type="button" @click="onReset">恢复默认</button>
-            <button class="btn sm" type="button" @click="theme.closePicker()">完成</button>
           </footer>
-        </section>
-      </div>
-    </Transition>
-  </Teleport>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -315,6 +281,8 @@ import {
   type OfficialPreset,
   type WallpaperId,
 } from '../stores/theme'
+
+const props = withDefaults(defineProps<{ active?: boolean }>(), { active: true })
 
 const QUICK_COLORS = [
   '#1677ff',
@@ -334,7 +302,6 @@ const tabs = [
 ]
 
 const theme = useThemeStore()
-const panelEl = ref<HTMLElement | null>(null)
 const wallpaperUrlInput = ref<HTMLInputElement | null>(null)
 const tab = ref<(typeof tabs)[number]['id']>('look')
 const draftBrand = ref(theme.customBrand)
@@ -345,7 +312,16 @@ const customError = ref('')
 const wallpaperError = ref('')
 const wallpaperBusy = ref(false)
 let brandTimer: ReturnType<typeof setTimeout> | null = null
-let prevOverflow = ''
+
+function syncDrafts() {
+  draftBrand.value = theme.customBrand
+  draftWallpaperUrl.value = theme.customWallpaper.startsWith('http') ? theme.customWallpaper : ''
+  customError.value = ''
+  wallpaperError.value = ''
+  if (theme.preset === 'custom') tab.value = 'color'
+  else if (theme.wallpaper !== 'none') tab.value = 'wall'
+  else tab.value = 'look'
+}
 
 const canApply = computed(() => /^#?[0-9a-fA-F]{6}$/.test(draftBrand.value.trim()))
 
@@ -508,30 +484,12 @@ function onReset() {
   tab.value = 'look'
 }
 
-function lockScroll(lock: boolean) {
-  if (lock) {
-    prevOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-  } else {
-    document.body.style.overflow = prevOverflow
-  }
-}
-
 watch(
-  () => theme.pickerOpen,
-  async (open) => {
-    lockScroll(open)
-    if (!open) return
-    draftBrand.value = theme.customBrand
-    draftWallpaperUrl.value = theme.customWallpaper.startsWith('http') ? theme.customWallpaper : ''
-    customError.value = ''
-    wallpaperError.value = ''
-    if (theme.preset === 'custom') tab.value = 'color'
-    else if (theme.wallpaper !== 'none') tab.value = 'wall'
-    else tab.value = 'look'
-    await nextTick()
-    panelEl.value?.focus()
+  () => props.active,
+  (on) => {
+    if (on) syncDrafts()
   },
+  { immediate: true },
 )
 
 watch(
@@ -543,111 +501,27 @@ watch(
 
 onUnmounted(() => {
   if (brandTimer) clearTimeout(brandTimer)
-  if (theme.pickerOpen) lockScroll(false)
 })
 </script>
 
 <style scoped>
-.tp-root {
-  position: fixed;
-  inset: 0;
-  z-index: 80;
-  display: grid;
-  place-items: center;
-  padding: 24px 16px;
-}
-.tp-backdrop {
-  position: absolute;
-  inset: 0;
-  border: 0;
-  background: rgba(10, 12, 18, 0.48);
-  backdrop-filter: blur(6px) saturate(120%);
-  -webkit-backdrop-filter: blur(6px) saturate(120%);
-  cursor: pointer;
-}
-.tp-panel {
-  position: relative;
-  z-index: 1;
-  width: min(440px, 100%);
-  max-height: min(88vh, 680px);
+.tp-embed {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--panel) 92%, transparent);
-  backdrop-filter: blur(18px) saturate(140%);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--panel) 40%, transparent),
-    var(--shadow-lg),
-    0 24px 48px -28px rgba(10, 12, 20, 0.45);
-  outline: none;
+  min-height: 0;
+  flex: 1 1 auto;
 }
-
-.tp-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 16px 16px 12px;
-  flex: none;
-}
-.tp-head__text {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  min-width: 0;
-}
-.tp-mark {
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  display: grid;
-  place-items: center;
-  flex: none;
-  color: var(--brand-ink);
-  background: color-mix(in srgb, var(--brand) 14%, var(--surface-soft));
-  border: 1px solid color-mix(in srgb, var(--brand) 22%, var(--line));
-}
-.tp-head h2 {
-  margin: 1px 0 2px;
-  font-size: 16px;
-  letter-spacing: -0.3px;
-  font-weight: 700;
-}
-.tp-head .sub {
-  margin: 0;
-  font-size: 12px;
+.tp-lead {
+  margin: 0 0 12px;
+  font-size: 12.5px;
   color: var(--muted);
   line-height: 1.45;
 }
-.tp-close {
-  appearance: none;
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
-  border: 1px solid var(--line);
-  background: var(--surface-input);
-  color: var(--muted);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  flex: none;
-  transition: background 160ms var(--ease), color 160ms var(--ease), border-color 160ms var(--ease);
-}
-.tp-close:hover {
-  background: var(--ghost-hover);
-  color: var(--ink);
-  border-color: var(--ghost-border-hover);
-}
-
 .tp-tabs {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 2px;
-  margin: 0 16px 0;
+  margin: 0;
   padding: 3px;
   border: 1px solid var(--line);
   border-radius: 11px;
@@ -677,7 +551,7 @@ onUnmounted(() => {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 14px 16px 8px;
+  padding: 14px 0 8px;
   scrollbar-gutter: stable;
 }
 .tp-pane { min-height: 0; }
@@ -1104,37 +978,14 @@ onUnmounted(() => {
 .tp-foot {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 10px;
-  padding: 12px 16px 16px;
+  padding: 12px 0 0;
   border-top: 1px solid var(--line-soft);
-  background: color-mix(in srgb, var(--panel) 70%, transparent);
   flex: none;
 }
 
-/* enter / leave */
-.tp-enter-active,
-.tp-leave-active {
-  transition: opacity 180ms var(--ease);
-}
-.tp-enter-active .tp-panel,
-.tp-leave-active .tp-panel {
-  transition: transform 220ms var(--ease), opacity 180ms var(--ease);
-}
-.tp-enter-from,
-.tp-leave-to { opacity: 0; }
-.tp-enter-from .tp-panel,
-.tp-leave-to .tp-panel {
-  opacity: 0;
-  transform: translateY(10px) scale(0.98);
-}
-
 @media (max-width: 520px) {
-  .tp-panel {
-    width: 100%;
-    max-height: min(92vh, 720px);
-    border-radius: 14px;
-  }
   .preset-grid,
   .wall-grid { grid-template-columns: minmax(0, 1fr); }
   .custom-row {
