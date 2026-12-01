@@ -18,7 +18,14 @@
 
       <label class="field">
         <span>用户名</span>
-        <input class="input" v-model="username" autocomplete="username" placeholder="用户名" required />
+        <input
+          ref="userInput"
+          class="input"
+          v-model="username"
+          autocomplete="username"
+          placeholder="用户名"
+          required
+        />
       </label>
       <label class="field">
         <span>密码</span>
@@ -38,7 +45,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '../../components/AppIcon.vue'
 import { useAuthStore } from '../../stores/auth'
@@ -53,6 +60,13 @@ const username = ref('demo')
 const password = ref('demo123')
 const error = ref('')
 const loading = ref(false)
+const userInput = ref<HTMLInputElement | null>(null)
+
+onMounted(async () => {
+  await nextTick()
+  userInput.value?.focus()
+  userInput.value?.select()
+})
 
 const registerTo = computed(() => {
   const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''

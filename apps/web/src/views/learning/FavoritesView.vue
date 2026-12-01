@@ -2,7 +2,6 @@
   <div class="page page--narrow">
     <header class="page-head">
       <div>
-        <span class="eyebrow"><i class="pip" aria-hidden="true" />学习站 · 收藏</span>
         <h1>我的收藏</h1>
         <p class="sub">
           {{ auth.token ? '已登录：收藏会同步到云端' : '未登录：收藏仅保存在本机；登录后自动合并同步' }}
@@ -62,7 +61,13 @@
             <button class="btn ghost sm" type="button" @click="remove(c.slug)">取消收藏</button>
           </div>
         </article>
-        <p v-if="courses.length && !visibleCourses.length" class="empty">该内容域下暂无收藏</p>
+        <p v-if="courses.length && !visibleCourses.length" class="empty">
+          该内容域下暂无收藏。
+          <button class="linkish" type="button" @click="catFilter = ''">看全部</button>
+          或去
+          <RouterLink to="/learn">课程中心</RouterLink>
+          。
+        </p>
         <div v-if="missing.length" class="tip-row">
           <p class="muted tip">
             {{ missing.length }} 门收藏课程已下架或不可用：{{ missing.join('、') }}
@@ -218,6 +223,17 @@ watch(slugs, () => {
 .actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .tip { font-size: 12.5px; margin: 0; }
+.linkish {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  color: var(--brand);
+  font: inherit;
+  cursor: pointer;
+}
+.linkish:hover { text-decoration: underline; }
 .tip-row {
   display: flex;
   align-items: flex-start;

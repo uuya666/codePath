@@ -2,7 +2,6 @@
   <div class="page page--narrow">
     <header class="page-head">
       <div>
-        <span class="eyebrow"><i class="pip" aria-hidden="true" />账户 · 资料</span>
         <h1>我的资料</h1>
         <p class="sub">更新展示名与求职目标；学习路线请到「学习路线」页调整</p>
       </div>
@@ -18,16 +17,18 @@
       <RouterLink :to="{ path: '/login', query: { redirect: '/account' } }">登录</RouterLink>
     </p>
     <p v-if="error" class="notice notice--err">{{ error }}</p>
-    <p v-if="ok" class="notice notice--info">{{ ok }}</p>
+    <p v-if="ok" class="notice notice--ok">{{ ok }}</p>
     <p v-if="loading" class="empty">资料加载中…</p>
 
     <template v-else-if="auth.token">
       <nav class="hub" aria-label="快捷入口">
+        <RouterLink class="hub-item" to="/practice">练习沙箱</RouterLink>
+        <RouterLink class="hub-item" to="/camps">项目集训营</RouterLink>
         <RouterLink class="hub-item" to="/submissions">提交记录</RouterLink>
         <RouterLink class="hub-item" to="/mistakes">错题本</RouterLink>
         <RouterLink class="hub-item" to="/training">训练反馈</RouterLink>
         <RouterLink class="hub-item" to="/interview">AI 面试</RouterLink>
-        <RouterLink class="hub-item" to="/growth">成长中心</RouterLink>
+        <RouterLink class="hub-item" to="/growth">打卡日历</RouterLink>
         <RouterLink class="hub-item" to="/resume">简历 / JD</RouterLink>
       </nav>
 
@@ -67,7 +68,7 @@
           <input class="input" v-model="confirmPassword" type="password" autocomplete="new-password" minlength="6" required />
         </label>
         <p v-if="pwdError" class="notice notice--err">{{ pwdError }}</p>
-        <p v-if="pwdOk" class="notice notice--info">{{ pwdOk }}</p>
+        <p v-if="pwdOk" class="notice notice--ok">{{ pwdOk }}</p>
         <button class="btn ghost" type="submit" :disabled="pwdSaving">{{ pwdSaving ? '提交中…' : '更新密码' }}</button>
       </form>
     </template>

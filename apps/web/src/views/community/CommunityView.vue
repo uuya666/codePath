@@ -2,7 +2,6 @@
   <div class="page page--narrow">
     <header class="page-head">
       <div>
-        <span class="eyebrow"><i class="pip" aria-hidden="true" />社区 · 讨论</span>
         <h1>社区</h1>
         <p class="sub">分享学习笔记与刷题心得，可按内容域筛选</p>
       </div>
@@ -42,7 +41,7 @@
       >{{ c.name }}</button>
     </div>
 
-    <section v-if="auth.token" class="panel compose">
+    <section v-if="auth.token" id="compose" class="panel compose">
       <div class="section-head">
         <h2>发帖</h2>
         <span class="tag plain">正文支持 Markdown 纯文本</span>
@@ -88,14 +87,22 @@
       </article>
       <p v-if="loading" class="muted">加载中…</p>
       <p v-else-if="!visiblePosts.length && !error" class="empty">
-        {{ mineOnly ? '你还没有发过帖。' : filter ? '该内容域暂无帖子。' : '暂无帖子，发布第一条。' }}
+        <template v-if="mineOnly">你还没有发过帖。</template>
+        <template v-else-if="filter">该内容域暂无帖子。</template>
+        <template v-else>暂无帖子。</template>
+        <a v-if="auth.token" href="#compose" @click.prevent="focusCompose">去发布</a>
+        <RouterLink v-else :to="{ path: '/login', query: { redirect: '/community' } }">登录后发帖</RouterLink>
+        <template v-if="mineOnly || filter">
+          ·
+          <button class="linkish" type="button" @click="clearFilters">看全部</button>
+        </template>
       </p>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '../../components/AppIcon.vue'
 import AppSelect from '../../components/AppSelect.vue'
@@ -140,6 +147,13 @@ function syncQuery() {
 
 function setFilter(code: string) {
   filter.value = code
+  mineOnly.value = false
+  syncQuery()
+  void load()
+}
+
+function clearFilters() {
+  filter.value = ''
   mineOnly.value = false
   syncQuery()
   void load()
@@ -203,6 +217,15 @@ watch(
   },
 )
 
+function focusCompose() {
+  if (!auth.token) return
+  const el = document.getElementById('compose')
+  if (!el) return
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  const input = el.querySelector('input, textarea') as HTMLElement | null
+  input?.focus()
+}
+
 onMounted(async () => {
   try {
     categories.value = await fetchCategories()
@@ -210,6 +233,10 @@ onMounted(async () => {
     /* ignore */
   }
   await load()
+  if (route.hash === '#compose') {
+    await nextTick()
+    focusCompose()
+  }
 })
 </script>
 
@@ -267,6 +294,17 @@ onMounted(async () => {
 }
 .read { font-size: 12.5px; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.linkish {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  color: var(--brand);
+  font: inherit;
+  cursor: pointer;
+}
+.linkish:hover { text-decoration: underline; }
 
 @media (max-width: 900px) {
   .fields { grid-template-columns: minmax(0, 1fr); }

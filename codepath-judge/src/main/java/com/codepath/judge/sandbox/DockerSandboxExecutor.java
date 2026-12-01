@@ -11,7 +11,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
@@ -27,18 +26,33 @@ public class DockerSandboxExecutor implements SandboxExecutor {
     private final String workDirConfig;
     private final String seccompProfile;
     private final boolean nsjailEnabled;
+    private final double cpus;
+    private final int pidsLimit;
+    private final int tmpfsSizeMb;
+    private final long compileTimeoutMs;
+    private final long runTimeoutBufferMs;
 
     public DockerSandboxExecutor(
-            @Value("${codepath.judge.sandbox.image:codepath/sandbox:0.1}") String image,
-            @Value("${codepath.judge.sandbox.docker-bin:docker}") String dockerBin,
-            @Value("${codepath.judge.sandbox.work-dir:}") String workDirConfig,
-            @Value("${codepath.judge.sandbox.seccomp-profile:}") String seccompProfile,
-            @Value("${codepath.judge.sandbox.nsjail:true}") boolean nsjailEnabled) {
+            String image,
+            String dockerBin,
+            String workDirConfig,
+            String seccompProfile,
+            boolean nsjailEnabled,
+            double cpus,
+            int pidsLimit,
+            int tmpfsSizeMb,
+            long compileTimeoutMs,
+            long runTimeoutBufferMs) {
         this.image = image;
         this.dockerBin = dockerBin;
         this.workDirConfig = workDirConfig;
         this.seccompProfile = seccompProfile;
         this.nsjailEnabled = nsjailEnabled;
+        this.cpus = cpus > 0 ? cpus : 1.0;
+        this.pidsLimit = pidsLimit > 0 ? pidsLimit : 64;
+        this.tmpfsSizeMb = tmpfsSizeMb > 0 ? tmpfsSizeMb : 512;
+        this.compileTimeoutMs = compileTimeoutMs > 0 ? compileTimeoutMs : 90_000L;
+        this.runTimeoutBufferMs = runTimeoutBufferMs > 0 ? runTimeoutBufferMs : 5_000L;
     }
 
     @Override
@@ -171,8 +185,8 @@ public class DockerSandboxExecutor implements SandboxExecutor {
         cmd.add("--network=none");
         cmd.add("--memory=" + memoryMb + "m");
         cmd.add("--memory-swap=" + memoryMb + "m");
-        cmd.add("--cpus=1");
-        cmd.add("--pids-limit=64");
+        cmd.add("--cpus=" + cpus);
+        cmd.add("--pids-limit=" + pidsLimit);
         cmd.add("--read-only");
         cmd.add("--cap-drop=ALL");
         cmd.add("--security-opt");
@@ -182,8 +196,9 @@ public class DockerSandboxExecutor implements SandboxExecutor {
             cmd.add("--security-opt");
             cmd.add("seccomp=" + seccomp);
         }
+        // Go/Rust 编译缓存需要足够 /tmp；noexec 仍限制可执行落盘攻击面
         cmd.add("--tmpfs");
-        cmd.add("/tmp:rw,noexec,nosuid,size=16m");
+        cmd.add("/tmp:rw,noexec,nosuid,size=" + tmpfsSizeMb + "m");
         cmd.add("-e");
         cmd.add("CODEPATH_USE_NSJAIL=" + (nsjailEnabled ? "1" : "0"));
         cmd.add("-v");
@@ -194,8 +209,9 @@ public class DockerSandboxExecutor implements SandboxExecutor {
         ProcessBuilder pb = new ProcessBuilder(cmd);
         pb.redirectErrorStream(false);
         Process p = pb.start();
-        // 外层超时：用例时限 + 编译缓冲
-        long waitMs = 30_000L;
+        // 编译给更长窗口；运行 = 题面时限 + 缓冲（由调用方把 timeLimit 放进 entryArgs[2]）
+        boolean compile = entryArgs.length > 0 && "compile".equals(entryArgs[0]);
+        long waitMs = compile ? compileTimeoutMs : Math.max(15_000L, parseTimeLimitMs(entryArgs) + runTimeoutBufferMs);
         boolean finished = p.waitFor(waitMs, TimeUnit.MILLISECONDS);
         if (!finished) {
             p.destroyForcibly();
@@ -227,14 +243,29 @@ public class DockerSandboxExecutor implements SandboxExecutor {
     }
 
     private static void writeSource(Path work, String language, String code) throws IOException {
-        String lang = language.toLowerCase(Locale.ROOT);
+        String lang = JudgeLanguages.normalize(language);
         String file = switch (lang) {
             case "java" -> "Main.java";
             case "cpp" -> "Main.cpp";
             case "python" -> "Main.py";
+            case "javascript" -> "Main.js";
+            case "go" -> "Main.go";
+            case "rust" -> "Main.rs";
+            case "csharp" -> "Main.cs";
             default -> throw new IllegalArgumentException("unsupported language: " + language);
         };
         Files.writeString(work.resolve(file), nullToEmpty(code), StandardCharsets.UTF_8);
+    }
+
+    private static long parseTimeLimitMs(String... entryArgs) {
+        if (entryArgs == null || entryArgs.length < 3) {
+            return 10_000L;
+        }
+        try {
+            return Math.max(100L, Long.parseLong(entryArgs[2]));
+        } catch (NumberFormatException e) {
+            return 10_000L;
+        }
     }
 
     private static String normalize(String s) {

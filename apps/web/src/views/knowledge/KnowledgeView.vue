@@ -2,7 +2,6 @@
   <div class="page page--narrow">
     <header class="page-head">
       <div>
-        <span class="eyebrow"><i class="pip" aria-hidden="true" />知识点 · 关联资源</span>
         <h1>{{ data?.knowledgeName || code }}</h1>
         <p class="sub">
           <span>{{ code }}</span>
@@ -11,6 +10,7 @@
         <p v-if="data?.description" class="sub">{{ data.description }}</p>
       </div>
       <div class="page-actions">
+        <RouterLink class="btn ghost" to="/practice">练习沙箱</RouterLink>
         <RouterLink class="btn ghost" to="/mistakes">错题本</RouterLink>
         <RouterLink class="btn ghost" to="/learn">去学习站</RouterLink>
         <button class="btn ghost" type="button" @click="copyLink">
@@ -38,7 +38,11 @@
           <h2>关联章节</h2>
           <span class="tag plain">{{ data.lessons?.length || 0 }} 条</span>
         </div>
-        <p v-if="!data.lessons?.length" class="empty">暂无已发布章节</p>
+        <p v-if="!data.lessons?.length" class="empty">
+          暂无已发布章节。去
+          <RouterLink to="/learn">学习站</RouterLink>
+          看看。
+        </p>
         <div v-else class="chips">
           <RouterLink
             v-for="l in data.lessons || []"
@@ -57,7 +61,13 @@
           <h2>关联题目</h2>
           <span class="tag plain">{{ data.problems?.length || 0 }} 条</span>
         </div>
-        <p v-if="!data.problems?.length" class="empty">暂无已发布题目</p>
+        <p v-if="!data.problems?.length" class="empty">
+          暂无已发布题目。可先
+          <RouterLink to="/practice">练习沙箱</RouterLink>
+          或
+          <RouterLink to="/problems">题库</RouterLink>
+          。
+        </p>
         <div v-else class="chips">
           <RouterLink
             v-for="p in data.problems || []"

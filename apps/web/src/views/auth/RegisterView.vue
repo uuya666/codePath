@@ -18,7 +18,14 @@
 
       <label class="field">
         <span>用户名</span>
-        <input class="input" v-model="form.username" autocomplete="username" placeholder="用户名" required />
+        <input
+          ref="userInput"
+          class="input"
+          v-model="form.username"
+          autocomplete="username"
+          placeholder="用户名"
+          required
+        />
       </label>
       <label class="field">
         <span>密码</span>
@@ -50,7 +57,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '../../components/AppIcon.vue'
 import { useAuthStore } from '../../stores/auth'
@@ -62,12 +69,18 @@ const route = useRoute()
 const router = useRouter()
 const error = ref('')
 const loading = ref(false)
+const userInput = ref<HTMLInputElement | null>(null)
 const form = reactive({
   username: '',
   password: '',
   displayName: '',
   targetRole: 'Java后端',
   prepareWeeks: 12,
+})
+
+onMounted(async () => {
+  await nextTick()
+  userInput.value?.focus()
 })
 
 const loginTo = computed(() => {
