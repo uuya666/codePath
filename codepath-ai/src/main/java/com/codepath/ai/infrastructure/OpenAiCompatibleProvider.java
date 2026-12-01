@@ -1,10 +1,10 @@
 package com.codepath.ai.infrastructure;
 
+import com.codepath.ai.application.AiRuntimeSettings;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -26,7 +26,8 @@ import java.util.function.Consumer;
 
 /**
  * OpenAI 兼容 Provider。业务代码只依赖 {@link LlmProvider}，不直接绑厂商 SDK。
- * 见 {@link OpenAiEnabledCondition}：显式 enabled 或配置了 api-key 时注册。
+ * 连接参数取自 {@link AiRuntimeSettings}，支持设置面板运行时热更新。
+ * 见 {@link OpenAiEnabledCondition}：仅在强制关闭时不注册。
  */
 @Component
 @Conditional(OpenAiEnabledCondition.class)
@@ -34,22 +35,14 @@ public class OpenAiCompatibleProvider implements LlmProvider {
 
     private static final Logger log = LoggerFactory.getLogger(OpenAiCompatibleProvider.class);
 
-    private final String baseUrl;
-    private final String apiKey;
-    private final String model;
+    private final AiRuntimeSettings settings;
     private final ObjectMapper objectMapper;
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
             .build();
 
-    public OpenAiCompatibleProvider(
-            @Value("${codepath.ai.openai.base-url:https://api.openai.com/v1}") String baseUrl,
-            @Value("${codepath.ai.openai.api-key:}") String apiKey,
-            @Value("${codepath.ai.openai.model:gpt-4o-mini}") String model,
-            ObjectMapper objectMapper) {
-        this.baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
-        this.apiKey = apiKey;
-        this.model = model;
+    public OpenAiCompatibleProvider(AiRuntimeSettings settings, ObjectMapper objectMapper) {
+        this.settings = settings;
         this.objectMapper = objectMapper;
     }
 
@@ -74,9 +67,13 @@ public class OpenAiCompatibleProvider implements LlmProvider {
             boolean stream,
             boolean jsonObject,
             Consumer<String> onDelta) {
+        AiRuntimeSettings.Snapshot snap = settings.snapshot();
+        String apiKey = snap.apiKey();
         if (apiKey == null || apiKey.isBlank()) {
             throw new IllegalStateException("OpenAI api-key 未配置");
         }
+        String baseUrl = snap.baseUrl();
+        String model = snap.model();
         try {
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("model", model);
@@ -132,7 +129,6 @@ public class OpenAiCompatibleProvider implements LlmProvider {
                     JsonNode root = objectMapper.readTree(data);
                     String piece = root.path("choices").path(0).path("delta").path("content").asText("");
                     if (piece == null || piece.isEmpty()) {
-                        // 部分兼容实现把整段放在 message.content
                         piece = root.path("choices").path(0).path("message").path("content").asText("");
                     }
                     if (!piece.isEmpty()) {

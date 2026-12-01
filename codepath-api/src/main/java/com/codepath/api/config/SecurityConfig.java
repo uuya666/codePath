@@ -60,6 +60,7 @@ public class SecurityConfig {
                                 "/api/v1/community/posts",
                                 "/api/v1/community/posts/*",
                                 "/api/v1/growth/leaderboard").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/practice/run").permitAll()
                         .requestMatchers("/api/v1/admin/**").hasAnyRole("ADMIN", "CONTENT_OPS")
                         .anyRequest().authenticated())
                 .addFilterBefore(anonymousRateLimitFilter, UsernamePasswordAuthenticationFilter.class)

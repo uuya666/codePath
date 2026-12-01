@@ -70,6 +70,12 @@
               @change="onLanguageChange"
             />
             <button class="btn ghost" type="button" @click="resetTemplate">重置模板</button>
+            <button
+              v-if="plugins.isEnabled('tool-format')"
+              class="btn ghost"
+              type="button"
+              @click="formatCode"
+            >格式化</button>
             <span v-if="!auth.token" class="hint">登录后可提交</span>
             <button class="btn submit" :disabled="submitting || !auth.token" @click="submit">
               {{ submitting ? '提交中…' : '提交代码' }}
@@ -173,11 +179,14 @@ import { StatusTag } from '@codepath/ui'
 import { api } from '../../api/client'
 import { http } from '../../api/http'
 import { useAuthStore } from '../../stores/auth'
+import { usePluginsStore } from '../../stores/plugins'
 import { useThemeStore } from '../../stores/theme'
+import { formatByLanguage } from '../../lib/editorPlugins'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const plugins = usePluginsStore()
 const { isDark } = storeToRefs(useThemeStore())
 function monacoTheme() {
   return isDark.value ? 'vs-dark' : 'vs'
@@ -362,9 +371,9 @@ async function ensureEditor() {
       language: langMap[language.value] || 'java',
       theme: monacoTheme(),
       automaticLayout: true,
-      minimap: { enabled: false },
       fontSize: 14,
       fontFamily: 'IBM Plex Mono, ui-monospace, monospace',
+      ...plugins.editorOptions(),
     })
     editor.onDidChangeModelContent(() => {
       code.value = editor?.getValue() || ''
@@ -373,7 +382,15 @@ async function ensureEditor() {
   } else {
     monacoApi.editor.setModelLanguage(editor.getModel()!, langMap[language.value] || 'java')
     editor.setValue(code.value)
+    editor.updateOptions(plugins.editorOptions())
   }
+}
+
+function formatCode() {
+  const src = formatByLanguage(editor?.getValue() || code.value, language.value)
+  code.value = src
+  dirty = true
+  editor?.setValue(src)
 }
 
 function onLanguageChange() {
@@ -483,7 +500,12 @@ async function submit() {
     return
   }
   lastSubmitAt = now
-  code.value = editor?.getValue() || code.value
+  let src = editor?.getValue() || code.value
+  if (plugins.isEnabled('tool-format')) {
+    src = formatByLanguage(src, language.value)
+    editor?.setValue(src)
+  }
+  code.value = src
   submitting.value = true
   error.value = ''
   mistakeAdded.value = false
@@ -575,6 +597,12 @@ watch(
 watch(isDark, () => {
   monacoApi?.editor.setTheme(monacoTheme())
 })
+watch(
+  () => plugins.enabledIds.slice(),
+  () => {
+    editor?.updateOptions(plugins.editorOptions())
+  },
+)
 onMounted(load)
 onUnmounted(() => {
   stopWatch()

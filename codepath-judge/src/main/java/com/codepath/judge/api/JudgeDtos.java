@@ -91,6 +91,30 @@ public final class JudgeDtos {
         private Integer memoryKb;
         private boolean sample;
         private String message;
+        /** 运行标准输出（练习沙箱 / 调试用；判题可不填） */
+        private String stdout;
+    }
+
+    @Data
+    public static class PracticeRunRequest {
+        @NotBlank
+        private String language;
+        @NotBlank
+        private String code;
+        /** 可选标准输入 */
+        private String stdin;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class PracticeRunResponse {
+        private String verdict;
+        private String stdout;
+        private String message;
+        private Integer timeMs;
+        private String sandbox;
     }
 
     @Data

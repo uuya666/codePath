@@ -30,7 +30,7 @@ public class ResumeJdDeepMatchService {
 
     private final ResumeJdService resumeJdService;
     private final JdbcTemplate jdbcTemplate;
-    private final List<LlmProvider> providers;
+    private final LlmProviderRouter llmProviderRouter;
     private final TemplateLlmProvider templateLlmProvider;
     private final ObjectMapper objectMapper;
     private final AiCallLogService aiCallLogService;
@@ -50,10 +50,7 @@ public class ResumeJdDeepMatchService {
                 },
                 jdId, userId);
 
-        LlmProvider provider = providers.stream()
-                .filter(p -> !"template".equals(p.name()))
-                .findFirst()
-                .orElse(templateLlmProvider);
+        LlmProvider provider = llmProviderRouter.resolve();
         boolean template = "template".equals(provider.name());
         JsonNode analysis = null;
         String traceId = aiCallLogService.newTraceId();

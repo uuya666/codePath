@@ -25,17 +25,20 @@
       </form>
 
       <div class="top-actions">
-        <RouterLink class="icon-btn" to="/growth" title="成长中心" aria-label="成长中心">
+        <RouterLink class="icon-btn" to="/practice" title="练习沙箱" aria-label="练习沙箱">
+          <AppIcon name="code" :size="16" />
+        </RouterLink>
+        <RouterLink class="icon-btn" to="/growth" title="打卡日历" aria-label="打卡日历">
           <AppIcon name="calendar" :size="16" />
         </RouterLink>
         <button
           type="button"
-          class="icon-btn theme-toggle"
-          :title="theme.label"
-          :aria-label="theme.label"
-          @click="theme.openPicker()"
+          class="icon-btn settings-toggle"
+          :title="settings.label"
+          :aria-label="settings.label"
+          @click="settings.openPicker()"
         >
-          <AppIcon name="palette" :size="16" />
+          <AppIcon name="settings" :size="16" />
         </button>
         <template v-if="auth.token">
           <RouterLink class="top-user" to="/account" :title="auth.displayName || '我的资料'">
@@ -81,8 +84,6 @@
       <RouterLink to="/plan">学习计划</RouterLink>
       <RouterLink to="/community">社区</RouterLink>
       <RouterLink to="/resume">简历/JD</RouterLink>
-      <RouterLink to="/growth">成长</RouterLink>
-      <RouterLink to="/search">检索</RouterLink>
     </nav>
 
     <main>
@@ -90,7 +91,7 @@
     </main>
 
     <HomeFooter v-if="showFooter" />
-    <ThemePicker />
+    <SettingsPicker />
   </div>
 </template>
 
@@ -99,16 +100,18 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppIcon from './components/AppIcon.vue'
 import GalaxyBackdrop from './components/GalaxyBackdrop.vue'
+import SettingsPicker from './components/SettingsPicker.vue'
 import StarBorder from './components/StarBorder.vue'
-import ThemePicker from './components/ThemePicker.vue'
 import HomeFooter from './components/home/HomeFooter.vue'
 import { useAuthStore } from './stores/auth'
 import { useFavoritesStore } from './stores/favorites'
+import { useSettingsStore } from './stores/settings'
 import { useThemeStore } from './stores/theme'
 
 const auth = useAuthStore()
 const favorites = useFavoritesStore()
 const theme = useThemeStore()
+const settings = useSettingsStore()
 const router = useRouter()
 const route = useRoute()
 const q = ref('')

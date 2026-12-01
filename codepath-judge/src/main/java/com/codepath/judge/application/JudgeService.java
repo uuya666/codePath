@@ -399,6 +399,68 @@ public class JudgeService {
         return sandboxExecutor.name();
     }
 
+    /** 练习沙箱：同步跑一段代码，返回 stdout（expectedOutput=null 表示不比对答案）。 */
+    public JudgeDtos.PracticeRunResponse practiceRun(JudgeDtos.PracticeRunRequest req) {
+        String language = req.getLanguage() == null ? "" : req.getLanguage().trim().toLowerCase(Locale.ROOT);
+        if (!SUPPORTED.contains(language)) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "不支持的语言: " + language);
+        }
+        String code = req.getCode() == null ? "" : req.getCode();
+        if (code.isBlank()) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "代码不能为空");
+        }
+        if (code.length() > 200_000) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "代码过长");
+        }
+        String stdin = req.getStdin() == null ? "" : req.getStdin();
+        if (stdin.length() > 100_000) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "标准输入过长");
+        }
+        try {
+            List<JudgeDtos.CaseResult> results = sandboxExecutor.runAll(SandboxJob.builder()
+                    .language(language)
+                    .code(code)
+                    .timeLimitMs(3000)
+                    .memoryLimitMb(256)
+                    .cases(List.of(SandboxJob.SandboxCase.builder()
+                            .index(1)
+                            .input(stdin)
+                            .expectedOutput(null)
+                            .sample(true)
+                            .build()))
+                    .build());
+            JudgeDtos.CaseResult r = results.isEmpty() ? null : results.get(0);
+            if (r == null) {
+                return JudgeDtos.PracticeRunResponse.builder()
+                        .verdict("SYSTEM_ERROR")
+                        .stdout("")
+                        .message("沙箱无返回结果")
+                        .timeMs(0)
+                        .sandbox(sandboxExecutor.name())
+                        .build();
+            }
+            String verdict = r.getVerdict();
+            if ("AC".equals(verdict)) {
+                verdict = "OK";
+            }
+            return JudgeDtos.PracticeRunResponse.builder()
+                    .verdict(verdict)
+                    .stdout(r.getStdout() == null ? "" : r.getStdout())
+                    .message(r.getMessage())
+                    .timeMs(r.getTimeMs())
+                    .sandbox(sandboxExecutor.name())
+                    .build();
+        } catch (Exception ex) {
+            return JudgeDtos.PracticeRunResponse.builder()
+                    .verdict("SYSTEM_ERROR")
+                    .stdout("")
+                    .message(ex.getMessage() == null ? "沙箱执行失败" : ex.getMessage())
+                    .timeMs(0)
+                    .sandbox(sandboxExecutor.name())
+                    .build();
+        }
+    }
+
     private void updateStatus(Submission s, String status) {
         s.setStatus(status);
         s.setUpdatedAt(LocalDateTime.now());

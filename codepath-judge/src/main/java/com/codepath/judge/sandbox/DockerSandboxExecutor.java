@@ -136,7 +136,9 @@ public class DockerSandboxExecutor implements SandboxExecutor {
                     .build();
         }
 
-        boolean ac = normalize(stdout).equals(normalize(c.getExpectedOutput()));
+        // expectedOutput == null：练习沙箱模式，只跑代码、不比对答案
+        boolean playground = c.getExpectedOutput() == null;
+        boolean ac = playground || normalize(stdout).equals(normalize(c.getExpectedOutput()));
         return JudgeDtos.CaseResult.builder()
                 .index(c.getIndex())
                 .verdict(ac ? "AC" : "WA")
@@ -144,6 +146,7 @@ public class DockerSandboxExecutor implements SandboxExecutor {
                 .memoryKb(0)
                 .sample(c.isSample())
                 .message(ac ? null : "输出与期望不符")
+                .stdout(trimMsg(stdout, 20000))
                 .build();
     }
 
