@@ -848,8 +848,65 @@ a.avatar { text-decoration: none; }
 .prose table { width: 100%; border-collapse: collapse; margin: 1.2em 0; font-size: 13px; }
 .prose .table-wrap { margin: 1.2em 0; overflow-x: auto; max-width: 100%; }
 .prose .table-wrap table { margin: 0; }
+.prose .tbl-note { margin: -0.6em 0 1.2em; font-size: 12.5px; line-height: 1.7; color: var(--muted); }
 .prose table th, .prose table td { border-bottom: 1px solid var(--line); padding: 9px 12px; text-align: left; }
 .prose table th { font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--faint); font-weight: 600; }
+
+/* —— 课时图示（FIGURE 块）——
+   SVG 由前端内联（不是 <img>），所以图示里的 --dg-* 变量能吃到当前主题；
+   深浅两套值在这里各写一次，图示文件本身不用区分主题。 */
+.prose .dg-fig {
+  margin: 1.4em 0 1.6em;
+  padding: 18px 18px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  --dg-fill: var(--surface-soft);
+  --dg-fill2: var(--surface-chip);
+  --dg-line: var(--line);
+  --dg-line-strong: #b9c3d6;
+  --dg-ink: var(--ink);
+  --dg-muted: var(--muted);
+  --dg-faint: var(--faint);
+  --dg-halo: var(--panel);
+  --dg-accent: var(--brand-soft);
+  --dg-accent-line: var(--brand);
+  --dg-accent-ink: var(--brand-ink);
+  --dg-warn: var(--warn-soft-bg);
+  --dg-warn-line: var(--notice-warn-bar);
+  --dg-warn-ink: var(--warn);
+  --dg-ok: #f1faf4;
+  --dg-ok-line: #7fc39c;
+  --dg-ok-ink: var(--ok);
+}
+.prose .dg-fig__canvas { overflow-x: auto; overflow-y: hidden; }
+.prose .dg-fig__canvas > svg { display: block; width: 100%; height: auto; min-width: 480px; }
+.prose .dg-fig__hint { display: none; margin: 0 0 8px; font-size: 11.5px; color: var(--faint); text-align: center; }
+.prose .dg-fig figcaption {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--faint);
+  text-align: center;
+}
+html[data-theme="dark"] .prose .dg-fig {
+  --dg-fill: rgba(255, 255, 255, 0.04);
+  --dg-fill2: rgba(255, 255, 255, 0.07);
+  --dg-line-strong: rgba(255, 255, 255, 0.3);
+  --dg-ok: rgba(60, 184, 122, 0.13);
+  --dg-ok-line: rgba(60, 184, 122, 0.45);
+  --dg-ok-ink: #7dd3a8;
+  --dg-warn: rgba(212, 160, 23, 0.14);
+  --dg-warn-line: rgba(212, 160, 23, 0.5);
+  --dg-warn-ink: #e0bc62;
+}
+@media (max-width: 640px) {
+  .prose .dg-fig { padding: 12px 12px 8px; border-radius: 12px; }
+  .prose .dg-fig__canvas > svg { min-width: 560px; }
+  .prose .dg-fig__hint { display: block; }
+}
 .code-block {
   margin: 1.1em 0 1.3em;
   border: 1px solid #1b1f28;

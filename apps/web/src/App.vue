@@ -19,7 +19,7 @@
           placeholder="搜索课程、题目、知识点、社区…"
           aria-label="搜索"
         />
-        <button class="top-search__go" type="submit" title="搜索（⌘K 聚焦）" aria-label="搜索">
+        <button class="top-search__go" type="submit" :title="searchHint" aria-label="搜索">
           <AppIcon name="search" :size="14" />
         </button>
       </form>
@@ -123,6 +123,10 @@ const initials = computed(() => {
   const n = (auth.displayName || 'U').trim()
   return n.slice(0, 1).toUpperCase()
 })
+
+/* 快捷键提示按平台取符号：Windows 键盘上没有 ⌘，写死会让人以为按不出来 */
+const isMac = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent)
+const searchHint = isMac ? '搜索（⌘K 聚焦）' : '搜索（Ctrl K 聚焦）'
 
 function authTo(path: string) {
   if (route.path === '/login' || route.path === '/register') return path
