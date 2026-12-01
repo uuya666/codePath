@@ -39,6 +39,7 @@
 - 学习站界面移除等宽字体；README「七、界面与体验」新增字体规范
 - README「七、界面与体验」新增「按键图标规范（IconPark）」：快捷键提示/操作说明里的按键图形参照 IconPark 线性轮廓（24 网格、圆角键帽、2px 圆头描边、单色 currentColor），只借轮廓语言、不引依赖与 CDN，落地走 `AppIcon.vue` 的 `IconName` + `PATHS`；键帽用 CSS 画（`--surface-soft` 底 + `--line` 细边 + 2px 下边模拟键程），字符禁用等宽字体与 emoji，符号按平台取（macOS `⌘` / Windows `Ctrl`），并列不用 `+` 连接。顺带把搜索按钮 `title` 里写死的 `⌘K` 改为按平台显示（`App.vue` 的 `searchHint`）。
 - 课时页「目录内问答」图标换成 IconPark `two-triangles`（两个交叠三角形，视觉上是六角星）：48 网格路径 × 0.5 后进 `AppIcon.vue` 的 24 网格，沿用 `currentColor` + 1.8 描边、尺寸仍 16px（与笔记本按钮一致），`robot` 从图标表删除；未引入 `@icon-park/*` 依赖，也没有写死 `fill="#333"`（深色主题下会看不见）。问答弹窗标题前同步加 17px 同款图标（阅读笔记用 `notebook`），`h2` 改 flex 居中对齐、图标取 `--muted`。
+- 合并 `origin/backed` 到 `feat/frontend`：四处冲突（`AppIcon.vue` / `LessonView.vue` / `README.md` / `tsconfig.tsbuildinfo`）。`AppIcon` 取并集（上游 13 个新图标 + `two-triangles`，去掉 `robot`）；`LessonView` 整体采用上游的浮窗重构（`cp-window` 可拖拽缩放、气泡对话、底部输入条），只把标题图标换成 `two-triangles`，并保留上游没有的 `diagramSvg` import；README 变更记录取并集、上游「移除小程序」行归回 11-30 组。`vue-tsc -b --force` 与 `vite build` 均通过，合并提交与后端重新打包待用户确认。
 - V25 修复种子代码块里字面量 `\n` 未换行的问题  
 - V26 按 Java 教程大纲给「Java 后端入门」补「Java 入门」（4 节）与「Java 语言核心」（13 节）两章，共 17 课时、68 个内容块；原三章后移，原「环境与语言基础」更名「工程与面向对象」
 - V27–V32 按进阶大纲再补 5 章 37 节：「Java 面向对象」(11)、「Java 常用类库」(6)、「Java 集合与泛型」(8)、「Java IO、网络与并发」(7)、「Java 新特性与数据库」(4)，以及「Java 语言核心」末尾的「异常处理」；共 149 个内容块、8 个新知识点。课程现为 10 章 62 节，原三章后移到 8–10

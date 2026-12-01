@@ -12,7 +12,7 @@
       </div>
     </header>
 
-    <section class="sandbox panel">
+    <section class="sandbox panel panel--solid">
       <div class="runbar">
         <AppSelect
           v-model="language"

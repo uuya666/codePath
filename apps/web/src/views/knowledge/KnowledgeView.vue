@@ -13,9 +13,6 @@
       <div class="page-actions">
         <RouterLink class="btn ghost" to="/mistakes">错题本</RouterLink>
         <RouterLink class="btn ghost" to="/learn">去学习站</RouterLink>
-        <button class="btn ghost" type="button" @click="copyLink">
-          {{ linkCopied ? '已复制链接' : '复制本页链接' }}
-        </button>
       </div>
     </header>
 
@@ -85,19 +82,6 @@ const data = ref<any>(null)
 const loading = ref(false)
 const error = ref('')
 const notFound = ref(false)
-const linkCopied = ref(false)
-
-async function copyLink() {
-  try {
-    await navigator.clipboard.writeText(window.location.href)
-    linkCopied.value = true
-    window.setTimeout(() => {
-      linkCopied.value = false
-    }, 1600)
-  } catch {
-    error.value = '复制链接失败'
-  }
-}
 
 async function load() {
   if (!code.value) return
@@ -166,7 +150,7 @@ watch(code, load, { immediate: true })
 .chip:hover {
   border-color: var(--link-hover-border);
   transform: translateY(-2px);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--glass-elev-2);
   color: inherit;
 }
 .chip b {

@@ -29,13 +29,10 @@
         </div>
         <div class="page-actions">
           <RouterLink class="btn ghost" to="/submissions">提交记录</RouterLink>
-          <button class="btn ghost" type="button" @click="copyLink">
-            {{ linkCopied ? '已复制链接' : '复制本页链接' }}
-          </button>
         </div>
       </header>
 
-      <section class="panel block">
+      <section class="panel panel--solid block">
         <h2 class="block-t">题目描述</h2>
         <pre class="desc">{{ problem.descriptionMd }}</pre>
       </section>
@@ -46,7 +43,7 @@
           <span class="tag plain">{{ problem.samples?.length || 0 }} 组</span>
         </div>
         <div class="samples">
-          <div v-for="(s, i) in problem.samples" :key="i" class="panel sample">
+          <div v-for="(s, i) in problem.samples" :key="i" class="panel panel--solid sample">
             <div class="srow">
               <span class="k">输入</span>
               <pre>{{ s.input }}</pre>
@@ -60,7 +57,7 @@
       </section>
 
       <section class="block">
-        <div class="editor-card panel">
+        <div class="editor-card panel panel--solid">
           <div class="runbar">
             <AppSelect
               v-model="language"
@@ -96,7 +93,7 @@
           <h2>我的提交记录</h2>
           <button class="btn ghost sm" type="button" :disabled="!auth.token" @click="loadHistory">刷新</button>
         </div>
-        <div class="panel history">
+        <div class="panel panel--solid history">
           <p v-if="!auth.token" class="empty">
             <RouterLink :to="{ path: '/login', query: { redirect: route.fullPath } }">登录</RouterLink>
             后可查看本题历史提交
@@ -127,7 +124,7 @@
           <h2>判题结果</h2>
           <StatusTag :status="status.status" />
         </div>
-        <div class="panel result">
+        <div class="panel panel--solid result">
           <p class="result-line">
             任务 <span class="mono">#{{ status.submissionId }}</span> · 状态
             <StatusTag :status="status.status" />
@@ -204,7 +201,6 @@ const savedLang = (() => {
   }
 })()
 const language = ref(savedLang)
-const linkCopied = ref(false)
 
 function isNotFoundError(e: any) {
   const status = e?.response?.status ?? e?.status
@@ -213,17 +209,6 @@ function isNotFoundError(e: any) {
   return /不存在|未找到|not\s*found/i.test(msg)
 }
 
-async function copyLink() {
-  try {
-    await navigator.clipboard.writeText(window.location.href)
-    linkCopied.value = true
-    window.setTimeout(() => {
-      linkCopied.value = false
-    }, 1600)
-  } catch {
-    error.value = '复制链接失败'
-  }
-}
 const languages = ref<LanguageMeta[]>([
   { id: 'java', label: 'Java 17', runtime: 'OpenJDK 17' },
   { id: 'cpp', label: 'C++17', runtime: 'g++ C++17' },

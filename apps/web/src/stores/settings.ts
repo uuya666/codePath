@@ -77,6 +77,66 @@ export const AI_MODEL_PRESETS: AiModelPreset[] = [
 
 export type SettingsSection = 'theme' | 'model' | 'plugins'
 
+/* —— API Key 只存本机 ——
+   服务端只把它放在内存里（AiRuntimeSettings 不写盘），重启就没了；
+   浏览器这边用 localStorage 明文存一份，换设备/换浏览器需要重新填。
+   命名沿用主题那套 `codepath.*` 前缀。 */
+const LOCAL_KEY_STORE = 'codepath.ai.key'
+
+export function readLocalApiKey(): string {
+  try {
+    return localStorage.getItem(LOCAL_KEY_STORE) || ''
+  } catch {
+    // 隐私模式 / 禁用存储：当作没有本地 key，退化成只用服务端
+    return ''
+  }
+}
+
+export function writeLocalApiKey(key: string) {
+  try {
+    const v = key.trim()
+    if (v) localStorage.setItem(LOCAL_KEY_STORE, v)
+    else localStorage.removeItem(LOCAL_KEY_STORE)
+  } catch {
+    /* 存不进去不影响本次会话，只是下次要重填 */
+  }
+}
+
+/* —— 最近用过的模型名 ——
+   只存名字（不含 key），下拉列表里置顶成「最近使用」一组。
+   跨供应商共用一份：模型名基本唯一，重名也不影响「填进输入框」这件事。 */
+const LOCAL_RECENT_MODELS = 'codepath.ai.recentModels'
+const RECENT_LIMIT = 4
+
+export function readRecentModels(): string[] {
+  try {
+    const raw = localStorage.getItem(LOCAL_RECENT_MODELS)
+    if (!raw) return []
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed
+      .filter((m): m is string => typeof m === 'string' && !!m.trim())
+      .slice(0, RECENT_LIMIT)
+  } catch {
+    // JSON 坏了或被禁用存储：当作没有历史
+    return []
+  }
+}
+
+/** 写入并返回最新列表，调用方直接赋给响应式变量，省一次读 */
+export function pushRecentModel(model: string): string[] {
+  const v = model.trim()
+  const prev = readRecentModels()
+  if (!v) return prev
+  const next = [v, ...prev.filter((m) => m !== v)].slice(0, RECENT_LIMIT)
+  try {
+    localStorage.setItem(LOCAL_RECENT_MODELS, JSON.stringify(next))
+  } catch {
+    /* 隐私模式下写不进去：本会话内仍然生效 */
+  }
+  return next
+}
+
 export const useSettingsStore = defineStore('settings', () => {
   const pickerOpen = ref(false)
   const section = ref<SettingsSection>('model')
@@ -107,6 +167,24 @@ export const useSettingsStore = defineStore('settings', () => {
     try {
       const { data } = await http.get<AiModelView>('/settings/ai-model')
       ai.value = data
+      /* 服务端只在内存里留 key，重启后就是空的；本机存着就顺手补发一次，
+         否则用户得先打开设置点一次保存，模型才恢复可用。补发失败不抛，
+         面板照常打开，用户还能手动保存。 */
+      const local = readLocalApiKey()
+      if (local && !data.apiKeyConfigured) {
+        try {
+          const { data: next } = await http.put<AiModelView>('/settings/ai-model', {
+            enabled: true,
+            baseUrl: data.baseUrl,
+            model: data.model,
+            apiKey: local,
+          })
+          ai.value = next
+          return next
+        } catch {
+          /* 忽略：保留服务端返回的原状态 */
+        }
+      }
       return data
     } catch (e: any) {
       error.value = e?.message || '加载模型设置失败'
@@ -125,6 +203,9 @@ export const useSettingsStore = defineStore('settings', () => {
     saving.value = true
     error.value = ''
     try {
+      /* 用户没改密钥时草稿里是服务端给的掩码，那不是真 key，不能写进本地存储 */
+      const masked = ai.value?.apiKeyMasked || ''
+      if (payload.apiKey !== masked) writeLocalApiKey(payload.apiKey)
       const { data } = await http.put<AiModelView>('/settings/ai-model', payload)
       ai.value = data
       return data
@@ -142,6 +223,8 @@ export const useSettingsStore = defineStore('settings', () => {
     try {
       const { data } = await http.post<AiModelView>('/settings/ai-model/reset')
       ai.value = data
+      // 恢复默认 = 不再使用本机那把 key，本地也一起清掉，否则下次打开又会回填它
+      writeLocalApiKey('')
       return data
     } catch (e: any) {
       error.value = e?.message || '重置失败'
