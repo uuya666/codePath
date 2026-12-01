@@ -976,7 +976,8 @@ a.avatar { text-decoration: none; }
   .top-search { min-width: 0; padding: 0.24rem 0.28rem 0.24rem 0.7rem; }
   .top-search__go { width: 24px; height: 24px; }
   .icon-btn { display: none; }
-  .icon-btn.theme-toggle { display: grid; }
+  .icon-btn.theme-toggle,
+  .icon-btn.settings-toggle { display: grid; }
   .top-actions { gap: 0.4rem; }
   .top-actions .btn { --btn-h: 32px; padding: 0 11px; }
   .top-actions .top-register { --star-border-pad: 0 11px; }

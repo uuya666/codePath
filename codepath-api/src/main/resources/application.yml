@@ -115,6 +115,9 @@ codepath:
   content:
     link-check-cron: "0 0 4 * * *"
   ai:
+    prompts:
+      # 教练/助手系统提示词正文存于 docs/prompts/（可入 git）；此处仅配置路径
+      coach-mentor: ${CODEPATH_COACH_PROMPT_PATH:docs/prompts/coach-mentor-prompt.md}
     interview-token-budget: ${CODEPATH_INTERVIEW_TOKEN_BUDGET:8000}
     speech:
       # true=强制尝试转写；false=关闭；留空则有 api-key 时尝试（端点不支持会静默降级）
@@ -125,6 +128,8 @@ codepath:
       enabled: ${CODEPATH_TTS_ENABLED:}
       model: ${CODEPATH_TTS_MODEL:tts-1}
       voice: ${CODEPATH_TTS_VOICE:alloy}
+      # 语速 0.25–4.0；1.2 接近正常对话
+      speed: ${CODEPATH_TTS_SPEED:1.2}
     embedding:
       # true=强制用云端 embedding；false=仅本地哈希向量；留空则有 api-key 时尝试云端
       enabled: ${CODEPATH_EMBEDDING_ENABLED:}

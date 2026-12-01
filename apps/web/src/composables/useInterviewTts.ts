@@ -31,7 +31,8 @@ export function createInterviewTts() {
     stop()
     const u = new SpeechSynthesisUtterance(t)
     u.lang = 'zh-CN'
-    u.rate = 1
+    // 略快于默认 1.0，接近正常对话节奏（过大易听不清）
+    u.rate = 1.2
     u.pitch = 1
     // 优先中文语音
     const voices = window.speechSynthesis.getVoices()

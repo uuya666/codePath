@@ -1,7 +1,5 @@
 packages:
-  # uni-mp 使用官方 @dcloudio 依赖树，单独安装（见 apps/uni-mp），不入 workspace 以免 pnpm 提升冲突
   - 'apps/*'
-  - '!apps/uni-mp'
   - 'packages/*'
 
 # pnpm 12 会在跑 scripts 前先做一次依赖校验，本机 minimumReleaseAge（发布 24h 冷却）

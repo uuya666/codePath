@@ -27,6 +27,7 @@ public class TextToSpeechClient {
     private final String apiKey;
     private final String model;
     private final String voice;
+    private final double speed;
     private final boolean enabled;
     private final ObjectMapper objectMapper;
     private final HttpClient httpClient = HttpClient.newBuilder()
@@ -38,12 +39,14 @@ public class TextToSpeechClient {
             @Value("${codepath.ai.openai.api-key:}") String apiKey,
             @Value("${codepath.ai.tts.model:tts-1}") String model,
             @Value("${codepath.ai.tts.voice:alloy}") String voice,
+            @Value("${codepath.ai.tts.speed:1.2}") double speed,
             @Value("${codepath.ai.tts.enabled:}") String enabledRaw,
             ObjectMapper objectMapper) {
         this.baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
         this.apiKey = apiKey == null ? "" : apiKey;
         this.model = model;
         this.voice = voice;
+        this.speed = Math.min(4.0, Math.max(0.25, speed));
         this.objectMapper = objectMapper;
         if ("false".equalsIgnoreCase(enabledRaw)) {
             this.enabled = false;
@@ -63,6 +66,7 @@ public class TextToSpeechClient {
         m.put("available", available());
         m.put("model", model);
         m.put("voice", voice);
+        m.put("speed", speed);
         return m;
     }
 
@@ -79,6 +83,7 @@ public class TextToSpeechClient {
             body.put("model", model);
             body.put("input", input);
             body.put("voice", voice);
+            body.put("speed", speed);
             body.put("response_format", "mp3");
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(baseUrl + "/audio/speech"))
