@@ -27,12 +27,12 @@
     <section class="content-area">
       <header class="page-head">
         <div>
-          <span class="eyebrow"><i class="pip" aria-hidden="true" />学习站 · 课程中心</span>
           <h1>{{ categoryLabel }}</h1>
           <p class="sub">共 <b>{{ visibleCourses.length }}</b> 门{{ filterHint }} · 每门按章节拆好，带代码示例与关联题目</p>
         </div>
         <div class="page-actions">
           <button class="btn ghost drawer-toggle" type="button" @click="drawerOpen = !drawerOpen">目录</button>
+          <RouterLink class="btn ghost" to="/practice">练习沙箱</RouterLink>
           <RouterLink class="btn ghost" to="/favorites">我的收藏</RouterLink>
           <button
             class="btn ghost"
@@ -114,7 +114,22 @@
           </div>
         </a>
       </div>
-      <p v-else class="empty">{{ emptyHint }}</p>
+      <p v-else class="empty">
+        {{ emptyHint }}
+        <template v-if="onlyFavs">
+          <button class="btn ghost sm" type="button" @click="onlyFavs = false">显示全部</button>
+        </template>
+        <template v-else-if="keyword.trim() || difficulty">
+          <button class="btn ghost sm" type="button" @click="clearCourseFilters">清空筛选</button>
+        </template>
+        <template v-else>
+          也可去
+          <RouterLink to="/practice">练习沙箱</RouterLink>
+          或
+          <RouterLink to="/problems">题库</RouterLink>
+          。
+        </template>
+      </p>
     </section>
   </div>
 </template>
@@ -215,6 +230,13 @@ function selectCategory(code: string) {
 }
 
 function runSearch() {
+  syncLearnQuery()
+}
+
+function clearCourseFilters() {
+  keyword.value = ''
+  difficulty.value = ''
+  onlyFavs.value = false
   syncLearnQuery()
 }
 

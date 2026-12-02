@@ -100,6 +100,39 @@ public class ResumeJdService {
                 id, userId);
     }
 
+    public ResumeView updateResume(Long userId, Long id, String title, String content) {
+        assertUser(userId);
+        if (!StringUtils.hasText(title) || !StringUtils.hasText(content)) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "标题与正文必填");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        int n = jdbcTemplate.update(
+                "UPDATE user_resume SET title=?, content_text=?, parsed_json=NULL, parse_template=NULL, updated_at=? WHERE id=? AND user_id=?",
+                title.trim(), content, now, id, userId);
+        if (n == 0) {
+            throw new BizException(ErrorCode.NOT_FOUND, "简历不存在");
+        }
+        String objectKey = null;
+        if (objectStorage.enabled()) {
+            try {
+                String key = "resumes/" + userId + "/" + id + ".txt";
+                objectStorage.put(key, content.getBytes(StandardCharsets.UTF_8), "text/plain; charset=utf-8");
+                objectKey = objectStorage.toUri(key);
+                jdbcTemplate.update("UPDATE user_resume SET object_key=? WHERE id=?", objectKey, id);
+            } catch (Exception ignored) {
+                // DB 正文已存
+            }
+        }
+        return ResumeView.builder()
+                .id(id)
+                .title(title.trim())
+                .preview(content.length() > 200 ? content.substring(0, 200) : content)
+                .objectKey(objectKey)
+                .createdAt(now.toString())
+                .updatedAt(now.toString())
+                .build();
+    }
+
     public void deleteResume(Long userId, Long id) {
         assertUser(userId);
         int n = jdbcTemplate.update("DELETE FROM user_resume WHERE id=? AND user_id=?", id, userId);

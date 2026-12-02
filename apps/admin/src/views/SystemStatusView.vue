@@ -49,6 +49,13 @@
           <span v-if="s.sandbox?.degraded" class="err"> · 已降级</span>
         </p>
         <p class="muted">image：{{ s.sandbox?.image }} · dockerAvailable={{ s.sandbox?.dockerAvailable }}</p>
+        <p class="muted">
+          配额：cpus={{ s.sandbox?.cpus ?? '-' }}
+          · pids={{ s.sandbox?.pidsLimit ?? '-' }}
+          · tmpfs={{ s.sandbox?.tmpfsSizeMb ?? '-' }}MB
+          · compileTimeout={{ s.sandbox?.compileTimeoutMs ?? '-' }}ms
+        </p>
+        <p class="muted">语言：{{ (s.sandbox?.languages || []).join(', ') || '-' }}</p>
         <p class="muted">{{ s.sandbox?.reason }}</p>
         <p class="muted">{{ s.sandbox?.note }}</p>
       </div>

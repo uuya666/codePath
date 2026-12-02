@@ -24,11 +24,9 @@ int main() {
 }
 `
     case 'javascript':
-      return `// JavaScript 示例（当前仅编辑预览）
-function main() {
-  console.log("hello sandbox");
-}
-main();
+      return `const fs = require('fs');
+const data = fs.readFileSync(0, 'utf8').trim();
+console.log(data || 'hello sandbox');
 `
     case 'typescript':
       return `// TypeScript 示例（当前仅编辑预览）
@@ -41,15 +39,32 @@ main();
     case 'go':
       return `package main
 
-import "fmt"
+import (
+\t"bufio"
+\t"fmt"
+\t"os"
+)
 
 func main() {
-\tfmt.Println("hello sandbox")
+\tin := bufio.NewReader(os.Stdin)
+\tline, _ := in.ReadString('\\n')
+\tif line == "" {
+\t\tfmt.Println("hello sandbox")
+\t\treturn
+\t}
+\tfmt.Print(line)
 }
 `
     case 'rust':
-      return `fn main() {
-    println!("hello sandbox");
+      return `use std::io::{self, BufRead};
+
+fn main() {
+    let stdin = io::stdin();
+    let mut lines = stdin.lock().lines();
+    match lines.next() {
+        Some(Ok(line)) if !line.is_empty() => println!("{}", line),
+        _ => println!("hello sandbox"),
+    }
 }
 `
     case 'sql':
@@ -59,9 +74,10 @@ SELECT 'hello sandbox' AS message;
     case 'csharp':
       return `using System;
 
-class Program {
+class MainClass {
   static void Main() {
-    Console.WriteLine("hello sandbox");
+    var line = Console.ReadLine();
+    Console.WriteLine(string.IsNullOrEmpty(line) ? "hello sandbox" : line);
   }
 }
 `
@@ -120,10 +136,41 @@ export function languageSnippets(lang: string): { id: string; label: string; bod
         { id: 'js-map', label: 'map', body: 'const out = arr.map((x) => x);\n' },
       ]
     case 'go':
-      return [{ id: 'go-for', label: 'for 循环', body: 'for i := 0; i < n; i++ {\n\t\n}\n' }]
+      return [
+        { id: 'go-for', label: 'for 循环', body: 'for i := 0; i < n; i++ {\n\t\n}\n' },
+        { id: 'go-scan', label: '读入', body: 'var n int\nfmt.Scan(&n)\n' },
+      ]
+    case 'rust':
+      return [
+        { id: 'rs-for', label: 'for 循环', body: 'for i in 0..n {\n    \n}\n' },
+        { id: 'rs-vec', label: 'Vec', body: 'let mut a: Vec<i32> = Vec::new();\n' },
+      ]
+    case 'csharp':
+      return [
+        { id: 'cs-for', label: 'for 循环', body: 'for (int i = 0; i < n; i++) {\n  \n}\n' },
+        { id: 'cs-read', label: '读行', body: 'string line = Console.ReadLine();\n' },
+      ]
+    case 'kotlin':
+      return [
+        { id: 'kt-for', label: 'for 循环', body: 'for (i in 0 until n) {\n    \n}\n' },
+        { id: 'kt-read', label: '读入', body: 'val n = readLine()!!.toInt()\n' },
+      ]
+    case 'php':
+      return [
+        { id: 'php-for', label: 'for 循环', body: 'for ($i = 0; $i < $n; $i++) {\n  \n}\n' },
+      ]
+    case 'ruby':
+      return [
+        { id: 'rb-each', label: 'each', body: 'arr.each do |x|\n  \nend\n' },
+      ]
+    case 'swift':
+      return [
+        { id: 'sw-for', label: 'for 循环', body: 'for i in 0..<n {\n  \n}\n' },
+      ]
     case 'sql':
       return [
         { id: 'sql-sel', label: 'SELECT', body: 'SELECT *\nFROM table_name\nWHERE 1 = 1;\n' },
+        { id: 'sql-join', label: 'JOIN', body: 'SELECT a.*, b.*\nFROM a\nJOIN b ON a.id = b.a_id;\n' },
       ]
     default:
       return []

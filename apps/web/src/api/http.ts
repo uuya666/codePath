@@ -22,5 +22,15 @@ http.interceptors.response.use(
     }
     return body?.data !== undefined ? { ...resp, data: body.data } : resp
   },
-  (err) => Promise.reject(err),
+  (err) => {
+    const msg =
+      err?.response?.data?.message
+      || err?.message
+      || '请求失败'
+    return Promise.reject(Object.assign(new Error(msg), {
+      response: err?.response,
+      status: err?.response?.status,
+      original: err,
+    }))
+  },
 )
