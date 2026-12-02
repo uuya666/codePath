@@ -6,7 +6,10 @@
         <p class="sub">AI 生成、优化与包装；也可手动粘贴后做关键词 / 深度匹配</p>
       </div>
       <div class="page-actions">
-        <a class="btn ghost" href="#ai-craft">AI 工坊</a>
+        <button class="btn" type="button" @click="openCraft()">
+          <AppIcon name="two-triangles" :size="15" />
+          AI 简历工坊
+        </button>
       </div>
     </header>
 
@@ -24,11 +27,22 @@
     <p v-if="ok" class="notice notice--ok">{{ ok }}</p>
     <p v-if="loading && auth.token" class="empty">简历与 JD 加载中…</p>
 
-    <section v-if="auth.token && !loading" id="ai-craft" class="block panel craft">
-      <div class="section-head">
-        <h2>AI 简历工坊</h2>
+    <FloatWindow
+      v-if="auth.token && !loading"
+      id="ai-craft"
+      v-model="craftOpen"
+      title="AI 简历工坊"
+      :width="760"
+      :height="720"
+      :min-width="420"
+      :min-height="400"
+    >
+      <template #icon>
+        <AppIcon name="two-triangles" :size="15" />
+      </template>
+      <template #meta>
         <span class="tag plain">{{ craftBusy ? '处理中…' : '生成 · 优化 · 包装' }}</span>
-      </div>
+      </template>
 
       <div class="craft-tabs" role="tablist">
         <button
@@ -106,7 +120,7 @@
           <span>对齐 JD（可选）</span>
           <AppSelect v-model="opt.jdId" :options="jdSelectOptions" aria-label="对齐 JD" />
         </label>
-        <p class="muted tip">也可不选列表项，直接优化上方编辑器中的正文。</p>
+        <p class="muted tip">也可不选列表项，直接优化页面上的简历正文。</p>
         <div class="craft-foot">
           <button class="btn" type="button" :disabled="craftBusy || !canOptimize" @click="runOptimize">
             {{ craftBusy && craftTab === 'optimize' ? '优化中…' : 'AI 优化' }}
@@ -161,7 +175,7 @@
           <button class="btn ghost sm" type="button" @click="craft = null">关闭</button>
         </div>
       </div>
-    </section>
+    </FloatWindow>
 
     <div v-if="auth.token && !loading" class="grid">
       <section id="resume-form" class="panel panel--solid col">
@@ -181,7 +195,7 @@
           </label>
           <label class="field">
             <span>正文</span>
-            <textarea class="textarea" v-model="resumeBody" rows="8" placeholder="粘贴简历正文，或从上方 AI 工坊生成" />
+            <textarea class="textarea" v-model="resumeBody" rows="8" placeholder="粘贴简历正文，或用右上角「AI 简历工坊」生成" />
           </label>
         </div>
         <button class="btn" :disabled="busy" @click="saveResume">保存简历</button>
@@ -207,7 +221,7 @@
           </div>
           <p v-if="!resumes.length" class="empty">
             还没有简历。
-            <a href="#ai-craft">去 AI 生成</a>
+            <button class="linkish" type="button" @click="openCraft('generate')">去 AI 生成</button>
             或
             <button class="linkish" type="button" @click="focusForm('resume')">手动粘贴</button>
             。
@@ -332,6 +346,8 @@
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import AppSelect from '../../components/AppSelect.vue'
+import AppIcon from '../../components/AppIcon.vue'
+import FloatWindow from '../../components/FloatWindow.vue'
 import { http } from '../../api/http'
 import { useAuthStore } from '../../stores/auth'
 
@@ -369,6 +385,13 @@ const deepAnalysis = ref<any>(null)
 const parsed = ref<any>(null)
 
 const craftTab = ref<'generate' | 'optimize' | 'polish'>('generate')
+/* 工坊从页面内联区块改成浮窗：按钮 / 深链 / 快捷操作都从这里打开 */
+const craftOpen = ref(false)
+
+function openCraft(mode?: 'generate' | 'optimize' | 'polish') {
+  if (mode) craftTab.value = mode
+  craftOpen.value = true
+}
 const craft = ref<CraftResult | null>(null)
 const craftMode = ref<'generate' | 'optimize' | 'polish'>('generate')
 
@@ -415,7 +438,7 @@ const lengthOptions = [
 ]
 
 const resumeSelectOptions = computed(() => [
-  { value: '', label: '使用上方编辑器正文' },
+  { value: '', label: '使用页面编辑器正文' },
   ...resumes.value.map((r) => ({ value: r.id, label: `#${r.id} ${r.title}` })),
 ])
 
@@ -608,9 +631,7 @@ function showCraft(mode: 'generate' | 'optimize' | 'polish', data: CraftResult) 
   craftMode.value = mode
   craft.value = data
   craftTab.value = mode
-  nextTick(() => {
-    document.getElementById('ai-craft')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  })
+  craftOpen.value = true
 }
 
 async function runGenerate() {
@@ -749,9 +770,7 @@ onMounted(async () => {
   await load()
   if (route.hash === '#jd-form') await focusForm('jd')
   else if (route.hash === '#resume-form') await focusForm('resume')
-  else if (route.hash === '#ai-craft') {
-    document.getElementById('ai-craft')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }
+  else if (route.hash === '#ai-craft') openCraft()
 })
 </script>
 
@@ -798,7 +817,6 @@ onMounted(async () => {
 .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
 
 .block { margin-top: 14px; }
-.craft { padding: 18px 20px 20px; margin-bottom: 14px; }
 .craft-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
 .chip {
   border: 1px solid var(--line);
@@ -820,7 +838,10 @@ onMounted(async () => {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   margin-bottom: 0;
 }
-.craft-foot { grid-column: 1 / -1; display: flex; gap: 10px; flex-wrap: wrap; }
+@container (max-width: 520px) {
+  .craft-fields { grid-template-columns: minmax(0, 1fr); }
+}
+.craft-foot { grid-column: 1 / -1; display: flex; gap: 10px; flex-wrap: wrap; margin-top: 2px; }
 .tip { margin: 0; font-size: 12.5px; grid-column: 1 / -1; }
 .craft-result {
   margin-top: 16px;
@@ -888,6 +909,6 @@ onMounted(async () => {
   .grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 680px) {
-  .col, .craft { padding: 16px; }
+  .col { padding: 16px; }
 }
 </style>
