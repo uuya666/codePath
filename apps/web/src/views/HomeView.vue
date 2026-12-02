@@ -75,39 +75,49 @@
       </div>
     </section>
 
-    <!-- ③ 按方向浏览 -->
-    <section id="cats" class="wrap section">
-      <div class="sec-head split">
-        <h2>按方向浏览</h2>
-        <div class="split-side">
-          <p>内容域都在这里，每个方向都有配套课程与练习。</p>
+    <!-- ③ 课程一览（四行胶囊流动） -->
+    <section id="courses" class="wrap section">
+      <div class="sec-head">
+        <h2>课程一览</h2>
+        <div class="more-row">
+          <RouterLink class="more" to="/favorites">我的收藏</RouterLink>
           <RouterLink class="more" to="/learn">
-            全部课程
+            课程中心
             <AppIcon name="arrow-right" :size="14" />
           </RouterLink>
         </div>
       </div>
 
-      <div v-if="categories.length" class="wall">
+      <div v-if="wallRows.length" class="wall">
         <div
           v-for="(row, i) in wallRows"
           :key="i"
           class="marquee"
-          :data-direction="i === 0 ? 'left' : 'right'"
+          :data-direction="i % 2 === 0 ? 'left' : 'right'"
         >
-          <div class="track" :style="`--dur: ${i === 0 ? '58s' : '76s'}`">
+          <div class="track" :style="`--dur: ${row.dur}s`">
             <div v-for="copy in 2" :key="copy" class="half" :aria-hidden="copy === 2 ? 'true' : undefined">
-              <template v-for="(item, k) in row" :key="k">
+              <template v-for="(course, k) in row.items" :key="k">
                 <RouterLink
-                  v-if="item.cat"
+                  v-if="course"
                   class="pill"
-                  :to="{ path: '/learn', query: { category: item.cat.code } }"
-                  :style="`--h: ${hueOf(item.cat.code)}`"
+                  :to="`/learn/${course.slug}`"
+                  :title="course.title"
+                  :style="`--h: ${hueOf(course.categoryCode)}`"
+                  @click="openCourse($event, course.slug)"
                 >
                   <span class="mark">
-                    <img :src="iconSrc(item.cat.code)" alt="" width="14" height="14" loading="lazy" decoding="async" />
+                    <img
+                      :src="courseIconSrc(course.slug, course.categoryCode)"
+                      alt=""
+                      width="14"
+                      height="14"
+                      loading="lazy"
+                      decoding="async"
+                    />
                   </span>
-                  <span class="nm">{{ item.cat.name }}</span>
+                  <span class="nm">{{ course.title }}</span>
+                  <span v-if="(course.progressPercent || 0) > 0" class="pct">{{ course.progressPercent }}%</span>
                 </RouterLink>
                 <span v-else class="pill pill--ghost" aria-hidden="true">
                   <i class="ghost-sq" />
@@ -118,98 +128,57 @@
           </div>
         </div>
       </div>
-      <p v-else class="empty">
-        分类数据暂不可用，可直接进入
-        <RouterLink to="/learn">课程中心</RouterLink>
-        或
-        <RouterLink to="/practice">练习沙箱</RouterLink>
-        。
+      <p v-else-if="coursesError" class="empty">
+        课程数据暂不可用
+        <button type="button" class="retry" @click="retryCourses">重试</button>
       </p>
+      <p v-else class="empty">{{ coursesEmpty }}</p>
     </section>
 
-    <!-- ④ 本周精选 -->
-    <section id="pick" class="wrap section">
+    <!-- ④ 按方向浏览（方向卡） -->
+    <section id="cats" class="wrap section">
       <div class="sec-head">
         <div>
-          <h2>本周精选</h2>
-          <p>优先挑你已经开过头的课，接着往下走。</p>
+          <h2>按方向浏览</h2>
+          <p>每个方向都有配套课程与练习，先挑方向，再挑课。</p>
         </div>
         <div class="more-row">
-          <RouterLink class="more" to="/favorites">我的收藏</RouterLink>
           <RouterLink class="more" to="/learn">
-            查看全部
+            进入课程中心
             <AppIcon name="arrow-right" :size="14" />
           </RouterLink>
         </div>
       </div>
 
-      <div v-if="featured.length" class="grid">
-        <article v-for="course in featured" :key="course.id" class="card">
-          <div class="top">
-            <span class="lg">
-              <img
-                :src="courseIconSrc(course.slug, course.categoryCode)"
-                :alt="course.title"
-                width="24"
-                height="24"
-                loading="lazy"
-                decoding="async"
-              />
+      <div v-if="categories.length" class="dgrid">
+        <RouterLink
+          v-for="cat in categories"
+          :key="cat.code"
+          class="dcard"
+          :to="{ path: '/learn', query: { category: cat.code } }"
+          :style="`--h: ${hueOf(cat.code)}`"
+        >
+          <span class="dcard__ico">
+            <img
+              :src="iconSrc(cat.code)"
+              alt=""
+              width="20"
+              height="20"
+              loading="lazy"
+              decoding="async"
+            />
+          </span>
+          <h3 class="dcard__name">{{ cat.name }}</h3>
+          <p class="dcard__desc">{{ cat.description || '这个方向的课程正在整理中。' }}</p>
+          <span class="dcard__foot">
+            <span class="dcard__count">{{ catCountText(cat.code) }}</span>
+            <span class="dcard__go" aria-hidden="true">
+              <AppIcon name="arrow-right" :size="14" />
             </span>
-            <div class="ttl">
-              <h3>{{ course.title }}</h3>
-              <div class="src">{{ course.slug }}</div>
-            </div>
-            <button
-              type="button"
-              class="fav"
-              :class="{ on: isFav(course.slug) }"
-              :aria-pressed="isFav(course.slug)"
-              :aria-label="`${isFav(course.slug) ? '取消收藏' : '收藏'} ${course.title}`"
-              @click.stop="toggleFav(course.slug)"
-            >
-              <AppIcon name="heart" :size="14" :filled="isFav(course.slug)" />
-            </button>
-          </div>
-
-          <p class="desc">{{ course.summary || '暂无简介，进入课程查看章节正文与代码示例。' }}</p>
-
-          <div class="tags">
-            <span class="tag">{{ course.categoryName || '课程' }}</span>
-            <span class="tag tag--lv">{{ difficultyLabel(course.difficulty) }}</span>
-          </div>
-
-          <div class="meta">
-            <span class="st">{{ progressText(course) }}</span>
-            <i class="sep" aria-hidden="true" />
-            <span>课程</span>
-            <i class="sep" aria-hidden="true" />
-            <span>{{ relativeTime(course.updatedAt) }}</span>
-            <span class="lvl" aria-hidden="true">
-              <i v-for="n in 3" :key="n" :class="{ on: n <= levelOf(course.difficulty) }" />
-            </span>
-          </div>
-
-          <RouterLink
-            class="stretch"
-            to="/learn"
-            :aria-label="`打开课程 ${course.title}`"
-            @click="openCourse($event, course.slug)"
-          />
-        </article>
+          </span>
+        </RouterLink>
       </div>
-      <p v-else-if="featuredError" class="empty">
-        课程数据暂不可用
-        <button type="button" class="retry" @click="retryFeatured">重试</button>
-      </p>
-      <p v-else class="empty">
-        {{ featuredEmpty }}
-        <RouterLink to="/problems">题库</RouterLink>
-        ·
-        <RouterLink to="/practice">练习沙箱</RouterLink>
-        ·
-        <RouterLink to="/learn">学习站</RouterLink>
-      </p>
+      <p v-else class="empty">{{ categoriesOk ? '暂无可见方向' : '方向加载中…' }}</p>
     </section>
 
     <!-- ④.5 项目集训营 -->
@@ -217,7 +186,7 @@
       <div class="sec-head">
         <div>
           <h2>项目集训营</h2>
-          <p>按阶段刷题与复盘，也可用 AI 生成专属营。</p>
+          <p>ERP / WMS / AI 客服 / 外卖等真实业务场景，按模块推进。</p>
         </div>
         <div class="more-row">
           <RouterLink class="more" to="/camps#ai-camp">AI 生成</RouterLink>
@@ -317,7 +286,6 @@ import BalatroCanvas from '../components/home/BalatroCanvas.vue'
 import IridescenceCanvas from '../components/home/IridescenceCanvas.vue'
 import { fetchCategories, type Category, type CourseCard } from '../api/content'
 import { http } from '../api/http'
-import { useFavoritesStore } from '../stores/favorites'
 import { useThemeStore } from '../stores/theme'
 import { dailyQuoteMeta } from '../data/dailyQuotes'
 import { categoryIconSrc } from '../utils/categoryIcons'
@@ -343,13 +311,14 @@ interface CampBrief {
   problemTotal?: number
 }
 
-/* 方向墙里的一个格子：真实分类，或补位空框 */
-interface WallItem {
-  cat?: Category
+/** 一行跑马灯：课程数组里用 null 占位补骨架，dur 按内容长度算，两行视觉速度才一致 */
+interface WallRow {
+  items: (CourseCard | null)[]
+  dur: number
 }
 
 const DASH = '—'
-/* 分类卡计数与「本周精选」都基于同一批课程，取 60 门做聚合，避免只看第一页 12 门 */
+/* 方向卡的课程计数与胶囊排序都基于同一批课程，取 60 门做聚合，避免只看第一页 12 门 */
 const AGGREGATE_SIZE = 60
 
 const router = useRouter()
@@ -362,14 +331,13 @@ const daily = ref<ProblemBrief | null>(null)
 const courseTotal = ref<number | null>(null)
 const categoriesOk = ref(false)
 const problemsOk = ref(false)
-const featuredError = ref(false)
+const coursesError = ref(false)
 const camps = ref<CampBrief[]>([])
 const campsError = ref(false)
 const loading = ref(true)
 const keyword = ref('')
 const searchInput = ref<HTMLInputElement | null>(null)
 const pendingSlug = ref('')
-const favorites = useFavoritesStore()
 /* 深色皮肤下虹彩面板换成黑白流体（Balatro 着色器），浅色主题保持原样 */
 const theme = useThemeStore()
 
@@ -405,19 +373,29 @@ const hotTags = computed(() => categories.value.slice(0, 5).map((c) => c.name))
 /* Hero 浮卡：按本地日期固定推送一条编程鸡汤 */
 const dailyQuote = dailyQuoteMeta()
 
-/* 本周精选：优先有学习进度的，其次按更新时间倒序 */
-const featured = computed(() =>
-  [...courses.value]
-    .sort((a, b) => {
-      const pa = a.progressPercent || 0
-      const pb = b.progressPercent || 0
-      if (pa !== pb) return pb - pa
-      return String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''))
-    })
-    .slice(0, 6),
+/* 课程顺序：学过的在前（进度高→低），其余按更新时间倒序。
+   胶囊分两行显示，这个顺序决定「上行优先是你在学的」 */
+const orderedCourses = computed(() =>
+  [...courses.value].sort((a, b) => {
+    const pa = a.progressPercent || 0
+    const pb = b.progressPercent || 0
+    if (pa !== pb) return pb - pa
+    return String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''))
+  }),
 )
 
-const featuredEmpty = computed(() => (loading.value ? '课程加载中…' : '暂无已发布课程。'))
+const coursesEmpty = computed(() => (loading.value ? '课程加载中…' : '暂无已发布课程，可先去题库练两道。'))
+
+/* 聚合只取了第一页：总数超过已加载数量时，方向卡的计数只能算下限 */
+const coursesComplete = computed(
+  () => courseTotal.value != null && courseTotal.value <= courses.value.length,
+)
+
+function catCountText(code: string): string {
+  const n = courses.value.filter((c) => c.categoryCode === code).length
+  if (!n) return '课程整理中'
+  return coursesComplete.value ? `${n} 门课程` : `${n}+ 门课程`
+}
 
 const campStrip = computed(() =>
   [...camps.value]
@@ -452,44 +430,47 @@ const HUES: Record<string, number> = {
 }
 /* 所有格子等宽等高，空框数量按需补位 */
 const GHOST_COUNT = 5
+/* 跑马灯线速度（px/s）：两行内容长度不同，靠时长反推才能看起来同速 */
+const WALL_SPEED = 52
 
 function hueOf(code?: string | null): number {
   return (code && HUES[code]) || 220
 }
 
-const wallRows = computed<WallItem[][]>(() => {
-  const list = categories.value
+const wallRows = computed<WallRow[]>(() => {
+  /* 四行都是课程：按 orderedCourses 切成等长的四段，两两反向流动。
+     课程名长度差很大，胶囊宽度自适应，用单格宽度估时长，各行速度才对得上。 */
+  const list = orderedCourses.value.slice(0, 40)
   if (!list.length) return []
-  const rotate = (offset: number) => {
-    const at = list.length ? offset % list.length : 0
-    return [...list.slice(at), ...list.slice(0, at)]
+
+  const row = (items: (CourseCard | null)[], unit: number): WallRow => {
+    // 一行至少 6 枚才够铺满容器（一枚约 200px，容器 1152）；不够就补骨架，否则会露出空白
+    const ghosts = items.length ? Math.max(0, 6 - items.length) : GHOST_COUNT
+    return {
+      items: [...items, ...Array.from({ length: ghosts }, () => null)],
+      dur: Math.max(26, Math.round((items.length * unit) / WALL_SPEED)),
+    }
   }
-  return [rotate(0), rotate(3)].map((cats) => [
-    ...cats.map((cat) => ({ cat })),
-    ...Array.from({ length: GHOST_COUNT }, () => ({})),
-  ])
+  // 课程太少时只开一行，免得后面几行只剩骨架
+  if (list.length < 5) return [row(list, 214)]
+
+  // 课程够多就铺满四行；10~19 门只开两行，更少则一行，免得整行都是骨架
+  const rowCount = list.length >= 20 ? 4 : list.length >= 10 ? 2 : 1
+  /* 按行数均分：30 门切成 8/8/7/7，而不是 8/8/8/6 让最后一行明显短一截 */
+  const base = Math.floor(list.length / rowCount)
+  const extra = list.length % rowCount
+  const rows: WallRow[] = []
+  let cursor = 0
+  for (let i = 0; i < rowCount; i += 1) {
+    const size = base + (i < extra ? 1 : 0)
+    if (!size) break
+    const chunk = list.slice(cursor, cursor + size)
+    cursor += size
+    // 单格宽度交替给一点差，四行的时长不会整齐重合
+    rows.push(row(chunk, i % 2 === 0 ? 214 : 206))
+  }
+  return rows
 })
-
-function difficultyLabel(value?: string): string {
-  const v = (value || '').toUpperCase()
-  if (v === 'BEGINNER' || v === 'EASY') return '入门'
-  if (v === 'INTERMEDIATE' || v === 'MEDIUM') return '进阶'
-  if (v === 'ADVANCED' || v === 'HARD') return '挑战'
-  return value || '课程'
-}
-
-function levelOf(value?: string): number {
-  const v = (value || '').toUpperCase()
-  if (v === 'BEGINNER' || v === 'EASY') return 1
-  if (v === 'INTERMEDIATE' || v === 'MEDIUM') return 2
-  if (v === 'ADVANCED' || v === 'HARD') return 3
-  return 0
-}
-
-function progressText(course: CourseCard): string {
-  const p = course.progressPercent || 0
-  return p > 0 ? `进度 ${p}%` : '未开始'
-}
 
 function relativeTime(value?: string | number | null): string {
   if (value == null || value === '') return '近期'
@@ -503,14 +484,6 @@ function relativeTime(value?: string | number | null): string {
   if (days < 30) return `${days} 天前`
   if (days < 365) return `${Math.floor(days / 30)} 个月前`
   return `${new Date(time).getFullYear()} 年`
-}
-
-function isFav(slug: string): boolean {
-  return favorites.isFav(slug)
-}
-
-function toggleFav(slug: string) {
-  void favorites.toggle(slug)
 }
 
 /* —— 搜索 —— */
@@ -547,9 +520,9 @@ async function openCourse(event: Event, slug: string) {
   }
 }
 
-/* —— 课程：首屏与「重试」共用同一条请求，失败时只影响精选区 —— */
+/* —— 课程：首屏、胶囊流与「重试」共用同一条请求 —— */
 async function loadCourses() {
-  featuredError.value = false
+  coursesError.value = false
   try {
     const { data } = await http.get<{ total: number; items: CourseCard[] }>('/courses', {
       params: { page: 1, size: AGGREGATE_SIZE },
@@ -558,13 +531,13 @@ async function loadCourses() {
     /* 只取了第一页，拿条数冒充「在库课程」会低报，缺 total 时宁可显示 — */
     courseTotal.value = typeof data?.total === 'number' ? data.total : null
   } catch {
-    featuredError.value = true
+    coursesError.value = true
     courses.value = []
     courseTotal.value = null
   }
 }
 
-function retryFeatured() {
+function retryCourses() {
   void loadCourses()
 }
 
@@ -991,26 +964,7 @@ onMounted(async () => {
   color: var(--hp-brand-ink);
 }
 
-/* ---------------- ③ 方向墙（跑马灯） ---------------- */
-/* 头部：标题靠左、说明与入口右对齐，底部对齐（参考稿版式） */
-.hp .sec-head.split {
-  display: grid;
-  grid-template-columns: minmax(220px, 0.62fr) minmax(0, 1fr);
-  gap: 36px;
-  align-items: end;
-}
-.hp .split-side {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 20px;
-  text-align: right;
-}
-.hp .split-side p {
-  margin: 0;
-  max-width: 30em;
-}
-
+/* ---------------- ③ 课程墙（跑马灯） ---------------- */
 .hp .wall {
   position: relative;
   display: grid;
@@ -1049,9 +1003,15 @@ onMounted(async () => {
 .hp .marquee[data-direction="right"] .track {
   animation-direction: reverse;
 }
-/* 第二行错开起步位置，两行不会整齐对缝 */
+/* 四行各自错开起步位置，否则四行会整齐对缝，看着像一张静态网格 */
 .hp .marquee:nth-child(2) .track {
-  margin-left: -70px;
+  margin-left: -72px;
+}
+.hp .marquee:nth-child(3) .track {
+  margin-left: -148px;
+}
+.hp .marquee:nth-child(4) .track {
+  margin-left: -214px;
 }
 .hp .marquee:hover .track {
   animation-play-state: paused;
@@ -1070,9 +1030,11 @@ onMounted(async () => {
   justify-content: center;
   gap: 10px;
   box-sizing: border-box;
-  width: 128px;
+  /* 课程名长短差很大：宽度自适应 + 省略号，最长 272 */
+  width: auto;
+  max-width: 272px;
   height: 46px;
-  padding: 0 14px;
+  padding: 0 16px;
   margin-right: 14px;
   border: 1px solid var(--hp-line);
   border-radius: 999px;
@@ -1104,9 +1066,21 @@ onMounted(async () => {
 }
 .hp .pill .nm {
   letter-spacing: -0.1px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* 学过一点的课程在胶囊尾部标一个进度：等价于原「本周精选」的继续学习入口 */
+.hp .pill .pct {
+  flex: none;
+  font-size: 11.5px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  color: var(--hp-brand-ink);
 }
 /* 补位空框：虚线 + 骨架块，不抢真实内容 */
 .hp .pill--ghost {
+  width: 128px;
   gap: 10px;
   padding: 0 14px;
   border-style: dashed;
@@ -1136,179 +1110,86 @@ onMounted(async () => {
   }
 }
 
-/* ---------------- ④ 课程卡 ---------------- */
-.hp .grid {
+/* ---------------- ④ 方向卡 ---------------- */
+.hp .dgrid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
 }
-.hp .card {
+.hp .dcard {
   position: relative;
   display: flex;
   flex-direction: column;
-  padding: 16px 17px 0;
+  gap: 9px;
+  padding: 18px 18px 15px;
   border: 1px solid var(--hp-line);
   border-radius: var(--hp-r);
   background: var(--hp-card);
+  color: inherit;
+  text-decoration: none;
   transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
 }
-.hp .card:hover {
+.hp .dcard:hover {
   border-color: var(--link-hover-border);
   transform: translateY(-2px);
   box-shadow: 0 16px 32px -22px rgba(16, 20, 30, 0.45);
 }
-.hp .card .top {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-}
-.hp .card .lg {
+/* 图标底板取方向色相的淡底，和胶囊里的 .mark 是同一套语言 */
+.hp .dcard__ico {
   display: grid;
   place-items: center;
-  flex: 0 0 auto;
-  width: 40px;
-  height: 40px;
-  border: 1px solid var(--hp-line);
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border: 1px solid hsl(var(--h, 220) 72% 52% / 0.16);
   border-radius: 11px;
-  background: var(--surface-soft);
+  background: hsl(var(--h, 220) 72% 52% / 0.1);
 }
-.hp .card .lg img {
+.hp .dcard__ico img {
   object-fit: contain;
   display: block;
 }
-.hp .ttl {
-  flex: 1;
-  min-width: 0;
-}
-.hp .ttl h3 {
-  margin: 0;
-  font-size: 14.5px;
+.hp .dcard__name {
+  margin: 2px 0 0;
+  font-size: 15px;
   font-weight: 600;
-  letter-spacing: -0.2px;
+  letter-spacing: -0.3px;
   color: var(--hp-ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
-.hp .ttl .src {
-  margin-top: 2px;
-  font-size: 11.5px;
-  color: var(--hp-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.hp .fav {
-  position: relative;
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  width: 26px;
-  height: 26px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--hp-faint);
-  cursor: pointer;
-  transition: color 140ms ease, background 140ms ease;
-}
-.hp .fav:hover {
-  background: var(--surface-chip);
-  color: var(--hp-ink2);
-}
-.hp .fav.on {
-  color: #e2564d;
-}
-.hp .desc {
-  margin: 11px 0 0;
-  min-height: 43px;
-  font-size: 12.8px;
-  line-height: 1.66;
-  color: var(--hp-muted);
+/* 描述统一压到三行：八个方向卡高度对齐，网格不会参差 */
+.hp .dcard__desc {
   display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  flex: 1;
+  margin: 0;
   overflow: hidden;
-}
-.hp .tags {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin: 12px 0 2px;
-  min-height: 21px;
-}
-/* 标签走正文字体：等宽字体会把中文压成点阵感，字距也被拉散 */
-.hp .tag {
-  display: inline-flex;
-  align-items: center;
-  box-sizing: border-box;
-  height: 21px;
-  padding: 0 9px;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  background: var(--surface-chip);
-  font-family: var(--hp-sans);
-  font-size: 11.5px;
-  font-weight: 500;
-  line-height: 1;
-  letter-spacing: 0;
-  color: var(--hp-ink2);
-  white-space: nowrap;
-}
-.hp .tag--lv {
-  border-color: var(--hp-line);
-  background: transparent;
+  font-size: 12.5px;
+  line-height: 1.62;
   color: var(--hp-muted);
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
 }
-.hp .meta {
+.hp .dcard__foot {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: auto -17px 0;
-  padding: 10px 17px;
-  border-top: 1px solid var(--hp-line2);
-  font-family: var(--hp-sans);
+  justify-content: space-between;
+  margin-top: 4px;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0;
+  color: var(--hp-faint);
+}
+.hp .dcard__go {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
   color: var(--hp-muted);
+  transition: transform 160ms ease, color 160ms ease, background 160ms ease;
 }
-.hp .meta .st {
-  font-weight: 500;
-  color: var(--hp-ink2);
-}
-.hp .meta .sep {
-  width: 1px;
-  height: 10px;
-  background: var(--hp-line);
-}
-.hp .lvl {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  margin-left: auto;
-}
-.hp .lvl i {
-  width: 3px;
-  height: 9px;
-  border-radius: 1px;
-  background: var(--hp-line);
-}
-.hp .lvl i.on {
-  background: var(--hp-faint);
-}
-.hp .stretch {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  border-radius: var(--hp-r);
-  text-decoration: none;
-}
-.hp .stretch:focus-visible {
-  outline: 2px solid var(--hp-brand);
-  outline-offset: 2px;
+.hp .dcard:hover .dcard__go {
+  color: var(--hp-brand-ink);
+  background: var(--hp-brand-soft);
+  transform: translateX(2px);
 }
 
 /* ---------------- ⑤ CTA ---------------- */
@@ -1437,19 +1318,15 @@ html[data-theme="dark"] .hp .visual--mono .float {
 html[data-theme="dark"] .hp .visual::after {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
-html[data-theme="dark"] .hp .card .lg {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.08);
-}
-/* MySQL / Jest 这类深色 Logo 在近黑底板上会糊掉，整体提亮一档 */
-html[data-theme="dark"] .hp .card .lg img {
-  filter: brightness(1.2) saturate(1.05);
+/* MySQL / Jest 这类深色 Logo 在近黑底板上会糊掉，胶囊里统一提亮一档 */
+html[data-theme="dark"] .hp .pill .mark img {
+  filter: brightness(1.12);
 }
 /* MySQL 的海豚是深蓝描边，统一提亮仍偏暗，单独再提一档 */
-html[data-theme="dark"] .hp .card .lg img[src$="/courses/mysql.svg"] {
-  filter: brightness(1.55) saturate(1.1);
+html[data-theme="dark"] .hp .pill .mark img[src$="/courses/mysql.svg"] {
+  filter: brightness(1.5) saturate(1.1);
 }
-/* 方向墙胶囊不铺底色：深空底上实底会变成一排灰块盖住星场，只留细边与图标 */
+/* 课程胶囊不铺底色：深空底上实底会变成一排灰块盖住星场，只留细边与图标 */
 html[data-theme="dark"] .hp .pill,
 html[data-theme="dark"] .hp .pill--ghost {
   background: transparent;
@@ -1460,6 +1337,30 @@ html[data-theme="dark"] .hp .pill:hover {
 }
 html[data-theme="dark"] .hp .pill--ghost {
   border-color: rgba(255, 255, 255, 0.07);
+}
+/* 方向卡同样走「透明 + 发丝边」，深色下不要一块实底压住星场 */
+html[data-theme="dark"] .hp .dcard {
+  background: rgba(255, 255, 255, 0.035);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+html[data-theme="dark"] .hp .dcard:hover {
+  background: rgba(255, 255, 255, 0.055);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: none;
+}
+html[data-theme="dark"] .hp .dcard__ico {
+  border-color: hsl(var(--h, 220) 70% 60% / 0.24);
+  background: hsl(var(--h, 220) 70% 60% / 0.16);
+}
+/* 深色下少数方向图标（Jest/MySQL 这类深色 Logo）会糊在淡底上 */
+html[data-theme="dark"] .hp .dcard__ico img {
+  filter: brightness(1.15) saturate(1.05);
+}
+html[data-theme="dark"] .hp .dcard__desc {
+  color: var(--hp-ink2);
+}
+html[data-theme="dark"] .hp .dcard__foot {
+  color: var(--hp-muted);
 }
 html[data-theme="dark"] .hp .search {
   box-shadow: 0 18px 40px -26px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.04);
@@ -1568,6 +1469,9 @@ html[data-theme="dark"] .hp .cta .veil {
   .hp .visual {
     height: 380px;
   }
+  .hp .dgrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 @media (max-width: 1080px) {
   .hp .hero-inner {
@@ -1578,20 +1482,6 @@ html[data-theme="dark"] .hp .cta .veil {
     width: 100%;
     max-width: 360px;
     height: 360px;
-  }
-  .hp .sec-head.split {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
-    align-items: start;
-  }
-  .hp .split-side {
-    justify-content: flex-start;
-    gap: 14px;
-    flex-wrap: wrap;
-    text-align: left;
-  }
-  .hp .split-side p {
-    max-width: none;
   }
   .hp .cta {
     grid-template-columns: minmax(0, 1fr);
@@ -1629,7 +1519,7 @@ html[data-theme="dark"] .hp .cta .veil {
   .hp .lede {
     max-width: none;
   }
-  .hp .grid {
+  .hp .dgrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .hp .camp-strip {
@@ -1687,7 +1577,7 @@ html[data-theme="dark"] .hp .cta .veil {
   .hp .wall {
     gap: 10px;
   }
-  .hp .grid {
+  .hp .dgrid {
     grid-template-columns: minmax(0, 1fr);
   }
   .hp .camp-strip {

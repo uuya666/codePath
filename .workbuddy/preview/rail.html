@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<style>
+  :root {
+    --panel: #ffffff; --surface-soft: #f6f7fa; --ink: #0d1017; --ink2: #39404e;
+    --muted: #6a7180; --faint: #8d94a3; --line: #e8eaf0; --line-soft: #f1f3f7;
+    --focus-border: #c3cdf5;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 32px; background: #eef0f4;
+    font: 13px/1.4 "Plus Jakarta Sans", -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    display: flex; gap: 28px; align-items: flex-start;
+  }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 18px 40px -30px rgba(10,12,20,.5); display: flex; }
+  .rail { display: flex; flex-direction: column; gap: 12px; width: 68px; padding: 16px 12px 12px; background: var(--surface-soft); border-radius: 18px 0 0 18px; }
+  .rail.open { width: 248px; }
+  .item { height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--muted); cursor: pointer; border: 0; background: transparent; font: inherit; padding: 0; }
+  .rail.open .item { justify-content: flex-start; padding: 0 10px; }
+  .item:hover { background: color-mix(in srgb, var(--ink) 3%, var(--panel)); color: var(--ink2); }
+  .item.on { background: color-mix(in srgb, var(--ink) 7%, var(--panel)); color: var(--ink); }
+  .item svg { width: 20px; height: 20px; flex: none; }
+  .txt { display: grid; gap: 1px; min-width: 0; }
+  .txt b { font-size: 13px; font-weight: 650; color: var(--ink); }
+  .txt i { font-style: normal; font-size: 11.5px; color: var(--muted); }
+  .glabel { font-size: 11px; font-weight: 700; letter-spacing: .06em; color: var(--faint); padding: 14px 10px 2px; display: none; }
+  .rail.open .glabel { display: block; }
+  .glabel:first-child { padding-top: 2px; }
+  .navbottom { margin-top: auto; }
+  .mini { width: 32px; height: 32px; }
+  .rail.open .mini { width: 100%; height: 36px; }
+  .pane { width: 380px; padding: 22px 24px; }
+  .pane h3 { margin: 0 0 2px; font-size: 15px; }
+  .pane p { margin: 0; color: var(--muted); font-size: 12.5px; }
+  .label { font-size: 11px; color: var(--faint); margin-bottom: 10px; letter-spacing: .04em; }
+  .dark { --panel: #0a0f18; --surface-soft: #111823; --ink: #eef1f8; --ink2: #bcc4d3; --muted: #8892a6; --faint: #667085; --line: rgba(255,255,255,.08); background: #05070c; }
+  .dark .card { background: var(--panel); border-color: rgba(255,255,255,.08); }
+  .dark .rail { background: var(--surface-soft); }
+  .dark .txt b { color: var(--ink); }
+  .dark .pane h3 { color: var(--ink); }
+</style>
+</head>
+<body>
+  <div>
+    <div class="label">收起 68px</div>
+    <div class="card">
+      <nav class="rail" id="rail1"></nav>
+      <div class="pane"><h3>外观</h3><p>明暗模式与官方主题，选中即时生效</p></div>
+    </div>
+  </div>
+  <div>
+    <div class="label">展开 248px</div>
+    <div class="card">
+      <nav class="rail open" id="rail2"></nav>
+      <div class="pane"><h3>外观</h3><p>明暗模式与官方主题，选中即时生效</p></div>
+    </div>
+  </div>
+  <div class="dark">
+    <div class="label" style="color:#667085">深色 68px</div>
+    <div class="card">
+      <nav class="rail" id="rail3"></nav>
+      <div class="pane"><h3>外观</h3><p>明暗模式与官方主题，选中即时生效</p></div>
+    </div>
+  </div>
+
+<script>
+const ICONS = {
+  sun: ['M12 7.2a4.8 4.8 0 1 0 0 9.6 4.8 4.8 0 0 0 0-9.6Z','M12 2.8v1.6','M12 19.6v1.6','M2.8 12h1.6','M19.6 12h1.6','M5.4 5.4l1.1 1.1','M17.5 17.5l1.1 1.1','M5.4 18.6l1.1-1.1','M17.5 6.5l1.1-1.1'],
+  droplet: ['M12 3.4c3.2 3.6 5.4 6.3 5.4 9.1a5.4 5.4 0 0 1-10.8 0c0-2.8 2.2-5.5 5.4-9.1Z'],
+  image: ['M4.3 5.4h15.4a1.5 1.5 0 0 1 1.5 1.5v10.2a1.5 1.5 0 0 1-1.5 1.5H4.3a1.5 1.5 0 0 1-1.5-1.5V6.9a1.5 1.5 0 0 1 1.5-1.5Z','M3.1 16.4 8.4 11.1l3.4 3.4','M12.6 13.5 15.6 10.5l5.2 5.2','M8.1 9.4a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4Z'],
+  code: ['M8.2 7.2 3.8 12l4.4 4.8','M15.8 7.2 20.2 12l-4.4 4.8','M13.2 5.6 10.8 18.4'],
+  settings: ['M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z','M19.4 12a7.4 7.4 0 0 0-.1-1.1l2-1.6-1.9-3.3-2.4 1a7.6 7.6 0 0 0-1.9-1.1l-.4-2.6H9.3l-.4 2.6a7.6 7.6 0 0 0-1.9 1.1l-2.4-1-1.9 3.3 2 1.6A7.4 7.4 0 0 0 4.6 12c0 .4 0 .7.1 1.1l-2 1.6 1.9 3.3 2.4-1a7.6 7.6 0 0 0 1.9 1.1l.4 2.6h4.6l.4-2.6a7.6 7.6 0 0 0 1.9-1.1l2.4 1 1.9-3.3-2-1.6c.1-.4.1-.7.1-1.1Z'],
+  chevrons: ['M12.6 6.6 18 12l-5.4 5.4','M6 6.6 11.4 12 6 17.4'],
+}
+const ITEMS = [
+  { id: 'look', icon: 'sun', label: '外观', desc: '明暗模式与官方主题，选中即时生效' },
+  { id: 'color', icon: 'droplet', label: '强调色', desc: '自定义品牌色，深色主题下固定配色' },
+  { id: 'wall', icon: 'image', label: '壁纸', desc: '背景图、遮罩强度与本地图片上传' },
+  { id: 'plugins', icon: 'code', label: '插件', desc: '语言包与工具插件的启用与排序' },
+  { id: 'model', icon: 'settings', label: '模型', desc: '接入 OpenAI 兼容端点并测试连通性' },
+]
+function svg(name) {
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[name].map(d => `<path d="${d}"/>`).join('')}</svg>`
+}
+function build(el, expanded, activeIdx) {
+  el.innerHTML = ITEMS.map((it, i) => `${i === 3 ? '<div class="glabel">配置</div>' : ''}${i === 0 ? '<div class="glabel">主题</div>' : ''}
+    <button class="item ${i === activeIdx ? 'on' : ''}">${svg(it.icon)}${expanded ? `<span class="txt"><b>${it.label}</b><i>${it.desc}</i></span>` : ''}</button>`).join('')
+    + `<div class="navbottom"><button class="item mini">${svg('chevrons')}${expanded ? '<span class="txt"><b>收起导航</b><i>只显示图标</i></span>' : ''}</button></div>`
+}
+build(document.getElementById('rail1'), false, 0)
+build(document.getElementById('rail2'), true, 0)
+build(document.getElementById('rail3'), false, 2)
+</script>
+</body>
+</html>

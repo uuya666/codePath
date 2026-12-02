@@ -3,10 +3,22 @@
     <header class="page-head">
       <div>
         <h1>简历 / JD</h1>
-        <p class="sub">AI 生成、优化与包装；也可手动粘贴后做关键词 / 深度匹配</p>
+        <p class="sub">AI 生成、优化与包装；支持 TXT / MD / HTML 导入导出（HTML 对齐 A4 程序员模板）</p>
       </div>
       <div class="page-actions">
         <a class="btn ghost" href="#ai-craft">AI 工坊</a>
+        <a class="btn ghost" href="/templates/resume-a4.html" target="_blank" rel="noopener">A4 模板</a>
+        <label class="btn ghost file-btn" :aria-disabled="!auth.token || busy">
+          导入简历
+          <input
+            ref="importInput"
+            type="file"
+            accept=".txt,.md,.markdown,.html,.htm,text/plain,text/markdown,text/html"
+            hidden
+            :disabled="!auth.token || busy"
+            @change="onImportFile"
+          />
+        </label>
       </div>
     </header>
 
@@ -141,9 +153,43 @@
           <span class="tag">{{ craft.templateResult ? '模板降级' : '模型结果' }}</span>
         </div>
         <p class="craft-title"><b>{{ craft.title }}</b></p>
+        <div v-if="craftMissing.length" class="missing-box">
+          <p class="missing-label">待补充</p>
+          <ul class="craft-list missing">
+            <li v-for="(m, i) in craftMissing" :key="'m'+i">{{ m }}</li>
+          </ul>
+        </div>
         <ul v-if="craft.changes?.length" class="craft-list">
           <li v-for="(c, i) in craft.changes" :key="'c'+i">{{ c }}</li>
         </ul>
+        <div v-if="craft.changeDetails?.length" class="diff-box">
+          <p class="missing-label">改动明细（可逐条回退）</p>
+          <div
+            v-for="(d, i) in craft.changeDetails"
+            :key="'d'+i"
+            class="diff-item"
+            :class="{ reverted: revertedDetails.has(i) }"
+          >
+            <p class="diff-path mono">{{ d.path || 'contentText' }}</p>
+            <p v-if="d.reason" class="diff-reason">{{ d.reason }}</p>
+            <div class="diff-cols">
+              <div>
+                <span class="diff-tag">改前</span>
+                <pre class="diff-pre">{{ d.before || '（空）' }}</pre>
+              </div>
+              <div>
+                <span class="diff-tag after">改后</span>
+                <pre class="diff-pre">{{ d.after || '（空）' }}</pre>
+              </div>
+            </div>
+            <button
+              class="btn ghost sm"
+              type="button"
+              :disabled="revertedDetails.has(i) || !d.after"
+              @click="revertCraftDetail(i)"
+            >{{ revertedDetails.has(i) ? '已回退' : '回退本条' }}</button>
+          </div>
+        </div>
         <ul v-if="craft.tips?.length" class="craft-list tips">
           <li v-for="(t, i) in craft.tips" :key="'t'+i">{{ t }}</li>
         </ul>
@@ -158,7 +204,19 @@
             :disabled="busy"
             @click="overwriteCraft"
           >覆盖原简历</button>
-          <button class="btn ghost sm" type="button" @click="craft = null">关闭</button>
+          <button
+            class="btn ghost sm"
+            type="button"
+            :disabled="!craft.contentText"
+            @click="previewCraftA4"
+          >A4 预览</button>
+          <button
+            class="btn ghost sm"
+            type="button"
+            :disabled="!craft.contentText"
+            @click="exportResumeHtml({ title: craft.title || 'AI 简历', content: craft.contentText || '' })"
+          >导出 HTML</button>
+          <button class="btn ghost sm" type="button" @click="closeCraft">关闭</button>
         </div>
       </div>
     </section>
@@ -181,10 +239,107 @@
           </label>
           <label class="field">
             <span>正文</span>
-            <textarea class="textarea" v-model="resumeBody" rows="8" placeholder="粘贴简历正文，或从上方 AI 工坊生成" />
+            <textarea class="textarea" v-model="resumeBody" rows="8" placeholder="粘贴简历正文，或从上方 AI 工坊生成；推荐【章节名】分段" />
           </label>
+          <div class="struct-box">
+            <button class="craft-toggle struct-toggle" type="button" :aria-expanded="structOpen" @click="toggleStruct">
+              <span>{{ structOpen ? '收起结构化编辑' : '结构化编辑（抬头 / 常用章节）' }}</span>
+              <AppIcon :name="structOpen ? 'chevron-up' : 'chevron-down'" :size="14" />
+            </button>
+            <div v-if="structOpen" class="fields craft-fields struct-fields">
+              <label class="field">
+                <span>姓名</span>
+                <input class="input" v-model="structBasics.name" placeholder="如：李明" />
+              </label>
+              <label class="field">
+                <span>电话</span>
+                <input class="input" v-model="structBasics.phone" placeholder="手机号" />
+              </label>
+              <label class="field">
+                <span>邮箱</span>
+                <input class="input" v-model="structBasics.email" placeholder="email@example.com" />
+              </label>
+              <label class="field">
+                <span>求职意向</span>
+                <input class="input" v-model="structBasics.intention" placeholder="如：Java 后端" />
+              </label>
+              <label class="field">
+                <span>期望薪资</span>
+                <input class="input" v-model="structBasics.salary" placeholder="如：8-13K" />
+              </label>
+              <label class="field">
+                <span>期望城市</span>
+                <input class="input" v-model="structBasics.city" placeholder="如：成都" />
+              </label>
+              <label class="field wide">
+                <span>个人优势</span>
+                <textarea class="textarea" v-model="structBasics.summary" rows="3" placeholder="每行一条" />
+              </label>
+              <label class="field wide">
+                <span>教育经历</span>
+                <textarea class="textarea" v-model="structBasics.education" rows="2" placeholder="学校｜学历｜专业｜时间" />
+              </label>
+              <label class="field wide">
+                <span>专业技能</span>
+                <textarea class="textarea" v-model="structBasics.skills" rows="3" placeholder="类别：内容" />
+              </label>
+              <label class="field wide">
+                <span>项目经历</span>
+                <textarea class="textarea" v-model="structBasics.projects" rows="4" placeholder="项目名与要点；成果尽量带数字" />
+              </label>
+              <div class="craft-foot">
+                <button class="btn sm" type="button" @click="syncStructToBody">写回正文</button>
+                <button class="btn ghost sm" type="button" @click="syncBodyToStruct">从正文填充</button>
+              </div>
+            </div>
+          </div>
+          <div v-if="editorMissing.length" class="missing-box editor-missing">
+            <p class="missing-label">章节 / 字段提示</p>
+            <ul class="craft-list missing">
+              <li v-for="(m, i) in editorMissing" :key="'em'+i">{{ m }}</li>
+            </ul>
+          </div>
+          <div v-if="checkResult" class="check-box">
+            <div class="check-head">
+              <b class="check-score" :data-level="checkResult.level">{{ checkResult.score }} 分</b>
+              <span class="muted sm">
+                {{ checkLevelLabel }} · {{ checkResult.stats.chars }} 字 ·
+                {{ checkResult.stats.bullets }} 条要点 · {{ checkResult.stats.quantified }} 条量化
+              </span>
+              <span class="check-acts">
+                <button class="btn ghost sm" type="button" @click="runCheck">复检</button>
+                <button class="btn ghost sm" type="button" @click="checkResult = null">收起</button>
+              </span>
+            </div>
+            <ul v-if="checkResult.issues.length" class="check-list">
+              <li v-for="(it, i) in checkResult.issues" :key="'ck'+i" :data-level="it.level">
+                <span class="check-tag">{{ it.level === 'error' ? '必改' : it.level === 'warn' ? '建议' : '提示' }}</span>
+                <span>{{ it.text }}</span>
+              </li>
+            </ul>
+            <p v-else class="muted sm check-pass">未发现问题，可投递。</p>
+            <div class="craft-foot">
+              <button class="btn ghost sm" type="button" @click="openStructFromCheck">打开结构化编辑修改</button>
+            </div>
+          </div>
         </div>
-        <button class="btn" :disabled="busy" @click="saveResume">保存简历</button>
+        <div class="resume-actions">
+          <button class="btn" :disabled="busy" @click="saveResume">
+            {{ editingResumeId ? '更新简历' : '保存简历' }}
+          </button>
+          <button
+            v-if="editingResumeId"
+            class="btn ghost"
+            type="button"
+            :disabled="busy"
+            @click="clearResumeEditor"
+          >改为新建</button>
+          <button class="btn ghost" type="button" :disabled="busy || !resumeBody.trim()" @click="runCheck">简历体检</button>
+          <button class="btn ghost" type="button" :disabled="busy || !resumeBody.trim()" @click="previewEditorA4">A4 预览</button>
+          <button class="btn ghost" type="button" :disabled="busy || !resumeBody.trim()" @click="exportEditor('txt')">导出 TXT</button>
+          <button class="btn ghost" type="button" :disabled="busy || !resumeBody.trim()" @click="exportEditor('md')">导出 MD</button>
+          <button class="btn ghost" type="button" :disabled="busy || !resumeBody.trim()" @click="exportEditor('html')">导出 HTML</button>
+        </div>
 
         <div class="items">
           <div v-for="r in resumes" :key="r.id" class="item" :class="{ on: selectedResume === r.id }">
@@ -199,6 +354,9 @@
                 {{ selectedResume === r.id ? '已选中' : '选中匹配' }}
               </button>
               <button class="btn ghost sm" type="button" :disabled="busy || craftBusy" @click="loadResumeToEditor(r.id)">载入编辑</button>
+              <button class="btn ghost sm" type="button" :disabled="busy || exportBusy" @click="exportSaved(r, 'preview')">A4 预览</button>
+              <button class="btn ghost sm" type="button" :disabled="busy || exportBusy" @click="exportSaved(r, 'html')">导出 HTML</button>
+              <button class="btn ghost sm" type="button" :disabled="busy || exportBusy" @click="exportSaved(r, 'txt')">导出 TXT</button>
               <button class="btn ghost sm" type="button" :disabled="busy || craftBusy" @click="parseResume(r.id)">AI 解析</button>
               <button class="btn ghost sm" type="button" :disabled="busy || craftBusy" @click="quickOptimize(r.id)">优化</button>
               <button class="btn ghost sm" type="button" :disabled="busy || craftBusy" @click="quickPolish(r.id)">包装</button>
@@ -235,7 +393,18 @@
             <textarea class="textarea" v-model="jdBody" rows="8" placeholder="粘贴 JD 正文" />
           </label>
         </div>
-        <button class="btn" :disabled="busy" @click="saveJd">保存 JD</button>
+        <div class="resume-actions">
+          <button class="btn" :disabled="busy" @click="saveJd">
+            {{ editingJdId ? '更新 JD' : '保存 JD' }}
+          </button>
+          <button
+            v-if="editingJdId"
+            class="btn ghost"
+            type="button"
+            :disabled="busy"
+            @click="clearJdEditor"
+          >改为新建</button>
+        </div>
 
         <div class="items">
           <div v-for="j in jds" :key="j.id" class="item" :class="{ on: selectedJd === j.id }">
@@ -248,6 +417,7 @@
               <button class="btn ghost sm" type="button" @click="selectedJd = j.id">
                 {{ selectedJd === j.id ? '已选中' : '选中匹配' }}
               </button>
+              <button class="btn ghost sm" type="button" :disabled="busy" @click="loadJdToEditor(j.id)">载入编辑</button>
               <button class="btn ghost sm" type="button" @click="removeJd(j.id)">删除</button>
             </div>
           </div>
@@ -329,17 +499,40 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import AppIcon from '../../components/AppIcon.vue'
 import AppSelect from '../../components/AppSelect.vue'
 import { http } from '../../api/http'
 import { useAuthStore } from '../../stores/auth'
+import {
+  applyResumeBasics,
+  detectMissingFields,
+  emptyResumeBasics,
+  extractResumeBasics,
+  exportResumeHtml,
+  exportResumeMd,
+  exportResumeTxt,
+  importResumeFile,
+  openResumePreview,
+  type ResumeStructuredBasics,
+} from '../../utils/resumeIo'
+import { checkResume, type ResumeCheckResult } from '../../utils/resumeCheck'
+
+type ChangeDetail = {
+  path?: string
+  before?: string
+  after?: string
+  reason?: string
+}
 
 type CraftResult = {
   resumeId?: number | null
   title?: string
   contentText?: string
   changes?: string[]
+  changeDetails?: ChangeDetail[]
+  missing?: string[]
   tips?: string[]
   templateResult?: boolean
   traceId?: string
@@ -353,6 +546,7 @@ const error = ref('')
 const ok = ref('')
 const busy = ref(false)
 const craftBusy = ref(false)
+const exportBusy = ref(false)
 const loading = ref(false)
 const resumes = ref<any[]>([])
 const jds = ref<any[]>([])
@@ -362,8 +556,13 @@ const jdTitle = ref('')
 const jdBody = ref('')
 const resumeTitleInput = ref<HTMLInputElement | null>(null)
 const jdTitleInput = ref<HTMLInputElement | null>(null)
+const importInput = ref<HTMLInputElement | null>(null)
 const selectedResume = ref<number | null>(null)
+const editingResumeId = ref<number | null>(null)
 const selectedJd = ref<number | null>(null)
+const editingJdId = ref<number | null>(null)
+const structOpen = ref(false)
+const structBasics = reactive<ResumeStructuredBasics>(emptyResumeBasics())
 const match = ref<any>(null)
 const deepAnalysis = ref<any>(null)
 const parsed = ref<any>(null)
@@ -371,6 +570,73 @@ const parsed = ref<any>(null)
 const craftTab = ref<'generate' | 'optimize' | 'polish'>('generate')
 const craft = ref<CraftResult | null>(null)
 const craftMode = ref<'generate' | 'optimize' | 'polish'>('generate')
+const revertedDetails = ref<Set<number>>(new Set())
+
+const checkResult = ref<ResumeCheckResult | null>(null)
+
+function runCheck() {
+  if (!resumeBody.value.trim()) return
+  checkResult.value = checkResume(resumeBody.value)
+}
+
+function openStructFromCheck() {
+  if (!structOpen.value) toggleStruct()
+  document.getElementById('resume-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+const checkLevelLabel = computed(() => {
+  const l = checkResult.value?.level
+  return l === 'good' ? '可投递' : l === 'fair' ? '建议修改' : '需大改'
+})
+
+// ---- 草稿自动保存（localStorage，防误关丢失）
+const DRAFT_KEY = 'codepath.resumeDraft.v1'
+let draftTimer: number | undefined
+
+watch([resumeTitle, resumeBody], () => {
+  window.clearTimeout(draftTimer)
+  draftTimer = window.setTimeout(() => {
+    try {
+      if (!resumeTitle.value.trim() && !resumeBody.value.trim()) {
+        localStorage.removeItem(DRAFT_KEY)
+      } else {
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({
+          title: resumeTitle.value,
+          body: resumeBody.value,
+          ts: Date.now(),
+        }))
+      }
+    } catch { /* 存储不可用时静默 */ }
+  }, 600)
+})
+
+function restoreDraft() {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY)
+    if (!raw) return
+    const d = JSON.parse(raw)
+    if (d?.body && !resumeBody.value.trim()) {
+      resumeTitle.value = d.title || ''
+      resumeBody.value = d.body
+      flashOk('已恢复未保存的草稿')
+    }
+  } catch { /* 忽略损坏草稿 */ }
+}
+
+function clearDraft() {
+  try { localStorage.removeItem(DRAFT_KEY) } catch { /* 静默 */ }
+}
+
+const editorMissing = computed(() =>
+  resumeBody.value.trim() ? detectMissingFields(resumeBody.value) : [],
+)
+
+const craftMissing = computed(() => {
+  if (!craft.value?.contentText) return []
+  const fromApi = craft.value.missing || []
+  const fromLocal = detectMissingFields(craft.value.contentText)
+  return [...new Set([...fromApi, ...fromLocal])]
+})
 
 const gen = reactive({
   targetRole: 'Java 后端',
@@ -489,14 +755,49 @@ async function load() {
   }
 }
 
+function clearResumeEditor() {
+  editingResumeId.value = null
+  resumeTitle.value = ''
+  resumeBody.value = ''
+  Object.assign(structBasics, emptyResumeBasics())
+  checkResult.value = null
+  clearDraft()
+}
+
+function toggleStruct() {
+  structOpen.value = !structOpen.value
+  if (structOpen.value) syncBodyToStruct()
+}
+
+function syncBodyToStruct() {
+  Object.assign(structBasics, extractResumeBasics(resumeBody.value))
+}
+
+function syncStructToBody() {
+  resumeBody.value = applyResumeBasics(resumeBody.value, { ...structBasics })
+  flashOk('已写回正文（保留未编辑章节）')
+}
+
 async function saveResume() {
   busy.value = true
   error.value = ''
   try {
-    await http.post('/resumes', { title: resumeTitle.value, content: resumeBody.value })
-    resumeTitle.value = ''
-    resumeBody.value = ''
-    flashOk('简历已保存')
+    const title = resumeTitle.value.trim() || '未命名简历'
+    const content = resumeBody.value
+    if (editingResumeId.value) {
+      await http.put(`/resumes/${editingResumeId.value}`, { title, content })
+      clearDraft()
+      flashOk('简历已更新')
+    } else {
+      const { data } = await http.post('/resumes', { title, content })
+      if (data?.id) editingResumeId.value = data.id
+      clearDraft()
+      checkResult.value = null
+      flashOk('简历已保存')
+      resumeTitle.value = ''
+      resumeBody.value = ''
+      editingResumeId.value = null
+    }
     await load()
   } catch (e: any) {
     error.value = e?.message || '保存简历失败'
@@ -505,17 +806,119 @@ async function saveResume() {
   }
 }
 
+function exportEditor(fmt: 'txt' | 'md' | 'html') {
+  const title = resumeTitle.value.trim() || '未命名简历'
+  const content = resumeBody.value.trim()
+  if (!content) {
+    error.value = '编辑器正文为空，无法导出'
+    return
+  }
+  try {
+    if (fmt === 'txt') exportResumeTxt({ title, content })
+    else if (fmt === 'md') exportResumeMd({ title, content })
+    else exportResumeHtml({ title, content })
+    flashOk(fmt === 'html' ? '已导出 HTML（可用浏览器打印为 PDF）' : `已导出 ${fmt.toUpperCase()}`)
+  } catch (e: any) {
+    error.value = e?.message || '导出失败'
+  }
+}
+
+async function exportSaved(r: { id: number; title?: string }, fmt: 'txt' | 'html' | 'preview') {
+  exportBusy.value = true
+  error.value = ''
+  try {
+    const { data } = await http.get(`/resumes/${r.id}`)
+    const title = data?.title || r.title || '简历'
+    const content = (data?.contentText || data?.content || '').trim()
+    if (!content) throw new Error('该简历正文为空')
+    if (fmt === 'preview') {
+      openResumePreview({ title, content })
+      flashOk('已打开 A4 预览')
+    } else if (fmt === 'html') {
+      exportResumeHtml({ title, content })
+      flashOk('已导出 HTML')
+    } else {
+      exportResumeTxt({ title, content })
+      flashOk('已导出 TXT')
+    }
+  } catch (e: any) {
+    error.value = e?.message || (fmt === 'preview' ? '预览失败' : '导出失败')
+  } finally {
+    exportBusy.value = false
+  }
+}
+
+async function onImportFile(ev: Event) {
+  const input = ev.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  if (!auth.token) {
+    error.value = '请先登录再导入'
+    return
+  }
+  const max = 2 * 1024 * 1024
+  if (file.size > max) {
+    error.value = '文件过大（上限 2MB）'
+    return
+  }
+  busy.value = true
+  error.value = ''
+  try {
+    const parsed = await importResumeFile(file)
+    resumeTitle.value = parsed.title.slice(0, 120)
+    resumeBody.value = parsed.content
+    editingResumeId.value = null
+    Object.assign(structBasics, extractResumeBasics(resumeBody.value))
+    await focusForm('resume')
+    flashOk('已导入到编辑器，确认后点「保存简历」')
+  } catch (e: any) {
+    error.value = e?.message || '导入失败'
+  } finally {
+    busy.value = false
+  }
+}
+
+function clearJdEditor() {
+  editingJdId.value = null
+  jdTitle.value = ''
+  jdBody.value = ''
+}
+
 async function saveJd() {
   busy.value = true
   error.value = ''
   try {
-    await http.post('/jds', { title: jdTitle.value, content: jdBody.value })
-    jdTitle.value = ''
-    jdBody.value = ''
-    flashOk('JD 已保存')
+    const title = jdTitle.value.trim() || '未命名 JD'
+    const content = jdBody.value
+    if (editingJdId.value) {
+      await http.put(`/jds/${editingJdId.value}`, { title, content })
+      flashOk('JD 已更新')
+    } else {
+      await http.post('/jds', { title, content })
+      flashOk('JD 已保存')
+      clearJdEditor()
+    }
     await load()
   } catch (e: any) {
     error.value = e?.message || '保存 JD 失败'
+  } finally {
+    busy.value = false
+  }
+}
+
+async function loadJdToEditor(id: number) {
+  busy.value = true
+  error.value = ''
+  try {
+    const { data } = await http.get(`/jds/${id}`)
+    jdTitle.value = data?.title || ''
+    jdBody.value = data?.contentText || data?.content || ''
+    editingJdId.value = id
+    selectedJd.value = id
+    await focusForm('jd')
+  } catch (e: any) {
+    error.value = e?.message || '载入失败'
   } finally {
     busy.value = false
   }
@@ -526,6 +929,7 @@ async function removeResume(id: number) {
   try {
     await http.delete(`/resumes/${id}`)
     if (selectedResume.value === id) selectedResume.value = null
+    if (editingResumeId.value === id) clearResumeEditor()
     if (Number(opt.resumeId) === id) opt.resumeId = ''
     if (Number(pol.resumeId) === id) pol.resumeId = ''
     await load()
@@ -539,6 +943,7 @@ async function removeJd(id: number) {
   try {
     await http.delete(`/jds/${id}`)
     if (selectedJd.value === id) selectedJd.value = null
+    if (editingJdId.value === id) clearJdEditor()
     if (Number(gen.jdId) === id) gen.jdId = ''
     if (Number(opt.jdId) === id) opt.jdId = ''
     await load()
@@ -553,7 +958,9 @@ async function loadResumeToEditor(id: number) {
   try {
     const { data } = await http.get(`/resumes/${id}`)
     resumeTitle.value = data?.title || ''
-    resumeBody.value = data?.contentText || ''
+    resumeBody.value = data?.contentText || data?.content || ''
+    editingResumeId.value = id
+    Object.assign(structBasics, extractResumeBasics(resumeBody.value))
     selectResume(id)
     await focusForm('resume')
   } catch (e: any) {
@@ -608,9 +1015,57 @@ function showCraft(mode: 'generate' | 'optimize' | 'polish', data: CraftResult) 
   craftMode.value = mode
   craft.value = data
   craftTab.value = mode
+  revertedDetails.value = new Set()
   nextTick(() => {
     document.getElementById('ai-craft')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   })
+}
+
+function closeCraft() {
+  craft.value = null
+  revertedDetails.value = new Set()
+}
+
+function revertCraftDetail(index: number) {
+  const current = craft.value
+  const detail = current?.changeDetails?.[index]
+  if (!current || !detail || revertedDetails.value.has(index)) return
+  const after = detail.after || ''
+  if (!after) return
+  const text = current.contentText || ''
+  if (!text.includes(after)) {
+    error.value = '正文中未找到该改写片段，可能已手动修改'
+    return
+  }
+  current.contentText = text.replace(after, detail.before || '')
+  const next = new Set(revertedDetails.value)
+  next.add(index)
+  revertedDetails.value = next
+  flashOk('已回退本条改动')
+}
+
+function previewCraftA4() {
+  if (!craft.value?.contentText) return
+  try {
+    openResumePreview({
+      title: craft.value.title || 'AI 简历',
+      content: craft.value.contentText,
+    })
+  } catch (e: any) {
+    error.value = e?.message || '预览失败'
+  }
+}
+
+function previewEditorA4() {
+  if (!resumeBody.value.trim()) return
+  try {
+    openResumePreview({
+      title: resumeTitle.value || '简历',
+      content: resumeBody.value,
+    })
+  } catch (e: any) {
+    error.value = e?.message || '预览失败'
+  }
 }
 
 async function runGenerate() {
@@ -746,6 +1201,7 @@ async function overwriteCraft() {
 }
 
 onMounted(async () => {
+  restoreDraft()
   await load()
   if (route.hash === '#jd-form') await focusForm('jd')
   else if (route.hash === '#resume-form') await focusForm('resume')
@@ -762,6 +1218,77 @@ onMounted(async () => {
 .field > span { font-size: 12.5px; font-weight: 600; color: var(--ink2); }
 .field.wide { grid-column: 1 / -1; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.resume-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.check-box {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-soft);
+  padding: 12px 14px;
+  display: grid;
+  gap: 8px;
+}
+.check-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.check-score { font-size: 18px; letter-spacing: -0.4px; }
+.check-score[data-level='good'] { color: var(--ok); }
+.check-score[data-level='fair'] { color: #b7791f; }
+.check-score[data-level='poor'] { color: var(--danger); }
+.check-acts { margin-left: auto; display: flex; gap: 6px; }
+.check-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.check-list li { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.6; color: var(--ink2); }
+.check-tag {
+  flex: none;
+  font-size: 11px;
+  font-weight: 650;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  margin-top: 2px;
+}
+.check-list li[data-level='error'] .check-tag {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 30%, var(--line));
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+}
+.check-list li[data-level='warn'] .check-tag {
+  color: #b7791f;
+  border-color: color-mix(in srgb, #b7791f 28%, var(--line));
+  background: color-mix(in srgb, #b7791f 8%, transparent);
+}
+.check-list li[data-level='tip'] .check-tag { color: var(--muted); }
+.check-pass { margin: 0; color: var(--ok); }
+.struct-box { margin-top: 4px; }
+.struct-toggle {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  margin: 0 0 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  color: var(--ink2);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.struct-toggle:hover { color: var(--ink); }
+.struct-fields { margin-bottom: 8px; }
+.file-btn {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+.file-btn[aria-disabled='true'] {
+  opacity: .55;
+  pointer-events: none;
+  cursor: not-allowed;
+}
 
 .items { margin-top: 18px; display: grid; gap: 0; }
 .item {
@@ -837,7 +1364,62 @@ onMounted(async () => {
   line-height: 1.65;
 }
 .craft-list.tips { color: var(--muted); }
+.craft-list.missing { color: var(--warn-ink, #a15c00); margin-bottom: 0; }
 .craft-acts { margin-top: 10px; }
+.missing-box {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, #e6a23c 45%, var(--line));
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, #e6a23c 10%, transparent);
+}
+.editor-missing { margin-top: 4px; }
+.missing-label {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--warn-ink, #a15c00);
+}
+.diff-box { margin: 0 0 12px; display: grid; gap: 10px; }
+.diff-item {
+  padding: 10px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted, transparent);
+}
+.diff-item.reverted { opacity: .55; }
+.diff-path { margin: 0 0 4px; font-size: 11.5px; color: var(--faint); }
+.diff-reason { margin: 0 0 8px; font-size: 12.5px; color: var(--muted); }
+.diff-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.diff-tag {
+  display: inline-block;
+  margin-bottom: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.diff-tag.after { color: var(--brand-ink, var(--brand)); }
+.diff-pre {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  font-size: 11.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 120px;
+  overflow: auto;
+}
+@media (max-width: 700px) {
+  .diff-cols { grid-template-columns: minmax(0, 1fr); }
+}
 
 .match { padding: 18px 20px 20px; }
 .match-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }

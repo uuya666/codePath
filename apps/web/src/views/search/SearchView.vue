@@ -319,7 +319,7 @@ onMounted(async () => {
 .hit:hover {
   border-color: var(--link-hover-border);
   transform: translateY(-2px);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--glass-elev-2);
   color: inherit;
 }
 .hit-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }

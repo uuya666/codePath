@@ -275,7 +275,7 @@ onMounted(async () => {
   padding: 16px 18px 15px;
   transition: border-color 180ms var(--ease), box-shadow 180ms var(--ease), transform 180ms var(--ease);
 }
-.post:hover { border-color: var(--link-hover-border); box-shadow: var(--shadow-md); transform: translateY(-2px); }
+.post:hover { border-color: var(--link-hover-border); box-shadow: var(--glass-elev-2); transform: translateY(-2px); }
 .ptop { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .ptop h3 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.2px; }
 .ptop h3 a { color: var(--ink); }

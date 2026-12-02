@@ -8,8 +8,6 @@
         <p class="sub">已发布题目 · 提交后可看判题状态与错题回流</p>
       </div>
       <div class="page-actions">
-        <RouterLink class="btn ghost" to="/camps">项目集训营</RouterLink>
-        <RouterLink class="btn ghost" to="/practice">练习沙箱</RouterLink>
         <input
           v-model="q"
           class="input search"
@@ -139,10 +137,12 @@ const error = ref('')
 
 const filtered = computed(() => {
   const key = q.value.trim().toLowerCase()
+  const applyProgress = !!auth.token && progressFilter.value !== 'all'
   return items.value.filter((p) => {
     if (key && !p.title.toLowerCase().includes(key) && !p.slug.toLowerCase().includes(key)) {
       return false
     }
+    if (!applyProgress) return true
     const a = attempts.value[p.slug]
     if (progressFilter.value === 'todo') return !a
     if (progressFilter.value === 'tried') return !!a && !a.solved
@@ -236,6 +236,21 @@ watch(
     progressFilter.value = nextProg
     q.value = nextQ
     if (needReload) void load()
+  },
+)
+
+watch(
+  () => auth.token,
+  (token, prev) => {
+    if (!!token === !!prev) return
+    if (!token) {
+      attempts.value = {}
+      if (progressFilter.value !== 'all') {
+        progressFilter.value = 'all'
+        syncQuery()
+      }
+    }
+    void load()
   },
 )
 

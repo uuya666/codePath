@@ -45,8 +45,9 @@ class MvpApiTest {
     void metaLanguagesMatchMvpDefaults() throws Exception {
         mockMvc.perform(get("/api/v1/meta/languages"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data", hasSize(3)))
-                .andExpect(jsonPath("$.data[?(@.id=='java')].runtime").value(org.hamcrest.Matchers.hasItem("OpenJDK 17")));
+                .andExpect(jsonPath("$.data", hasSize(8)))
+                .andExpect(jsonPath("$.data[?(@.id=='java')].runtime").value(org.hamcrest.Matchers.hasItem("OpenJDK 17")))
+                .andExpect(jsonPath("$.data[?(@.id=='kotlin')].runtime").value(org.hamcrest.Matchers.hasItem("Kotlin 1.9 + JVM")));
     }
 
     @Test

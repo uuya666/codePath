@@ -177,6 +177,46 @@ public class ResumeJdService {
                 .build();
     }
 
+    public JdDetail getJd(Long userId, Long id) {
+        assertUser(userId);
+        return jdbcTemplate.query(
+                "SELECT id, title, content_text, created_at, updated_at FROM user_jd WHERE id=? AND user_id=?",
+                rs -> {
+                    if (!rs.next()) {
+                        throw new BizException(ErrorCode.NOT_FOUND, "JD 不存在");
+                    }
+                    return JdDetail.builder()
+                            .id(rs.getLong("id"))
+                            .title(rs.getString("title"))
+                            .contentText(rs.getString("content_text"))
+                            .createdAt(String.valueOf(rs.getTimestamp("created_at")))
+                            .updatedAt(String.valueOf(rs.getTimestamp("updated_at")))
+                            .build();
+                },
+                id, userId);
+    }
+
+    public JdView updateJd(Long userId, Long id, String title, String content) {
+        assertUser(userId);
+        if (!StringUtils.hasText(title) || !StringUtils.hasText(content)) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "标题与正文必填");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        int n = jdbcTemplate.update(
+                "UPDATE user_jd SET title=?, content_text=?, updated_at=? WHERE id=? AND user_id=?",
+                title.trim(), content, now, id, userId);
+        if (n == 0) {
+            throw new BizException(ErrorCode.NOT_FOUND, "JD 不存在");
+        }
+        return JdView.builder()
+                .id(id)
+                .title(title.trim())
+                .preview(content.length() > 200 ? content.substring(0, 200) : content)
+                .createdAt(now.toString())
+                .updatedAt(now.toString())
+                .build();
+    }
+
     public void deleteJd(Long userId, Long id) {
         assertUser(userId);
         int n = jdbcTemplate.update("DELETE FROM user_jd WHERE id=? AND user_id=?", id, userId);
@@ -283,6 +323,16 @@ public class ResumeJdService {
         private Long id;
         private String title;
         private String preview;
+        private String createdAt;
+        private String updatedAt;
+    }
+
+    @Data
+    @Builder
+    public static class JdDetail {
+        private Long id;
+        private String title;
+        private String contentText;
         private String createdAt;
         private String updatedAt;
     }

@@ -83,7 +83,8 @@ class MainClass {
 `
     case 'kotlin':
       return `fun main() {
-    println("hello sandbox")
+    val line = readLine()
+    println(if (line.isNullOrBlank()) "hello sandbox" else line)
 }
 `
     case 'php':

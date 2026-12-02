@@ -93,7 +93,7 @@ public class ProjectCampService {
         String difficulty = normalizeDifficulty(draft.getDifficulty());
         String category = draft.getCategory() == null || draft.getCategory().isBlank()
                 ? "general" : draft.getCategory().trim().toLowerCase(Locale.ROOT);
-        int hours = draft.getEstimatedHours() == null ? 8 : Math.max(1, Math.min(80, draft.getEstimatedHours()));
+        int hours = draft.getEstimatedHours() == null ? 8 : Math.max(2, Math.min(40, draft.getEstimatedHours()));
         String summary = clip(draft.getSummary() == null || draft.getSummary().isBlank()
                 ? "AI 生成的个性化项目集训营" : draft.getSummary().trim(), 500);
         LocalDateTime now = LocalDateTime.now();
@@ -102,8 +102,8 @@ public class ProjectCampService {
                 """
                 INSERT INTO project_camp(
                   slug, title, summary, difficulty, category, estimated_hours, sort_order, status,
-                  owner_user_id, source, template_result, created_at, updated_at)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+                  owner_user_id, source, template_result, plan_json, created_at, updated_at)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                 """,
                 slug,
                 clip(draft.getTitle().trim(), 120),
@@ -116,6 +116,7 @@ public class ProjectCampService {
                 userId,
                 "AI",
                 templateResult,
+                draft.getPlanJson() == null ? null : clip(draft.getPlanJson(), 60000),
                 Timestamp.valueOf(now),
                 Timestamp.valueOf(now));
 
@@ -130,6 +131,7 @@ public class ProjectCampService {
                     .tasks(List.of())
                     .build());
         }
+        List<String> skippedTasks = new ArrayList<>();
         int stageOrder = 1;
         for (StageDraft stage : stages) {
             if (stage == null || stage.getTitle() == null || stage.getTitle().isBlank()) continue;
@@ -149,18 +151,39 @@ public class ProjectCampService {
                 String problemSlug = blankToNull(task.getProblemSlug());
                 String courseSlug = blankToNull(task.getCourseSlug());
                 String lessonSlug = blankToNull(task.getLessonSlug());
+                String guideMd = task.getGuideMd() == null ? "" : task.getGuideMd().trim();
                 if ("PROBLEM".equals(type)) {
                     if (problemSlug == null || !problemSlugs.contains(problemSlug)) {
-                        continue;
+                        skippedTasks.add(stage.getTitle().trim() + " / " + task.getTitle().trim()
+                                + "（题目不存在：" + (problemSlug == null ? "空" : problemSlug) + "）");
+                        type = "GUIDE";
+                        problemSlug = null;
+                        courseSlug = null;
+                        lessonSlug = null;
+                        if (guideMd.isBlank()) {
+                            guideMd = "原计划关联题目不可用，已降级为阶段说明。请重新生成或手工替换任务。";
+                        }
+                    } else {
+                        courseSlug = null;
+                        lessonSlug = null;
                     }
-                    courseSlug = null;
-                    lessonSlug = null;
                 } else if ("LESSON".equals(type)) {
                     if (courseSlug == null || lessonSlug == null
                             || !lessonKeys.contains(courseSlug + "/" + lessonSlug)) {
-                        continue;
+                        skippedTasks.add(stage.getTitle().trim() + " / " + task.getTitle().trim()
+                                + "（章节不存在："
+                                + (courseSlug == null ? "?" : courseSlug) + "/"
+                                + (lessonSlug == null ? "?" : lessonSlug) + "）");
+                        type = "GUIDE";
+                        problemSlug = null;
+                        courseSlug = null;
+                        lessonSlug = null;
+                        if (guideMd.isBlank()) {
+                            guideMd = "原计划关联课时不可用，已降级为阶段说明。请重新生成或手工替换任务。";
+                        }
+                    } else {
+                        problemSlug = null;
                     }
-                    problemSlug = null;
                 } else {
                     type = "GUIDE";
                     problemSlug = null;
@@ -180,7 +203,7 @@ public class ProjectCampService {
                         problemSlug,
                         courseSlug,
                         lessonSlug,
-                        clip(task.getGuideMd() == null ? "" : task.getGuideMd().trim(), 1000),
+                        clip(guideMd, 8000),
                         task.getRequired() == null || task.getRequired(),
                         taskOrder++);
             }
@@ -212,7 +235,11 @@ public class ProjectCampService {
                 """,
                 userId, campId, Timestamp.valueOf(now), Timestamp.valueOf(now));
 
-        return getBySlug(slug, userId);
+        CampDetail detail = getBySlug(slug, userId);
+        if (!skippedTasks.isEmpty()) {
+            detail.setWarnings(List.copyOf(skippedTasks));
+        }
+        return detail;
     }
 
     public CampDetail updateOwnedCamp(Long userId, String slug, String title, String summary) {
@@ -676,6 +703,8 @@ public class ProjectCampService {
     @Builder
     public static class CampDraft {
         private String slugHint;
+        /** 确认后的完整方案 JSON（含 scaffold），供物料定制生成 */
+        private String planJson;
         private String title;
         private String summary;
         private String difficulty;
@@ -749,6 +778,8 @@ public class ProjectCampService {
         private int problemDone;
         private int progressPercent;
         private boolean started;
+        /** CREATE 时无效 PROBLEM/LESSON 降级为 GUIDE 的说明（仅创建响应携带） */
+        private List<String> warnings;
     }
 
     @Data

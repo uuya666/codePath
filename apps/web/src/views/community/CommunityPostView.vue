@@ -22,15 +22,11 @@
     </div>
 
     <template v-else-if="post">
-      <article class="panel article">
+      <article class="panel panel--solid article">
         <div class="atop">
           <span class="tag">{{ categoryLabel }}</span>
-          <div class="atop-actions">
-            <button class="btn ghost sm" type="button" @click="copyLink">
-              {{ linkCopied ? '已复制链接' : '复制本页链接' }}
-            </button>
+          <div v-if="isOwner" class="atop-actions">
             <button
-              v-if="isOwner"
               class="btn ghost sm"
               type="button"
               :disabled="deleting"
@@ -47,7 +43,7 @@
         <pre class="body">{{ post.bodyMd }}</pre>
       </article>
 
-      <section class="panel comments">
+      <section class="panel panel--solid comments">
         <div class="section-head">
           <h2>评论</h2>
           <span class="tag plain">{{ post.comments?.length || 0 }} 条</span>
@@ -110,7 +106,6 @@ const loading = ref(false)
 const comment = ref('')
 const busy = ref(false)
 const deleting = ref(false)
-const linkCopied = ref(false)
 
 const isOwner = computed(
   () => !!auth.token && !!post.value?.userId && Number(post.value.userId) === Number(auth.userId),
@@ -121,18 +116,6 @@ const categoryLabel = computed(() => {
   if (!code) return '综合'
   return categories.value.find((c) => c.code === code)?.name || code
 })
-
-async function copyLink() {
-  try {
-    await navigator.clipboard.writeText(window.location.href)
-    linkCopied.value = true
-    window.setTimeout(() => {
-      linkCopied.value = false
-    }, 1600)
-  } catch {
-    error.value = '复制链接失败'
-  }
-}
 
 async function load() {
   error.value = ''

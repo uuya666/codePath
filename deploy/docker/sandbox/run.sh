@@ -51,6 +51,12 @@ if [[ "$MODE" == "compile" ]]; then
       mcs -optimize+ -out:Main.exe Main.cs 2>compile.err
       ec=$?
       ;;
+    kotlin|kt)
+      # 打成带 runtime 的可执行 jar，运行只需 java
+      export JAVA_HOME="${JAVA_HOME:-/usr/lib/jvm/java-17-openjdk-amd64}"
+      kotlinc Main.kt -include-runtime -d Main.jar 2>compile.err
+      ec=$?
+      ;;
     *)
       echo "unsupported language" >compile.err
       exit 2
@@ -140,6 +146,10 @@ case "$LANG" in
     ;;
   csharp|cs)
     run_cmd mono Main.exe
+    ec=$?
+    ;;
+  kotlin|kt)
+    run_cmd java -jar Main.jar
     ec=$?
     ;;
   *)

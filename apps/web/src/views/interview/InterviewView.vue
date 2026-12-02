@@ -6,9 +6,6 @@
         <p class="sub">受控流程：出题 → 追问（SSE）→ 结构化报告（模板降级会明确标注）</p>
       </div>
       <div class="page-actions">
-        <button v-if="session" class="btn ghost" type="button" @click="copySessionLink">
-          {{ linkCopied ? '已复制链接' : '复制本场链接' }}
-        </button>
         <button v-if="session" class="btn ghost" type="button" @click="backToSetup">返回列表</button>
         <span class="tag">结构化评分</span>
       </div>
@@ -278,7 +275,6 @@ import { useAuthStore } from '../../stores/auth'
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
-const linkCopied = ref(false)
 
 function syncSessionQuery(id: number | null) {
   const query = { ...route.query } as Record<string, string>
@@ -287,20 +283,6 @@ function syncSessionQuery(id: number | null) {
   void router.replace({ query })
 }
 
-async function copySessionLink() {
-  if (!session.value?.sessionId) return
-  try {
-    const url = new URL(window.location.href)
-    url.searchParams.set('session', String(session.value.sessionId))
-    await navigator.clipboard.writeText(url.toString())
-    linkCopied.value = true
-    window.setTimeout(() => {
-      linkCopied.value = false
-    }, 1600)
-  } catch {
-    error.value = '复制链接失败'
-  }
-}
 const difficultyOptions = [
   { value: 'EASY', label: '简单' },
   { value: 'MEDIUM', label: '中等' },
