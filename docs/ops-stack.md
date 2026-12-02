@@ -12,7 +12,7 @@ $env:CODEPATH_JUDGE_EXECUTOR = 'docker'   # 或保持 auto
 
 一键 MySQL + RocketMQ + 沙箱：`.\scripts\dev-api-sandbox.ps1`（需先起 MySQL / RocketMQ）。
 
-语言：`java` / `cpp` / `python` / `javascript` / `go` / `rust` / `csharp`（Mono）。改 Dockerfile 后必须重建镜像。白名单见 `JudgeLanguages`。
+语言：`java` / `cpp` / `python` / `javascript` / `go` / `rust` / `csharp`（Mono）/ `kotlin`。改 Dockerfile 后必须重建镜像。白名单见 `JudgeLanguages`。
 
 资源配额（环境变量，对应 `codepath.judge.sandbox.*`）：
 

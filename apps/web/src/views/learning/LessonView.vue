@@ -74,10 +74,10 @@
               class="tool-btn"
               type="button"
               title="阅读笔记"
-              :aria-label="activePanel === 'notes' ? '关闭阅读笔记' : '打开阅读笔记'"
-              :aria-pressed="activePanel === 'notes'"
-              :class="{ on: activePanel === 'notes' }"
-              @click="togglePanel('notes')"
+              :aria-label="notesOpen ? '关闭阅读笔记' : '打开阅读笔记'"
+              :aria-pressed="notesOpen"
+              :class="{ on: notesOpen }"
+              @click="toggleNotes"
             >
               <AppIcon name="notebook" :size="16" />
             </button>
@@ -85,12 +85,12 @@
               class="tool-btn"
               type="button"
               title="目录内问答"
-              :aria-label="activePanel === 'ask' ? '关闭目录内问答' : '打开目录内问答'"
-              :aria-pressed="activePanel === 'ask'"
-              :class="{ on: activePanel === 'ask' }"
-              @click="togglePanel('ask')"
+              :aria-label="askOpen ? '关闭目录内问答' : '打开目录内问答'"
+              :aria-pressed="askOpen"
+              :class="{ on: askOpen }"
+              @click="toggleAsk"
             >
-              <AppIcon name="star6" :size="16" />
+              <AppIcon name="two-triangles" :size="16" />
             </button>
           </div>
           <h1>{{ lesson.title }}</h1>
@@ -134,10 +134,13 @@
         <section v-if="lesson.relatedProblems?.length" class="related">
           <div class="section-head">
             <h2>关联题目</h2>
-            <RouterLink class="more" to="/problems">
-              全部题目
-              <AppIcon name="arrow-right" :size="14" />
-            </RouterLink>
+            <div class="related-more">
+              <RouterLink class="more" to="/practice">练习沙箱</RouterLink>
+              <RouterLink class="more" to="/problems">
+                全部题目
+                <AppIcon name="arrow-right" :size="14" />
+              </RouterLink>
+            </div>
           </div>
           <div class="related-grid">
             <RouterLink
@@ -177,19 +180,95 @@
         <Teleport to="body">
           <Transition name="cp-panel">
             <section
-              v-if="activePanel"
+              v-if="notesOpen"
+              class="cp-window notes-window"
+              role="dialog"
+              aria-modal="false"
+              aria-label="阅读笔记"
+              tabindex="-1"
+            >
+              <header class="cp-window__head">
+                <div class="cp-window__title">
+                  <AppIcon name="notebook" :size="14" />
+                  阅读笔记
+                </div>
+                <div class="cp-window__actions">
+                  <button class="cp-win-btn" type="button" aria-label="关闭窗口" title="关闭" @click="closeNotes">
+                    <AppIcon name="close" :size="15" />
+                  </button>
+                </div>
+              </header>
+              <div class="cp-window__body notes-body">
+                <p v-if="!auth.token" class="cp-hint">登录后可保存笔记</p>
+                <p v-else-if="notesLoading" class="muted">加载中…</p>
+                <p v-else-if="notesError" class="notice notice--err">{{ notesError }}</p>
+                <ul v-else-if="notes.length" class="notes-list">
+                  <li v-for="n in notes" :key="n.id" class="note-item">
+                    <textarea
+                      v-if="editingNoteId === n.id"
+                      class="note-edit"
+                      v-model="noteDraft"
+                      rows="4"
+                    />
+                    <p v-else class="note-text">{{ n.bodyMd }}</p>
+                    <div class="note-acts">
+                      <template v-if="editingNoteId === n.id">
+                        <button class="btn sm" type="button" :disabled="notesBusy" @click="saveNoteEdit">保存</button>
+                        <button class="btn ghost sm" type="button" :disabled="notesBusy" @click="cancelNoteEdit">取消</button>
+                      </template>
+                      <template v-else>
+                        <button class="btn ghost sm" type="button" :disabled="notesBusy" @click="startNoteEdit(n)">编辑</button>
+                        <button class="btn ghost sm" type="button" :disabled="notesBusy" @click="removeNote(n.id)">删除</button>
+                      </template>
+                    </div>
+                  </li>
+                </ul>
+                <p v-else class="cp-empty notes-empty">还没有笔记，在下方写下要点。</p>
+              </div>
+              <footer class="cp-window__foot">
+                <div class="cp-composer">
+                  <textarea
+                    class="cp-composer__input"
+                    v-model="newNote"
+                    rows="3"
+                    placeholder="记录本节要点…"
+                    :disabled="!auth.token || notesBusy"
+                  />
+                  <div class="cp-composer__bar">
+                    <div class="cp-composer__left">
+                      <span v-if="!auth.token" class="cp-hint">登录后可用</span>
+                    </div>
+                    <div class="cp-composer__right">
+                      <button
+                        class="btn sm"
+                        type="button"
+                        :disabled="!auth.token || notesBusy || !newNote.trim()"
+                        @click="addNote"
+                      >添加笔记</button>
+                    </div>
+                  </div>
+                </div>
+              </footer>
+            </section>
+          </Transition>
+        </Teleport>
+
+        <Teleport to="body">
+          <Transition name="cp-panel">
+            <section
+              v-if="askOpen"
               class="cp-window"
               :class="{ 'is-dragging': panelDragging, 'is-resizing': panelResizing }"
               :style="panelStyle"
               role="dialog"
               aria-modal="false"
-              :aria-label="activePanel === 'ask' ? '目录内问答' : '阅读笔记'"
+              aria-label="目录内问答"
               tabindex="-1"
             >
               <header class="cp-window__head" @pointerdown="onDragStart">
                 <div class="cp-window__title">
-                  <AppIcon :name="activePanel === 'ask' ? 'star6' : 'notebook'" :size="14" />
-                  {{ activePanel === 'ask' ? '目录问答' : '阅读笔记' }}
+                  <AppIcon name="two-triangles" :size="14" />
+                  目录问答
                 </div>
                 <div class="cp-window__actions" @pointerdown.stop>
                   <button
@@ -197,7 +276,7 @@
                     type="button"
                     aria-label="关闭窗口"
                     title="关闭"
-                    @click.stop="closePanel"
+                    @click.stop="closeAsk"
                   >
                     <AppIcon name="close" :size="15" />
                   </button>
@@ -205,71 +284,40 @@
               </header>
 
               <div class="cp-window__body">
-                <template v-if="activePanel === 'ask'">
-                  <div v-if="!askResult && !askError && !asking" class="cp-empty">
-                    <div class="cp-empty__icon" aria-hidden="true">
-                      <AppIcon name="star6" :size="28" :stroke="1.6" />
-                    </div>
-                    <h2>想了解本节哪一点？</h2>
+                <div v-if="!askResult && !askError && !asking" class="cp-empty">
+                  <div class="cp-empty__icon" aria-hidden="true">
+                    <AppIcon name="two-triangles" :size="28" :stroke="1.6" />
                   </div>
-                  <div v-else class="cp-thread">
-                    <div v-if="lastAsked && (askResult || asking || askError)" class="cp-bubble cp-bubble--user">
-                      {{ lastAsked }}
-                    </div>
-                    <div v-if="asking" class="cp-bubble cp-bubble--ai is-pending">
-                      <span class="cp-dots" aria-hidden="true"><i /><i /><i /></span>
-                      正在检索本节资料…
-                    </div>
-                    <div v-else-if="askError" class="cp-bubble cp-bubble--ai is-err">{{ askError }}</div>
-                    <div v-else-if="askResult" class="cp-bubble cp-bubble--ai">
-                      <div v-if="askResult.templateResult" class="degrade">模板降级结果 · 非实时模型推理</div>
-                      <p class="cp-meta">检索：{{ retrievalLabel(askResult.retrievalBackend) }}</p>
-                      <p class="answer" :class="{ uncovered: !askResult.covered }">{{ askResult.answer }}</p>
-                      <div v-if="askResult.citations?.length" class="cites">
-                        <div class="cite-label">引用来源</div>
-                        <blockquote v-for="(c, i) in askResult.citations" :key="i">
-                          <strong>{{ c.lessonTitle }}</strong>
-                          <span class="muted"> · {{ c.contentVersion }}</span>
-                          <p>{{ c.excerpt }}</p>
-                        </blockquote>
-                      </div>
+                  <h2>想了解本节哪一点？</h2>
+                </div>
+                <div v-else class="cp-thread">
+                  <div v-if="lastAsked && (askResult || asking || askError)" class="cp-bubble cp-bubble--user">
+                    {{ lastAsked }}
+                  </div>
+                  <div v-if="asking" class="cp-bubble cp-bubble--ai is-pending">
+                    <span class="cp-dots" aria-hidden="true"><i /><i /><i /></span>
+                    正在搜索本节资料…
+                  </div>
+                  <div v-else-if="askError" class="cp-bubble cp-bubble--ai is-err">{{ askError }}</div>
+                  <div v-else-if="askResult" class="cp-bubble cp-bubble--ai">
+                    <div v-if="askResult.templateResult" class="degrade">模板降级结果 · 非实时模型推理</div>
+                    <p class="cp-meta">来源：{{ retrievalLabel(askResult.retrievalBackend) }}</p>
+                    <p class="answer" :class="{ uncovered: !askResult.covered }">{{ askResult.answer }}</p>
+                    <div v-if="askResult.citations?.length" class="cites">
+                      <div class="cite-label">引用来源</div>
+                      <blockquote v-for="(c, i) in askResult.citations" :key="i">
+                        <strong>{{ c.lessonTitle }}</strong>
+                        <span class="muted"> · {{ c.contentVersion }}</span>
+                        <p>{{ c.excerpt }}</p>
+                      </blockquote>
                     </div>
                   </div>
-                </template>
-
-                <template v-else>
-                  <div v-if="!notes.length && auth.token && !noteBusy" class="cp-empty">
-                    <div class="cp-empty__icon" aria-hidden="true">
-                      <AppIcon name="notebook" :size="26" />
-                    </div>
-                    <h2>记下这一节</h2>
-                    <p>仅自己可见，随课程保存</p>
-                  </div>
-                  <div v-else-if="!auth.token" class="cp-empty">
-                    <div class="cp-empty__icon" aria-hidden="true">
-                      <AppIcon name="notebook" :size="26" />
-                    </div>
-                    <h2>登录后保存笔记</h2>
-                    <p>笔记只属于你，不会公开</p>
-                  </div>
-                  <ul v-else class="note-list">
-                    <li v-for="n in notes" :key="n.id">
-                      <p>{{ n.bodyMd }}</p>
-                      <div class="note-meta">
-                        <span class="muted">{{ n.updatedAt }}</span>
-                        <button class="linkish" type="button" @click="editNote(n)">编辑</button>
-                        <button class="linkish" type="button" @click="removeNote(n.id)">删除</button>
-                      </div>
-                    </li>
-                  </ul>
-                  <p v-if="noteError" class="err">{{ noteError }}</p>
-                </template>
+                </div>
               </div>
 
               <footer class="cp-window__foot">
                 <div class="cp-composer">
                   <textarea
-                    v-if="activePanel === 'ask'"
                     ref="askInput"
                     class="cp-composer__input"
                     v-model="question"
@@ -277,49 +325,23 @@
                     placeholder="随便问…"
                     @keydown="onAskKeydown"
                   />
-                  <textarea
-                    v-else
-                    ref="noteInput"
-                    class="cp-composer__input"
-                    v-model="noteDraft"
-                    rows="2"
-                    placeholder="记下这一节…"
-                    @keydown="onNoteKeydown"
-                  />
                   <div class="cp-composer__bar">
                     <div class="cp-composer__left">
-                      <!-- 问答面板不放这枚 chip：「仅检索本节资料」是固定行为，不是可选项，占位只会挤掉输入区 -->
-                      <span v-if="activePanel !== 'ask'" class="cp-chip">
-                        <AppIcon name="plus" :size="13" />
-                        {{ editingNoteId ? '编辑中' : '新建笔记' }}
-                      </span>
-                      <button
-                        v-if="activePanel === 'notes' && editingNoteId"
-                        class="cp-chip ghost"
-                        type="button"
-                        @click="cancelEdit"
-                      >取消</button>
                       <span v-if="!auth.token" class="cp-hint">登录后可用</span>
                     </div>
                     <div class="cp-composer__right">
-                      <span class="cp-model">{{ modelLabel }}</span>
                       <button
-                        v-if="activePanel === 'ask'"
+                        type="button"
+                        class="cp-model"
+                        :title="auth.token ? '打开模型设置' : '登录后可配置模型'"
+                        @click="openModelSettings"
+                      >{{ modelLabel }}</button>
+                      <button
                         class="cp-send"
                         type="button"
                         :disabled="asking || !question.trim()"
-                        :aria-label="asking ? '检索中' : '发送提问'"
+                        :aria-label="asking ? '搜索中' : '发送提问'"
                         @click="ask"
-                      >
-                        <AppIcon name="send" :size="15" :stroke="2.4" />
-                      </button>
-                      <button
-                        v-else
-                        class="cp-send"
-                        type="button"
-                        :disabled="noteBusy || !noteDraft.trim()"
-                        :aria-label="editingNoteId ? '更新笔记' : '保存笔记'"
-                        @click="saveNote"
                       >
                         <AppIcon name="send" :size="15" :stroke="2.4" />
                       </button>
@@ -375,15 +397,22 @@ const catalogError = ref('')
 const completing = ref(false)
 const drawerOpen = ref(false)
 
-type PanelKey = 'ask' | 'notes'
-const activePanel = ref<PanelKey | null>(null)
+const askOpen = ref(false)
 const askInput = ref<HTMLTextAreaElement | null>(null)
-const noteInput = ref<HTMLTextAreaElement | null>(null)
+const notesOpen = ref(false)
+const notes = ref<LessonNote[]>([])
+const notesLoading = ref(false)
+const notesBusy = ref(false)
+const notesError = ref('')
+const newNote = ref('')
+const editingNoteId = ref<number | null>(null)
+const noteDraft = ref('')
 
 const PANEL_MIN_W = 340
 const PANEL_MIN_H = 280
 const PANEL_DEFAULT_W = 560
 const PANEL_DEFAULT_H = 620
+const PANEL_GEO_KEY = 'codepath.lesson.askwin.v1'
 
 const panelX = ref(0)
 const panelY = ref(0)
@@ -417,42 +446,166 @@ function clampPanel() {
   panelY.value = Math.min(Math.max(8, panelY.value), Math.max(8, window.innerHeight - h - 8))
 }
 
+function loadPanelGeo() {
+  try {
+    const raw = localStorage.getItem(PANEL_GEO_KEY)
+    if (!raw) return false
+    const g = JSON.parse(raw)
+    if (!g || typeof g !== 'object') return false
+    if (![g.x, g.y, g.w, g.h].every((n: unknown) => typeof n === 'number' && Number.isFinite(n))) return false
+    panelX.value = g.x
+    panelY.value = g.y
+    panelW.value = g.w
+    panelH.value = g.h
+    return true
+  } catch {
+    return false
+  }
+}
+
+function savePanelGeo() {
+  try {
+    localStorage.setItem(
+      PANEL_GEO_KEY,
+      JSON.stringify({ x: panelX.value, y: panelY.value, w: panelW.value, h: panelH.value }),
+    )
+  } catch {
+    /* ignore */
+  }
+}
+
 function placePanelDefault() {
-  const w = Math.min(PANEL_DEFAULT_W, window.innerWidth - 24)
-  const h = Math.min(PANEL_DEFAULT_H, window.innerHeight - 24)
-  panelW.value = w
-  panelH.value = h
-  panelX.value = Math.max(8, Math.round(window.innerWidth - w - 24))
-  panelY.value = Math.max(8, Math.round(window.innerHeight - h - 24))
+  if (!loadPanelGeo()) {
+    const w = Math.min(PANEL_DEFAULT_W, window.innerWidth - 24)
+    const h = Math.min(PANEL_DEFAULT_H, window.innerHeight - 24)
+    panelW.value = w
+    panelH.value = h
+    panelX.value = Math.max(8, Math.round(window.innerWidth - w - 24))
+    panelY.value = Math.max(8, Math.round(window.innerHeight - h - 24))
+  }
   panelPlaced.value = true
   clampPanel()
 }
 
-function openPanel(key: PanelKey) {
-  const wasClosed = !activePanel.value
-  activePanel.value = key
+function openAsk() {
+  const wasClosed = !askOpen.value
+  askOpen.value = true
   if (wasClosed || !panelPlaced.value) placePanelDefault()
   if (auth.token && !settings.ai) {
     void settings.loadAiModel().catch(() => undefined)
   }
-  nextTick(() => {
-    const el = key === 'ask' ? askInput.value : noteInput.value
-    el?.focus()
-  })
+  nextTick(() => askInput.value?.focus())
 }
 
-function togglePanel(key: PanelKey) {
-  if (activePanel.value === key) {
-    closePanel()
+function openModelSettings() {
+  if (!auth.token) return
+  settings.openPicker('model')
+  if (!settings.ai) {
+    void settings.loadAiModel().catch(() => undefined)
+  }
+}
+
+function toggleAsk() {
+  if (askOpen.value) {
+    closeAsk()
     return
   }
-  openPanel(key)
+  notesOpen.value = false
+  openAsk()
 }
 
-function closePanel() {
-  activePanel.value = null
+function closeAsk() {
+  askOpen.value = false
   panelDragging.value = false
   panelResizing.value = false
+}
+
+async function loadNotes() {
+  if (!auth.token || !lesson.value) {
+    notes.value = []
+    return
+  }
+  notesLoading.value = true
+  notesError.value = ''
+  try {
+    notes.value = await fetchLessonNotes(lesson.value.id)
+  } catch (e: any) {
+    notesError.value = e?.message || '笔记加载失败'
+    notes.value = []
+  } finally {
+    notesLoading.value = false
+  }
+}
+
+function toggleNotes() {
+  if (notesOpen.value) {
+    closeNotes()
+    return
+  }
+  askOpen.value = false
+  notesOpen.value = true
+  void loadNotes()
+}
+
+function closeNotes() {
+  notesOpen.value = false
+  editingNoteId.value = null
+  noteDraft.value = ''
+}
+
+async function addNote() {
+  if (!auth.token || !lesson.value || !newNote.value.trim()) return
+  notesBusy.value = true
+  notesError.value = ''
+  try {
+    const created = await createLessonNote(lesson.value.id, newNote.value.trim())
+    notes.value = [created, ...notes.value]
+    newNote.value = ''
+  } catch (e: any) {
+    notesError.value = e?.message || '添加失败'
+  } finally {
+    notesBusy.value = false
+  }
+}
+
+function startNoteEdit(n: LessonNote) {
+  editingNoteId.value = n.id
+  noteDraft.value = n.bodyMd
+}
+
+function cancelNoteEdit() {
+  editingNoteId.value = null
+  noteDraft.value = ''
+}
+
+async function saveNoteEdit() {
+  if (!editingNoteId.value || !noteDraft.value.trim()) return
+  notesBusy.value = true
+  notesError.value = ''
+  try {
+    const updated = await updateLessonNote(editingNoteId.value, noteDraft.value.trim())
+    notes.value = notes.value.map((n) => (n.id === updated.id ? updated : n))
+    cancelNoteEdit()
+  } catch (e: any) {
+    notesError.value = e?.message || '保存失败'
+  } finally {
+    notesBusy.value = false
+  }
+}
+
+async function removeNote(id: number) {
+  if (!window.confirm('确定删除这条笔记？')) return
+  notesBusy.value = true
+  notesError.value = ''
+  try {
+    await deleteLessonNote(id)
+    notes.value = notes.value.filter((n) => n.id !== id)
+    if (editingNoteId.value === id) cancelNoteEdit()
+  } catch (e: any) {
+    notesError.value = e?.message || '删除失败'
+  } finally {
+    notesBusy.value = false
+  }
 }
 
 function onDragStart(e: PointerEvent) {
@@ -472,6 +625,7 @@ function onDragStart(e: PointerEvent) {
   }
   const onUp = () => {
     panelDragging.value = false
+    savePanelGeo()
     window.removeEventListener('pointermove', onMove)
     window.removeEventListener('pointerup', onUp)
   }
@@ -534,6 +688,7 @@ function onResizeStart(edge: PanelEdge, e: PointerEvent) {
   }
   const onUp = () => {
     panelResizing.value = false
+    savePanelGeo()
     window.removeEventListener('pointermove', onMove)
     window.removeEventListener('pointerup', onUp)
   }
@@ -548,19 +703,18 @@ function onAskKeydown(e: KeyboardEvent) {
   }
 }
 
-function onNoteKeydown(e: KeyboardEvent) {
-  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-    e.preventDefault()
-    void saveNote()
+function onWindowKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape') {
+    if (askOpen.value) closeAsk()
+    else if (notesOpen.value) closeNotes()
   }
 }
 
-function onWindowKeydown(e: KeyboardEvent) {
-  if (e.key === 'Escape' && activePanel.value) closePanel()
-}
-
 function onViewportResize() {
-  if (activePanel.value) clampPanel()
+  if (askOpen.value) {
+    clampPanel()
+    savePanelGeo()
+  }
 }
 
 onMounted(() => {
@@ -585,14 +739,7 @@ const asking = ref(false)
 const askError = ref('')
 const askResult = ref<LessonAskResult | null>(null)
 
-const notes = ref<LessonNote[]>([])
-const noteDraft = ref('')
-const editingNoteId = ref<number | null>(null)
-const noteBusy = ref(false)
-const noteError = ref('')
-
 const courseSlug = computed(() => String(route.params.courseSlug))
-/* 从集训营进入时带 fromCamp，面包屑给一条「返回集训营」的退路 */
 const fromCamp = computed(() =>
   typeof route.query.fromCamp === 'string' && route.query.fromCamp.trim()
     ? route.query.fromCamp.trim()
@@ -720,8 +867,11 @@ async function reload() {
   askError.value = ''
   question.value = ''
   lastAsked.value = ''
-  activePanel.value = null
-  cancelEdit()
+  askOpen.value = false
+  notesOpen.value = false
+  notes.value = []
+  newNote.value = ''
+  cancelNoteEdit()
   try {
     const data = await fetchLesson(courseSlug.value, lessonSlug.value)
     if (!data) {
@@ -730,7 +880,6 @@ async function reload() {
       return
     }
     lesson.value = data
-    await loadNotes()
   } catch (e: any) {
     if (isNotFoundError(e)) {
       notFound.value = true
@@ -741,17 +890,6 @@ async function reload() {
     }
   } finally {
     loading.value = false
-  }
-}
-
-async function loadNotes() {
-  notes.value = []
-  noteError.value = ''
-  if (!auth.token || !lesson.value) return
-  try {
-    notes.value = await fetchLessonNotes(lesson.value.id)
-  } catch (e: any) {
-    noteError.value = e?.message || '笔记加载失败'
   }
 }
 
@@ -773,54 +911,6 @@ async function ask() {
     askError.value = e?.message || '提问失败'
   } finally {
     asking.value = false
-  }
-}
-
-async function saveNote() {
-  if (!auth.token) {
-    noteError.value = '请先登录'
-    return
-  }
-  if (!lesson.value || !noteDraft.value.trim()) return
-  noteBusy.value = true
-  noteError.value = ''
-  try {
-    if (editingNoteId.value) {
-      await updateLessonNote(editingNoteId.value, noteDraft.value.trim())
-    } else {
-      await createLessonNote(lesson.value.id, noteDraft.value.trim())
-    }
-    cancelEdit()
-    await loadNotes()
-  } catch (e: any) {
-    noteError.value = e?.message || '保存失败'
-  } finally {
-    noteBusy.value = false
-  }
-}
-
-function editNote(n: LessonNote) {
-  editingNoteId.value = n.id
-  noteDraft.value = n.bodyMd
-}
-
-function cancelEdit() {
-  editingNoteId.value = null
-  noteDraft.value = ''
-}
-
-async function removeNote(id: number) {
-  if (!confirm('删除这条笔记？')) return
-  noteBusy.value = true
-  noteError.value = ''
-  try {
-    await deleteLessonNote(id)
-    if (editingNoteId.value === id) cancelEdit()
-    await loadNotes()
-  } catch (e: any) {
-    noteError.value = e?.message || '删除失败'
-  } finally {
-    noteBusy.value = false
   }
 }
 
@@ -1036,9 +1126,57 @@ watch(
 
 .pager .done-btn { margin-left: auto; }
 .related { margin-top: 34px; }
+.related-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+}
 .related-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 
-/* 问答 / 笔记：可拖动浮动窗口 */
+.notes-window {
+  right: 24px;
+  bottom: 24px;
+  width: min(420px, calc(100vw - 32px));
+  height: min(560px, calc(100vh - 48px));
+  z-index: 201;
+}
+.notes-body { gap: 10px; }
+.notes-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.note-item {
+  padding: 10px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted, transparent);
+}
+.note-text {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink2);
+}
+.note-edit {
+  width: 100%;
+  resize: vertical;
+  min-height: 72px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+}
+.note-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.notes-empty { margin: 12px 0; text-align: center; color: var(--muted); }
+
+/* 目录问答：可拖动浮动窗口 */
 .cp-window {
   position: fixed;
   z-index: 200;
@@ -1315,23 +1453,22 @@ watch(
   color: var(--muted);
   font-size: 12.5px;
 }
-.cp-chip.ghost {
-  cursor: pointer;
-  border-color: var(--line);
-}
-.cp-chip.ghost:hover {
-  background: var(--surface-chip);
-  color: var(--ink);
-}
 .cp-hint { font-size: 12.5px; color: var(--faint); }
 .cp-model {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
   font-size: 12.5px;
   color: var(--muted);
   max-width: 140px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  cursor: pointer;
 }
+.cp-model:hover { color: var(--ink); }
 .cp-send {
   width: 32px;
   height: 32px;
@@ -1375,34 +1512,6 @@ watch(
   color: var(--ink2);
   white-space: pre-wrap;
 }
-.note-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 10px;
-}
-.note-list li {
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--panel);
-}
-.note-list li p {
-  margin: 0;
-  white-space: pre-wrap;
-  line-height: 1.6;
-  color: var(--ink2);
-}
-.note-meta {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  margin-top: 8px;
-  font-size: 12px;
-}
-.err { color: var(--danger); margin: 8px 0 0; }
-
 .cp-panel-enter-active,
 .cp-panel-leave-active { transition: opacity 0.18s ease; }
 .cp-panel-enter-from,
@@ -1418,8 +1527,7 @@ html[data-theme="dark"] .cp-window {
 html[data-theme="dark"] .cp-window__body {
   background: color-mix(in srgb, var(--bg) 70%, var(--panel));
 }
-html[data-theme="dark"] .cp-bubble--ai,
-html[data-theme="dark"] .note-list li {
+html[data-theme="dark"] .cp-bubble--ai {
   background: transparent;
   backdrop-filter: blur(10px) saturate(1.15);
   -webkit-backdrop-filter: blur(10px) saturate(1.15);

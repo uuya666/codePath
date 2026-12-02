@@ -55,6 +55,8 @@ public class SecurityConfig {
                                 "/api/v1/problems/**",
                                 "/api/v1/camps",
                                 "/api/v1/camps/*",
+                                "/api/v1/camps/*/assets",
+                                "/api/v1/camps/*/assets/*/content",
                                 "/api/v1/learning-paths/**",
                                 "/api/v1/knowledge-points/**",
                                 "/api/v1/search/**",

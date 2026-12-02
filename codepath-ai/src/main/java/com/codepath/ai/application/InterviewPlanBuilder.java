@@ -147,11 +147,6 @@ public class InterviewPlanBuilder {
         }
     }
 
-    /** @deprecated 兼容旧调用：按 userAnswerCount；新逻辑请用 nextBankQuestion + bankCursor */
-    public NextQuestion nextAfterAnswer(String planJson, int userAnswerCount) {
-        return nextBankQuestion(planJson);
-    }
-
     public String bumpFollowupsUsed(String planJson) {
         return patchInt(planJson, "followupsUsed", meta(planJson).followupsUsed() + 1);
     }

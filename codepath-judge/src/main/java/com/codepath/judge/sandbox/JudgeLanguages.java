@@ -11,7 +11,7 @@ import java.util.Set;
 public final class JudgeLanguages {
 
     public static final Set<String> SUPPORTED = Set.of(
-            "java", "cpp", "python", "javascript", "go", "rust", "csharp");
+            "java", "cpp", "python", "javascript", "go", "rust", "csharp", "kotlin");
 
     public static final List<Map<String, String>> META = List.of(
             Map.of("id", "java", "runtime", "OpenJDK 17", "label", "Java 17"),
@@ -20,7 +20,8 @@ public final class JudgeLanguages {
             Map.of("id", "javascript", "runtime", "Node.js 12+", "label", "JavaScript (Node)"),
             Map.of("id", "go", "runtime", "Go 1.18+", "label", "Go"),
             Map.of("id", "rust", "runtime", "rustc (Ubuntu)", "label", "Rust"),
-            Map.of("id", "csharp", "runtime", "Mono mcs", "label", "C# (Mono)")
+            Map.of("id", "csharp", "runtime", "Mono mcs", "label", "C# (Mono)"),
+            Map.of("id", "kotlin", "runtime", "Kotlin 1.9 + JVM", "label", "Kotlin")
     );
 
     private JudgeLanguages() {}
@@ -34,6 +35,7 @@ public final class JudgeLanguages {
             case "js" -> "javascript";
             case "golang" -> "go";
             case "c#", "cs", "c-sharp" -> "csharp";
+            case "kt" -> "kotlin";
             default -> lang;
         };
     }

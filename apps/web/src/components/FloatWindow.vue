@@ -168,6 +168,16 @@ function onViewportResize() {
   if (props.modelValue) clamp()
 }
 
+/* 外部按内容改高度时（如切换页签）跟着走；用户手动拖过也不影响，下一次变化以属性为准 */
+watch(
+  () => props.height,
+  (next) => {
+    if (!props.modelValue) return
+    h.value = next
+    clamp()
+  },
+)
+
 watch(
   () => props.modelValue,
   async (open) => {
