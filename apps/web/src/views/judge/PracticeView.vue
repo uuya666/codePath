@@ -18,7 +18,7 @@
       <button class="btn ghost sm" type="button" @click="openPlugins">去设置启用</button>
     </p>
 
-    <section v-else class="sandbox panel">
+    <section v-else class="sandbox panel panel--solid">
       <div class="runbar">
         <AppSelect
           v-model="language"

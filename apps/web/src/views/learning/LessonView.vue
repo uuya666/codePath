@@ -73,13 +73,24 @@
             <button
               class="tool-btn"
               type="button"
+              title="阅读笔记"
+              :aria-label="notesOpen ? '关闭阅读笔记' : '打开阅读笔记'"
+              :aria-pressed="notesOpen"
+              :class="{ on: notesOpen }"
+              @click="toggleNotes"
+            >
+              <AppIcon name="notebook" :size="16" />
+            </button>
+            <button
+              class="tool-btn"
+              type="button"
               title="目录内问答"
               :aria-label="askOpen ? '关闭目录内问答' : '打开目录内问答'"
               :aria-pressed="askOpen"
               :class="{ on: askOpen }"
               @click="toggleAsk"
             >
-              <AppIcon name="robot" :size="16" />
+              <AppIcon name="two-triangles" :size="16" />
             </button>
           </div>
           <h1>{{ lesson.title }}</h1>
@@ -107,6 +118,11 @@
               </header>
               <pre><code v-html="highlightCode(block.bodyMd || '', block.language)" /></pre>
             </div>
+            <figure v-else-if="block.blockType === 'FIGURE'" class="dg-fig">
+              <p class="dg-fig__hint">图示较宽，可左右滑动查看</p>
+              <div class="dg-fig__canvas" v-html="diagramSvg(block.bodyMd)" />
+              <figcaption v-if="block.title">{{ block.title }}</figcaption>
+            </figure>
             <div v-else-if="block.blockType === 'TABLE'" v-html="simpleTable(block.bodyMd || '')" />
             <p v-else-if="block.blockType === 'LINK'">
               <a :href="block.externalUrl" target="_blank" rel="noopener noreferrer" @click="warnExternal">{{ block.title || block.bodyMd }}</a>
@@ -164,6 +180,82 @@
         <Teleport to="body">
           <Transition name="cp-panel">
             <section
+              v-if="notesOpen"
+              class="cp-window notes-window"
+              role="dialog"
+              aria-modal="false"
+              aria-label="阅读笔记"
+              tabindex="-1"
+            >
+              <header class="cp-window__head">
+                <div class="cp-window__title">
+                  <AppIcon name="notebook" :size="14" />
+                  阅读笔记
+                </div>
+                <div class="cp-window__actions">
+                  <button class="cp-win-btn" type="button" aria-label="关闭窗口" title="关闭" @click="closeNotes">
+                    <AppIcon name="close" :size="15" />
+                  </button>
+                </div>
+              </header>
+              <div class="cp-window__body notes-body">
+                <p v-if="!auth.token" class="cp-hint">登录后可保存笔记</p>
+                <p v-else-if="notesLoading" class="muted">加载中…</p>
+                <p v-else-if="notesError" class="notice notice--err">{{ notesError }}</p>
+                <ul v-else-if="notes.length" class="notes-list">
+                  <li v-for="n in notes" :key="n.id" class="note-item">
+                    <textarea
+                      v-if="editingNoteId === n.id"
+                      class="note-edit"
+                      v-model="noteDraft"
+                      rows="4"
+                    />
+                    <p v-else class="note-text">{{ n.bodyMd }}</p>
+                    <div class="note-acts">
+                      <template v-if="editingNoteId === n.id">
+                        <button class="btn sm" type="button" :disabled="notesBusy" @click="saveNoteEdit">保存</button>
+                        <button class="btn ghost sm" type="button" :disabled="notesBusy" @click="cancelNoteEdit">取消</button>
+                      </template>
+                      <template v-else>
+                        <button class="btn ghost sm" type="button" :disabled="notesBusy" @click="startNoteEdit(n)">编辑</button>
+                        <button class="btn ghost sm" type="button" :disabled="notesBusy" @click="removeNote(n.id)">删除</button>
+                      </template>
+                    </div>
+                  </li>
+                </ul>
+                <p v-else class="cp-empty notes-empty">还没有笔记，在下方写下要点。</p>
+              </div>
+              <footer class="cp-window__foot">
+                <div class="cp-composer">
+                  <textarea
+                    class="cp-composer__input"
+                    v-model="newNote"
+                    rows="3"
+                    placeholder="记录本节要点…"
+                    :disabled="!auth.token || notesBusy"
+                  />
+                  <div class="cp-composer__bar">
+                    <div class="cp-composer__left">
+                      <span v-if="!auth.token" class="cp-hint">登录后可用</span>
+                    </div>
+                    <div class="cp-composer__right">
+                      <button
+                        class="btn sm"
+                        type="button"
+                        :disabled="!auth.token || notesBusy || !newNote.trim()"
+                        @click="addNote"
+                      >添加笔记</button>
+                    </div>
+                  </div>
+                </div>
+              </footer>
+            </section>
+          </Transition>
+        </Teleport>
+
+        <Teleport to="body">
+          <Transition name="cp-panel">
+            <section
               v-if="askOpen"
               class="cp-window"
               :class="{ 'is-dragging': panelDragging, 'is-resizing': panelResizing }"
@@ -175,7 +267,7 @@
             >
               <header class="cp-window__head" @pointerdown="onDragStart">
                 <div class="cp-window__title">
-                  <AppIcon name="robot" :size="14" />
+                  <AppIcon name="two-triangles" :size="14" />
                   目录问答
                 </div>
                 <div class="cp-window__actions" @pointerdown.stop>
@@ -194,7 +286,7 @@
               <div class="cp-window__body">
                 <div v-if="!askResult && !askError && !asking" class="cp-empty">
                   <div class="cp-empty__icon" aria-hidden="true">
-                    <AppIcon name="planet" :size="28" :stroke="1.6" />
+                    <AppIcon name="two-triangles" :size="28" :stroke="1.6" />
                   </div>
                   <h2>想了解本节哪一点？</h2>
                 </div>
@@ -235,10 +327,6 @@
                   />
                   <div class="cp-composer__bar">
                     <div class="cp-composer__left">
-                      <span class="cp-chip">
-                        <AppIcon name="plus" :size="13" />
-                        仅搜索本节资料
-                      </span>
                       <span v-if="!auth.token" class="cp-hint">登录后可用</span>
                     </div>
                     <div class="cp-composer__right">
@@ -285,11 +373,17 @@ import { useRoute } from 'vue-router'
 import {
   askLesson,
   completeLesson,
+  createLessonNote,
+  deleteLessonNote,
   fetchLesson,
+  fetchLessonNotes,
+  updateLessonNote,
   type LessonAskResult,
   type LessonDetail,
+  type LessonNote,
 } from '../../api/content'
 import { useAuthStore } from '../../stores/auth'
+import { diagramSvg } from '../../utils/lessonDiagrams'
 import { useSettingsStore } from '../../stores/settings'
 
 const route = useRoute()
@@ -305,6 +399,14 @@ const drawerOpen = ref(false)
 
 const askOpen = ref(false)
 const askInput = ref<HTMLTextAreaElement | null>(null)
+const notesOpen = ref(false)
+const notes = ref<LessonNote[]>([])
+const notesLoading = ref(false)
+const notesBusy = ref(false)
+const notesError = ref('')
+const newNote = ref('')
+const editingNoteId = ref<number | null>(null)
+const noteDraft = ref('')
 
 const PANEL_MIN_W = 340
 const PANEL_MIN_H = 280
@@ -408,6 +510,7 @@ function toggleAsk() {
     closeAsk()
     return
   }
+  notesOpen.value = false
   openAsk()
 }
 
@@ -415,6 +518,94 @@ function closeAsk() {
   askOpen.value = false
   panelDragging.value = false
   panelResizing.value = false
+}
+
+async function loadNotes() {
+  if (!auth.token || !lesson.value) {
+    notes.value = []
+    return
+  }
+  notesLoading.value = true
+  notesError.value = ''
+  try {
+    notes.value = await fetchLessonNotes(lesson.value.id)
+  } catch (e: any) {
+    notesError.value = e?.message || '笔记加载失败'
+    notes.value = []
+  } finally {
+    notesLoading.value = false
+  }
+}
+
+function toggleNotes() {
+  if (notesOpen.value) {
+    closeNotes()
+    return
+  }
+  askOpen.value = false
+  notesOpen.value = true
+  void loadNotes()
+}
+
+function closeNotes() {
+  notesOpen.value = false
+  editingNoteId.value = null
+  noteDraft.value = ''
+}
+
+async function addNote() {
+  if (!auth.token || !lesson.value || !newNote.value.trim()) return
+  notesBusy.value = true
+  notesError.value = ''
+  try {
+    const created = await createLessonNote(lesson.value.id, newNote.value.trim())
+    notes.value = [created, ...notes.value]
+    newNote.value = ''
+  } catch (e: any) {
+    notesError.value = e?.message || '添加失败'
+  } finally {
+    notesBusy.value = false
+  }
+}
+
+function startNoteEdit(n: LessonNote) {
+  editingNoteId.value = n.id
+  noteDraft.value = n.bodyMd
+}
+
+function cancelNoteEdit() {
+  editingNoteId.value = null
+  noteDraft.value = ''
+}
+
+async function saveNoteEdit() {
+  if (!editingNoteId.value || !noteDraft.value.trim()) return
+  notesBusy.value = true
+  notesError.value = ''
+  try {
+    const updated = await updateLessonNote(editingNoteId.value, noteDraft.value.trim())
+    notes.value = notes.value.map((n) => (n.id === updated.id ? updated : n))
+    cancelNoteEdit()
+  } catch (e: any) {
+    notesError.value = e?.message || '保存失败'
+  } finally {
+    notesBusy.value = false
+  }
+}
+
+async function removeNote(id: number) {
+  if (!window.confirm('确定删除这条笔记？')) return
+  notesBusy.value = true
+  notesError.value = ''
+  try {
+    await deleteLessonNote(id)
+    notes.value = notes.value.filter((n) => n.id !== id)
+    if (editingNoteId.value === id) cancelNoteEdit()
+  } catch (e: any) {
+    notesError.value = e?.message || '删除失败'
+  } finally {
+    notesBusy.value = false
+  }
 }
 
 function onDragStart(e: PointerEvent) {
@@ -513,7 +704,10 @@ function onAskKeydown(e: KeyboardEvent) {
 }
 
 function onWindowKeydown(e: KeyboardEvent) {
-  if (e.key === 'Escape' && askOpen.value) closeAsk()
+  if (e.key === 'Escape') {
+    if (askOpen.value) closeAsk()
+    else if (notesOpen.value) closeNotes()
+  }
 }
 
 function onViewportResize() {
@@ -574,12 +768,25 @@ function escapeHtml(text: string) {
 function highlightCode(code: string, lang?: string) {
   const escaped = escapeHtml(code)
   const key = (lang || '').toLowerCase()
-  if (!['java', 'bash', 'shell', 'sh', 'sql', 'js', 'javascript', 'ts', 'typescript', 'python', 'py'].includes(key)) {
+  if (!['java', 'bash', 'shell', 'sh', 'sql', 'js', 'javascript', 'ts', 'typescript', 'python', 'py', 'yaml', 'yml', 'dockerfile', 'docker', 'json', 'html'].includes(key)) {
     return escaped
   }
-  const commentPattern = ['bash', 'shell', 'sh', 'python', 'py'].includes(key) ? '#[^\\n]*' : '\\/\\/[^\\n]*'
+  // 注释前缀按语言分组：SQL 双横线、井号类、HTML 注释、双斜杠类
+  const hashComment = ['bash', 'shell', 'sh', 'python', 'py', 'yaml', 'yml', 'dockerfile', 'docker'].includes(key)
+  const commentPattern =
+    key === 'html'
+      ? '<!--[\\s\\S]*?-->'
+      : key === 'sql'
+        ? '--[^\\n]*'
+        : hashComment
+          ? '#[^\\n]*'
+          : '\\/\\/[^\\n]*'
   const keywordSource =
-    'public|private|protected|class|interface|enum|static|final|void|new|return|if|else|for|while|do|switch|case|break|continue|try|catch|finally|throw|throws|extends|implements|this|super|import|package|abstract|synchronized|volatile|transient|instanceof|SELECT|FROM|WHERE|JOIN|GROUP|ORDER|BY|INSERT|UPDATE|DELETE|CREATE|TABLE|package|echo|java|jcmd|jmap|jar|def|elif|None|True|False|with|as|yield|lambda|and|or|not|in|is|pass|raise|except|from|global|nonlocal|assert|async|await|del'
+    'public|private|protected|class|interface|enum|static|final|void|new|return|if|else|for|while|do|switch|case|break|continue|try|catch|finally|throw|throws|extends|implements|this|super|import|package|abstract|synchronized|volatile|transient|instanceof|SELECT|FROM|WHERE|JOIN|GROUP|ORDER|BY|INSERT|UPDATE|DELETE|CREATE|TABLE|package|echo|java|jcmd|jmap|jar|def|elif|None|True|False|with|as|yield|lambda|and|or|not|in|is|pass|raise|except|from|global|nonlocal|assert|async|await|del' +
+    // JS：声明与字面量关键字（小写，Java/Python 代码里同样成立，不影响可读性）
+    '|const|let|function|typeof|export|default|of|undefined|null|true|false|delete' +
+    // SQL：MySQL 常用关键字与类型（全大写，避免误伤其它语言的标识符）
+    '|ALTER|DROP|UNION|ALL|DISTINCT|HAVING|LIMIT|OFFSET|NULL|LIKE|IN|BETWEEN|VALUES|SET|INTO|ON|AS|ASC|DESC|AND|OR|NOT|IS|EXISTS|CASE|WHEN|THEN|END|BEGIN|COMMIT|ROLLBACK|TRUNCATE|RENAME|MODIFY|COLUMN|INDEX|PRIMARY|UNIQUE|DEFAULT|AUTO_INCREMENT|ENGINE|CONSTRAINT|FOREIGN|REFERENCES|VIEW|TEMPORARY|REPLACE|IGNORE|EXPLAIN|SHOW|USE|DATABASE|GRANT|REVOKE|ANALYZE|KILL|ALGORITHM|LOCK|PARTITION|OVER|COALESCE|CURRENT_TIMESTAMP|INT|BIGINT|TINYINT|SMALLINT|VARCHAR|CHAR|TEXT|DECIMAL|DATETIME|TIMESTAMP|FLOAT|DOUBLE|BLOB|JSON'
   const re = new RegExp(
     `(${commentPattern})|("(?:[^"\\\\]|\\\\.)*"|'(?:[^'\\\\]|\\\\.)*')|\\b(${keywordSource})\\b|\\b(\\d+(?:\\.\\d+)?)\\b`,
     'g',
@@ -626,15 +833,28 @@ async function copyCode(id: string | number, text: string) {
 
 function simpleTable(md: string) {
   // 极简 markdown 表格；正式环境应使用消毒后的渲染器
-  const lines = md.trim().split('\n').filter((l) => l.includes('|'))
-  if (lines.length < 2) return `<p>${md}</p>`
-  const rows = lines.filter((l) => !/^\|\s*-+/.test(l))
-  const html = rows.map((row, idx) => {
-    const cells = row.split('|').filter(Boolean).map((c) => c.trim())
-    const tag = idx === 0 ? 'th' : 'td'
-    return `<tr>${cells.map((c) => `<${tag}>${c}</${tag}>`).join('')}</tr>`
-  }).join('')
-  return `<div class="table-wrap"><table>${html}</table></div>`
+  // 1) 兼容历史上被写成字面量 \n 的表格（V59 已修数据，这里兜底）
+  const normalized = (md || '').replace(/\\r\\n|\\n/g, '\n').replace(/\r/g, '\n')
+  const lines = normalized.split('\n').map((l) => l.trim()).filter(Boolean)
+  const rowsRaw = lines.filter((l) => l.includes('|'))
+  // 2) 表格后面的说明文字不能丢：单独渲染成一段
+  const notes = lines.filter((l) => !l.includes('|'))
+  if (rowsRaw.length < 2) {
+    const fallback = [...rowsRaw, ...notes].join(' ')
+    return `<p>${escapeHtml(fallback || normalized)}</p>`
+  }
+  const rows = rowsRaw.filter((l) => !/^\|\s*:?-+/.test(l))
+  const html = rows
+    .map((row, idx) => {
+      const cells = row.split('|').map((c) => c.trim())
+      if (cells[0] === '') cells.shift()
+      if (cells[cells.length - 1] === '') cells.pop()
+      const tag = idx === 0 ? 'th' : 'td'
+      return `<tr>${cells.map((c) => `<${tag}>${escapeHtml(c)}</${tag}>`).join('')}</tr>`
+    })
+    .join('')
+  const note = notes.length ? `<p class="tbl-note">${escapeHtml(notes.join(' '))}</p>` : ''
+  return `<div class="table-wrap"><table>${html}</table></div>${note}`
 }
 
 async function reload() {
@@ -648,6 +868,10 @@ async function reload() {
   question.value = ''
   lastAsked.value = ''
   askOpen.value = false
+  notesOpen.value = false
+  notes.value = []
+  newNote.value = ''
+  cancelNoteEdit()
   try {
     const data = await fetchLesson(courseSlug.value, lessonSlug.value)
     if (!data) {
@@ -908,6 +1132,49 @@ watch(
   gap: 14px;
 }
 .related-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+
+.notes-window {
+  right: 24px;
+  bottom: 24px;
+  width: min(420px, calc(100vw - 32px));
+  height: min(560px, calc(100vh - 48px));
+  z-index: 201;
+}
+.notes-body { gap: 10px; }
+.notes-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.note-item {
+  padding: 10px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted, transparent);
+}
+.note-text {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink2);
+}
+.note-edit {
+  width: 100%;
+  resize: vertical;
+  min-height: 72px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+}
+.note-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.notes-empty { margin: 12px 0; text-align: center; color: var(--muted); }
 
 /* 目录问答：可拖动浮动窗口 */
 .cp-window {

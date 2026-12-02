@@ -25,6 +25,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/community', component: () => import('../views/community/CommunityView.vue'), meta: { title: '社区' } },
   { path: '/community/:id', component: () => import('../views/community/CommunityPostView.vue'), meta: { title: '帖子' } },
   { path: '/growth', component: () => import('../views/growth/GrowthView.vue'), meta: { title: '打卡日历' } },
+  { path: '/:pathMatch(.*)*', component: () => import('../views/NotFoundView.vue'), meta: { title: '未找到' } },
 ]
 
 const router = createRouter({

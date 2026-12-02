@@ -1,22 +1,8 @@
 <template>
   <div class="tp-embed">
-          <p class="tp-lead">外观、强调色与壁纸，即时生效</p>
-          <div class="tp-tabs" role="tablist" aria-label="主题分区">
-            <button
-              v-for="t in tabs"
-              :key="t.id"
-              type="button"
-              role="tab"
-              class="tp-tab"
-              :class="{ on: tab === t.id }"
-              :aria-selected="tab === t.id"
-              @click="tab = t.id"
-            >{{ t.label }}</button>
-          </div>
-
           <div class="tp-body">
             <!-- 外观 -->
-            <section v-show="tab === 'look'" class="tp-pane" role="tabpanel">
+            <section id="sp-pane-look" v-show="tab === 'look'" class="tp-pane" role="tabpanel" aria-labelledby="sp-nav-look" aria-describedby="sp-head-desc">
               <div class="tp-label">明暗模式</div>
               <div class="mode-seg" role="group" aria-label="明暗模式">
                 <button
@@ -75,7 +61,7 @@
             </section>
 
             <!-- 色彩 -->
-            <section v-show="tab === 'color'" class="tp-pane" role="tabpanel">
+            <section id="sp-pane-color" v-show="tab === 'color'" class="tp-pane" role="tabpanel" aria-labelledby="sp-nav-color" aria-describedby="sp-head-desc">
               <div class="tp-label">自定义强调色</div>
               <p class="hint">
                 {{ colorLocked
@@ -161,9 +147,9 @@
             </section>
 
             <!-- 壁纸 -->
-            <section v-show="tab === 'wall'" class="tp-pane" role="tabpanel">
+            <section id="sp-pane-wall" v-show="tab === 'wall'" class="tp-pane" role="tabpanel" aria-labelledby="sp-nav-wall" aria-describedby="sp-head-desc">
               <div class="tp-label">
-                壁纸
+                选择壁纸
                 <span class="tp-label__tag">{{ wallpaperLabel }}</span>
               </div>
               <div class="wall-grid">
@@ -263,10 +249,6 @@
               <p class="hint wall-hint">本地图片会压缩后保存在本机；过大时请改用外链。</p>
             </section>
           </div>
-
-          <footer class="tp-foot">
-            <button class="btn ghost sm" type="button" @click="onReset">恢复默认</button>
-          </footer>
   </div>
 </template>
 
@@ -284,6 +266,9 @@ import {
 
 const props = withDefaults(defineProps<{ active?: boolean }>(), { active: true })
 
+/** 分页由外层的侧边导航统一持有，这里只负责渲染对应面板 */
+const tab = defineModel<'look' | 'color' | 'wall'>('tab', { default: 'look' })
+
 const QUICK_COLORS = [
   '#1677ff',
   '#1f8a5b',
@@ -295,15 +280,8 @@ const QUICK_COLORS = [
   '#c0392f',
 ] as const
 
-const tabs = [
-  { id: 'look' as const, label: '外观' },
-  { id: 'color' as const, label: '强调色' },
-  { id: 'wall' as const, label: '壁纸' },
-]
-
 const theme = useThemeStore()
 const wallpaperUrlInput = ref<HTMLInputElement | null>(null)
-const tab = ref<(typeof tabs)[number]['id']>('look')
 const draftBrand = ref(theme.customBrand)
 const draftWallpaperUrl = ref(
   theme.customWallpaper.startsWith('http') ? theme.customWallpaper : '',
@@ -318,9 +296,6 @@ function syncDrafts() {
   draftWallpaperUrl.value = theme.customWallpaper.startsWith('http') ? theme.customWallpaper : ''
   customError.value = ''
   wallpaperError.value = ''
-  if (theme.preset === 'custom') tab.value = 'color'
-  else if (theme.wallpaper !== 'none') tab.value = 'wall'
-  else tab.value = 'look'
 }
 
 const canApply = computed(() => /^#?[0-9a-fA-F]{6}$/.test(draftBrand.value.trim()))
@@ -481,8 +456,10 @@ function onReset() {
   draftWallpaperUrl.value = ''
   customError.value = ''
   wallpaperError.value = ''
-  tab.value = 'look'
 }
+
+/** 外层弹窗的「恢复默认」按钮通过 ref 调用 */
+defineExpose({ reset: onReset })
 
 watch(
   () => props.active,
@@ -505,55 +482,10 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.tp-embed {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  flex: 1 1 auto;
-}
-.tp-lead {
-  margin: 0 0 12px;
-  font-size: 12.5px;
-  color: var(--muted);
-  line-height: 1.45;
-}
-.tp-tabs {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 2px;
-  margin: 0;
-  padding: 3px;
-  border: 1px solid var(--line);
-  border-radius: 11px;
-  background: var(--surface-soft);
-  flex: none;
-}
-.tp-tab {
-  appearance: none;
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  font-size: 12.5px;
-  font-weight: 650;
-  height: 32px;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: background 160ms var(--ease), color 160ms var(--ease), box-shadow 160ms var(--ease);
-}
-.tp-tab:hover { color: var(--ink2); }
-.tp-tab.on {
-  background: var(--panel);
-  color: var(--ink);
-  box-shadow: var(--shadow-sm);
-}
+/* 面板由外层设置弹窗的侧边导航切换，这里不再自带页签与滚动容器 */
+.tp-embed { display: block; }
 
-.tp-body {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: 14px 0 8px;
-  scrollbar-gutter: stable;
-}
+.tp-body { display: block; }
 .tp-pane { min-height: 0; }
 .tp-label {
   display: flex;
@@ -974,16 +906,6 @@ onUnmounted(() => {
   cursor: pointer;
 }
 .wall-hint { margin-top: 10px; margin-bottom: 4px; }
-
-.tp-foot {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 10px;
-  padding: 12px 0 0;
-  border-top: 1px solid var(--line-soft);
-  flex: none;
-}
 
 @media (max-width: 520px) {
   .preset-grid,
