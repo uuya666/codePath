@@ -21,8 +21,10 @@ const router = createRouter({
         { path: 'growth', component: () => import('./views/GrowthConfigView.vue') },
         { path: 'system', component: () => import('./views/SystemStatusView.vue') },
         { path: 'categories', component: () => import('./views/CategoriesView.vue') },
+        { path: ':pathMatch(.*)*', component: () => import('./views/NotFoundView.vue') },
       ],
     },
+    { path: '/:pathMatch(.*)*', component: () => import('./views/NotFoundView.vue') },
   ],
 })
 

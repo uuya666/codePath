@@ -5,104 +5,385 @@
     <header class="page-head">
       <div>
         <h1>项目集训营</h1>
-        <p class="sub">按项目阶段推进：读章节、做题、复盘。也可用 AI 按目标生成专属营。</p>
+        <p class="sub">按真实业务场景拆模块（ERP / WMS / AI 客服 / 外卖 / CRM）：读章节、做题、复盘。也可用 AI 按目标生成专属营。</p>
       </div>
       <div class="page-actions">
-        <a class="btn" href="#ai-camp">AI 生成项目</a>
+        <button class="btn" type="button" @click="openAiCampPanel">AI 生成项目</button>
         <RouterLink class="btn ghost" to="/problems">题目列表</RouterLink>
         <RouterLink class="btn ghost" to="/practice">练习沙箱</RouterLink>
         <button class="btn ghost" type="button" :disabled="loading" @click="load">刷新</button>
       </div>
     </header>
 
-    <section id="ai-camp" class="panel craft">
-      <div class="section-head craft-head">
-        <button class="craft-toggle" type="button" :aria-expanded="craftOpen" @click="craftOpen = !craftOpen">
-          <h2>AI 生成项目</h2>
-          <AppIcon :name="craftOpen ? 'chevron-up' : 'chevron-down'" :size="16" />
-        </button>
-        <span class="tag plain">{{ genBusy ? '生成中…' : `个人营 ${mineCount}/20` }}</span>
-      </div>
-      <template v-if="craftOpen">
-        <p v-if="!auth.token" class="notice notice--warn">
-          请先
-          <RouterLink :to="{ path: '/login', query: { redirect: '/camps#ai-camp' } }">登录</RouterLink>
-          后生成专属集训营（仅自己可见）。
-        </p>
-        <div v-else class="fields craft-fields">
-          <label class="field wide">
-            <span>项目目标</span>
-            <input
-              ref="goalInput"
-              class="input"
-              v-model="gen.goal"
-              placeholder="如：两周内过完 Java 后端笔试热身题"
-              @change="persistGen"
-              @keydown.enter.prevent="runGenerate"
-            />
-          </label>
-          <label class="field">
-            <span>目标岗位</span>
-            <input
-              class="input"
-              v-model="gen.targetRole"
-              placeholder="如：Java 后端"
-              @change="persistGen"
-              @keydown.enter.prevent="runGenerate"
-            />
-          </label>
-          <label class="field">
-            <span>难度</span>
-            <AppSelect v-model="gen.difficulty" :options="diffOptions" aria-label="难度" @change="persistGen" />
-          </label>
-          <label class="field">
-            <span>侧重点</span>
-            <AppSelect v-model="gen.focus" :options="focusOptions" aria-label="侧重点" @change="persistGen" />
-          </label>
-          <label class="field">
-            <span>预估时长（小时）</span>
-            <input
-              class="input"
-              type="number"
-              min="2"
-              max="40"
-              v-model.number="gen.estimatedHours"
-              @change="persistGen"
-              @keydown.enter.prevent="runGenerate"
-            />
-          </label>
-          <div class="craft-foot">
-            <button
-              class="btn"
-              type="button"
-              :disabled="genBusy || !gen.goal.trim() || mineCount >= 20"
-              @click="runGenerate"
-            >{{ genBusy ? '生成中…' : '生成并创建集训营' }}</button>
-            <span class="muted tip-inline">从现有题库/章节选题；模型不可用时自动模板降级。回车也可生成。</span>
-          </div>
-        </div>
-        <div v-if="genTips.length" class="gen-tips">
-          <span v-if="genTemplate" class="tag">模板降级</span>
-          <ul>
-            <li v-for="(t, i) in genTips" :key="'tip'+i">{{ t }}</li>
-          </ul>
-        </div>
-      </template>
-    </section>
-
-    <div v-if="error" class="notice notice--err">
+    <div v-if="error && !craftOpen" class="notice notice--err">
       <div class="row">
         <span>{{ error }}</span>
         <button class="btn ghost sm" type="button" @click="error = ''">知道了</button>
       </div>
     </div>
-    <p v-if="ok" class="notice notice--ok">{{ ok }}</p>
+    <p v-if="ok && !craftOpen" class="notice notice--ok">{{ ok }}</p>
+
+    <Teleport to="body">
+      <Transition name="craft-modal">
+        <div
+          v-if="craftOpen"
+          class="craft-modal-root"
+          role="presentation"
+          @keydown.esc.stop.prevent="closeAiCampPanel"
+        >
+          <div class="craft-modal-backdrop" aria-hidden="true" @click="closeAiCampPanel" />
+          <section
+            class="craft-modal-panel panel"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="craft-modal-title"
+            tabindex="-1"
+            ref="craftPanelEl"
+          >
+            <header class="craft-modal-head">
+              <div>
+                <h2 id="craft-modal-title">AI 生成项目</h2>
+                <p class="muted sm">澄清 → 预览方案 → 确认创建。模型不可用时模板降级。</p>
+              </div>
+              <div class="craft-modal-head-acts">
+                <span class="tag plain">{{ genBusy ? '生成中…' : `个人营 ${mineCount}/20` }}</span>
+                <button
+                  class="btn ghost sm craft-close"
+                  type="button"
+                  aria-label="关闭"
+                  :disabled="genBusy"
+                  @click="closeAiCampPanel"
+                >
+                  <AppIcon name="close" :size="15" />
+                </button>
+              </div>
+            </header>
+
+            <div class="craft-modal-body">
+              <p v-if="!auth.token" class="notice notice--warn">
+                请先
+                <RouterLink :to="{ path: '/login', query: { redirect: '/camps#ai-camp' } }">登录</RouterLink>
+                后生成专属集训营（仅自己可见）。
+              </p>
+              <div v-else class="fields craft-fields">
+                <label class="field wide">
+                  <span>项目目标 <em class="req">必填</em></span>
+                  <input
+                    ref="goalInput"
+                    class="input"
+                    v-model="gen.goal"
+                    placeholder="如：8 周内做出可上线的门店报损登记 MVP"
+                    @change="persistGen"
+                  />
+                </label>
+                <label class="field">
+                  <span>行业/业务 <em class="req">建议</em></span>
+                  <input
+                    class="input"
+                    v-model="gen.industry"
+                    placeholder="如：连锁烘焙门店报损"
+                    @change="persistGen"
+                  />
+                </label>
+                <label class="field">
+                  <span>目标用户/岗位 <em class="req">建议</em></span>
+                  <input
+                    class="input"
+                    v-model="gen.targetRole"
+                    placeholder="如：店长（每日闭店）/ Java 后端"
+                    @change="persistGen"
+                  />
+                </label>
+                <label class="field wide">
+                  <span>可观察痛点 <em class="req">建议</em></span>
+                  <textarea
+                    class="textarea"
+                    rows="2"
+                    v-model="gen.painPoints"
+                    placeholder="如：微信群照片+手写单，月底约 30% 对不上；单店月均报损约 8000 元但定位不到品类（无数据写需实测）"
+                    @change="persistGen"
+                  />
+                </label>
+                <label class="field wide">
+                  <span>核心功能</span>
+                  <textarea
+                    class="textarea"
+                    rows="2"
+                    v-model="gen.coreFeatures"
+                    placeholder="2–5 条，如：报损登记；品类/时段统计；闭店核对"
+                    @change="persistGen"
+                  />
+                </label>
+                <label class="field wide">
+                  <span>技术偏好与约束</span>
+                  <textarea
+                    class="textarea"
+                    rows="2"
+                    v-model="gen.constraints"
+                    placeholder="可写「无偏好」；如：小程序+Web；已有 MySQL；支付/短信 Mock；单机可跑"
+                    @change="persistGen"
+                  />
+                </label>
+                <label class="field wide">
+                  <span>交付范围</span>
+                  <input
+                    class="input"
+                    v-model="gen.deliveryScope"
+                    placeholder="如：可上线 MVP；3 人 × 8 周（个人营会按预估小时切片）"
+                    @change="persistGen"
+                  />
+                </label>
+                <label class="field wide">
+                  <span>其他偏好</span>
+                  <input
+                    class="input"
+                    v-model="gen.preferences"
+                    placeholder="如：偏后端模块划分；目录贴近现有仓库"
+                    @change="persistGen"
+                  />
+                </label>
+                <label class="field">
+                  <span>难度</span>
+                  <AppSelect v-model="gen.difficulty" :options="diffOptions" aria-label="难度" @change="persistGen" />
+                </label>
+                <label class="field">
+                  <span>侧重点</span>
+                  <AppSelect v-model="gen.focus" :options="focusOptions" aria-label="侧重点" @change="persistGen" />
+                </label>
+                <label class="field">
+                  <span>预估时长（小时）</span>
+                  <input
+                    class="input"
+                    type="number"
+                    min="2"
+                    max="40"
+                    v-model.number="gen.estimatedHours"
+                    @change="persistGen"
+                  />
+                </label>
+                <div class="craft-foot">
+                  <button
+                    class="btn"
+                    type="button"
+                    :disabled="genBusy || !gen.goal.trim() || mineCount >= 20"
+                    @click="runPreview"
+                  >{{ genBusy ? '处理中…' : '校验并预览方案' }}</button>
+                  <button class="btn ghost" type="button" :disabled="genBusy" @click="fillAskTemplate">填入提问模板</button>
+                  <span class="muted tip-inline">先澄清缺失项 → 预览目录/模块 → 确认创建。</span>
+                </div>
+              </div>
+
+              <div v-if="error" class="notice notice--err craft-block">
+                <div class="row">
+                  <span>{{ error }}</span>
+                  <button class="btn ghost sm" type="button" @click="error = ''">知道了</button>
+                </div>
+              </div>
+              <p v-if="ok" class="notice notice--ok craft-block">{{ ok }}</p>
+
+              <div v-if="conflicts.length" class="notice notice--err craft-block">
+                <strong>需求冲突</strong>
+                <ul>
+                  <li v-for="(c, i) in conflicts" :key="'cf'+i">{{ c }}</li>
+                </ul>
+                <p class="muted sm conflict-hint">须二选一后再生成：压缩范围（砍 P0 / 改 Demo），或延长工期 / 增加人力。</p>
+                <ul v-if="genTips.length" class="tips-under">
+                  <li v-for="(t, i) in genTips" :key="'ct'+i">{{ t }}</li>
+                </ul>
+              </div>
+
+              <div v-if="clarifyQuestions.length" class="panel soft craft-block clarify">
+                <h3>需要补充的信息</h3>
+                <p class="muted sm">Agent 识别到缺口；答完再预览，或按默认假设继续。</p>
+                <label v-for="q in clarifyQuestions" :key="q.id" class="field wide">
+                  <span>{{ q.question }}</span>
+                  <input
+                    class="input"
+                    v-model="clarifyAnswers[q.id]"
+                    :placeholder="q.defaultValue || ''"
+                  />
+                  <span class="hint">{{ q.why }}</span>
+                </label>
+                <div class="craft-foot">
+                  <button class="btn" type="button" :disabled="genBusy" @click="runPreview">用答复继续预览</button>
+                  <button class="btn ghost" type="button" :disabled="genBusy" @click="runPreviewSkip">按默认假设继续</button>
+                </div>
+              </div>
+
+              <div v-if="preview" class="panel soft craft-block preview">
+                <div class="preview-head">
+                  <div>
+                    <h3>{{ preview.title }}</h3>
+                    <p v-if="preview.planSummary" class="plan-sum">{{ preview.planSummary }}</p>
+                    <p class="muted sm">{{ preview.summary }}</p>
+                  </div>
+                  <div class="tags">
+                    <span class="diff" :data-d="preview.difficulty">{{ diffLabel(preview.difficulty) }}</span>
+                    <span class="tag">{{ categoryLabel(preview.category) }}</span>
+                    <span v-if="preview.scaleLevel" class="tag">定级 {{ preview.scaleLevel }}</span>
+                    <span class="tag">约 {{ preview.estimatedHours || '—' }}h</span>
+                    <span v-if="genTemplate" class="tag">模板降级</span>
+                  </div>
+                </div>
+
+                <div class="preview-grid">
+                  <section v-if="(preview.painPoints || []).length" class="wide">
+                    <h4>痛点（T）</h4>
+                    <ul>
+                      <li v-for="(p, i) in preview.painPoints" :key="'pp'+i">{{ p }}</li>
+                    </ul>
+                  </section>
+                  <section v-if="(preview.assumptions || []).length" class="wide">
+                    <h4>假设与待确认</h4>
+                    <ul>
+                      <li v-for="(a, i) in preview.assumptions" :key="'as'+i">{{ a }}</li>
+                    </ul>
+                  </section>
+                  <section v-if="(preview.outOfScope || []).length" class="wide">
+                    <h4>范围外</h4>
+                    <ul>
+                      <li v-for="(o, i) in preview.outOfScope" :key="'os'+i">{{ o }}</li>
+                    </ul>
+                  </section>
+                  <section>
+                    <h4>目录结构</h4>
+                    <ul class="mono-list">
+                      <li v-for="(p, i) in preview.directoryTree || []" :key="'d'+i"><code>{{ p }}</code></li>
+                    </ul>
+                    <p v-if="!(preview.directoryTree || []).length" class="muted sm">（无）</p>
+                  </section>
+                  <section>
+                    <h4>主要模块</h4>
+                    <ul>
+                      <li v-for="(m, i) in preview.modules || []" :key="'m'+i">
+                        <b>{{ m.name }}</b> — {{ m.responsibility }}
+                        <span v-if="m.dependsOn?.length" class="muted sm"> · 依赖 {{ m.dependsOn.join(', ') }}</span>
+                      </li>
+                    </ul>
+                  </section>
+                  <section>
+                    <h4>关键配置</h4>
+                    <ul>
+                      <li v-for="(c, i) in preview.keyConfigs || []" :key="'k'+i">
+                        <code>{{ c.path }}</code> — {{ c.purpose }}
+                      </li>
+                    </ul>
+                  </section>
+                  <section>
+                    <h4>初始文件</h4>
+                    <ul>
+                      <li v-for="(f, i) in preview.initialFiles || []" :key="'f'+i">
+                        <code>{{ f.path }}</code> — {{ f.purpose }}
+                      </li>
+                    </ul>
+                  </section>
+                  <section class="wide">
+                    <h4>可扩展点</h4>
+                    <ul>
+                      <li v-for="(e, i) in preview.extensionPoints || []" :key="'e'+i">
+                        <b>{{ e.name }}</b>：触发「{{ e.trigger }}」；预留 {{ e.designReserve }}
+                      </li>
+                    </ul>
+                  </section>
+                  <section class="wide">
+                    <h4>训练阶段</h4>
+                    <ol class="stages">
+                      <li v-for="(s, i) in preview.stages || []" :key="'s'+i">
+                        <b>{{ s.title }}</b>
+                        <span class="muted"> — {{ s.summary }}</span>
+                        <div class="muted sm">{{ (s.taskTitles || []).join(' · ') }}</div>
+                      </li>
+                    </ol>
+                  </section>
+                  <section v-if="preview.scaffold" class="wide">
+                    <h4>实战物料（建营后自动落营）</h4>
+                    <p class="muted sm">
+                      {{ preview.scaffold.custom ? '按方案定制' : '注册领域' }}：
+                      <b>{{ preview.scaffold.label }}</b>（<code>{{ preview.scaffold.entity }}</code>）·
+                      {{ (preview.scaffold.fields || []).length }} 个字段 ·
+                      业务动作：{{ preview.scaffold.action || '无' }}
+                    </p>
+                    <div class="scaffold-fields">
+                      <span v-for="f in preview.scaffold.fields || []" :key="'sf'+f.name" class="tag plain">{{ f.label }}</span>
+                    </div>
+                    <p class="muted sm">含接口文档 / 基础框架 / 前端 / 后端 / 数据库五类物料，可在线预览、勾选获取或打包为可运行 ZIP。</p>
+                  </section>
+                </div>
+
+                <label class="field wide">
+                  <span>修改意见（迭代）</span>
+                  <textarea
+                    class="textarea"
+                    rows="2"
+                    v-model="revisionNotes"
+                    placeholder="如：去掉支付模块；目录改成 monorepo；时长压到 8 小时"
+                  />
+                </label>
+                <div class="craft-foot">
+                  <button class="btn" type="button" :disabled="genBusy || mineCount >= 20" @click="runCreate">
+                    {{ genBusy ? '创建中…' : '确认并创建集训营' }}
+                  </button>
+                  <button class="btn ghost" type="button" :disabled="genBusy || !revisionNotes.trim()" @click="runRevise">
+                    按意见修订预览
+                  </button>
+                  <button class="btn ghost" type="button" :disabled="genBusy" @click="clearPreview">清空预览</button>
+                </div>
+              </div>
+
+              <div v-if="genTips.length && !conflicts.length" class="gen-tips">
+                <span v-if="genTemplate" class="tag">模板降级</span>
+                <ul>
+                  <li v-for="(t, i) in genTips" :key="'tip'+i">{{ t }}</li>
+                </ul>
+              </div>
+            </div>
+          </section>
+        </div>
+      </Transition>
+    </Teleport>
+
+    <Teleport to="body">
+      <div
+        v-if="genConfirmAction"
+        class="gen-confirm-root"
+        role="presentation"
+        @keydown.esc.stop.prevent="cancelGenConfirm"
+      >
+        <div class="craft-modal-backdrop" aria-hidden="true" @click="cancelGenConfirm" />
+        <section
+          class="gen-confirm-panel panel"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="gen-confirm-title"
+        >
+          <div class="gen-confirm-head">
+            <AppIcon name="warning" :size="19" />
+            <h3 id="gen-confirm-title">AI 生成确认</h3>
+          </div>
+          <p class="gen-confirm-body">
+            此操作将调用大模型生成 / 修订项目方案，<b>token 消耗量大</b>，耗时约 10–60 秒。确认要生成吗？
+          </p>
+          <p class="muted sm gen-confirm-tip">
+            提示：预览确认后「确认创建」直接落库，不再调用大模型、不额外消耗 token。
+          </p>
+          <div class="gen-confirm-acts">
+            <button class="btn ghost" type="button" @click="cancelGenConfirm">取消</button>
+            <button class="btn" type="button" @click="acceptGenConfirm">确认生成</button>
+          </div>
+        </section>
+      </div>
+    </Teleport>
 
     <div class="filters">
       <button type="button" class="chip" :class="{ on: filter === 'all' }" @click="setFilter('all')">全部</button>
       <button type="button" class="chip" :class="{ on: filter === 'official' }" @click="setFilter('official')">官方</button>
       <button type="button" class="chip" :class="{ on: filter === 'mine' }" @click="setFilter('mine')">我的 AI</button>
       <button type="button" class="chip" :class="{ on: filter === 'active' }" @click="setFilter('active')">进行中</button>
+      <button type="button" class="chip" :class="{ on: filter === 'erp' }" @click="setFilter('erp')">ERP</button>
+      <button type="button" class="chip" :class="{ on: filter === 'wms' }" @click="setFilter('wms')">WMS</button>
+      <button type="button" class="chip" :class="{ on: filter === 'ai-service' }" @click="setFilter('ai-service')">AI 客服</button>
+      <button type="button" class="chip" :class="{ on: filter === 'o2o' }" @click="setFilter('o2o')">外卖</button>
+      <button type="button" class="chip" :class="{ on: filter === 'crm' }" @click="setFilter('crm')">CRM</button>
     </div>
 
     <p v-if="loading" class="empty">集训营加载中…</p>
@@ -146,7 +427,7 @@
       </template>
       <template v-else>
         暂无集训营。
-        <a href="#ai-camp">用 AI 生成一个</a>
+        <button class="linkish" type="button" @click="openAiCampPanel">用 AI 生成一个</button>
         ，或去
         <RouterLink to="/problems">题库</RouterLink>
         。
@@ -156,7 +437,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '../../components/AppIcon.vue'
 import AppSelect from '../../components/AppSelect.vue'
@@ -164,7 +445,8 @@ import JudgeTabs from '../../components/judge/JudgeTabs.vue'
 import { http } from '../../api/http'
 import { useAuthStore } from '../../stores/auth'
 
-type CampFilter = 'all' | 'official' | 'mine' | 'active'
+type CampFilter = 'all' | 'official' | 'mine' | 'active' | 'erp' | 'wms' | 'ai-service' | 'o2o' | 'crm'
+const SCENARIO_FILTERS = new Set(['erp', 'wms', 'ai-service', 'o2o', 'crm'])
 const GEN_KEY = 'codepath.camp.generateForm'
 const auth = useAuthStore()
 const route = useRoute()
@@ -179,11 +461,14 @@ const genTips = ref<string[]>([])
 const genTemplate = ref(false)
 const filter = ref<CampFilter>(parseFilter(route.query.filter))
 const goalInput = ref<HTMLInputElement | null>(null)
-const craftOpen = ref(typeof window !== 'undefined' && window.location.hash === '#ai-camp')
+const craftOpen = ref(false)
+const craftPanelEl = ref<HTMLElement | null>(null)
 
 function parseFilter(raw: unknown): CampFilter {
   const v = typeof raw === 'string' ? raw : ''
-  return v === 'official' || v === 'mine' || v === 'active' ? v : 'all'
+  if (v === 'official' || v === 'mine' || v === 'active') return v
+  if (SCENARIO_FILTERS.has(v)) return v as CampFilter
+  return 'all'
 }
 
 function setFilter(next: CampFilter) {
@@ -201,12 +486,70 @@ const saved = (() => {
 })()
 
 const gen = reactive({
-  goal: saved?.goal || '两周内完成 Java 后端笔试热身',
+  goal: saved?.goal || '两周内完成外卖订单履约最小闭环',
+  industry: saved?.industry || '',
   targetRole: saved?.targetRole || 'Java 后端',
+  painPoints: saved?.painPoints || '',
+  deliveryScope: saved?.deliveryScope || '',
   difficulty: saved?.difficulty || 'MEDIUM',
-  focus: saved?.focus || '后端实践',
+  focus: saved?.focus || '外卖履约',
   estimatedHours: saved?.estimatedHours || 12,
+  coreFeatures: saved?.coreFeatures || '',
+  constraints: saved?.constraints || '',
+  preferences: saved?.preferences || '',
 })
+
+type ClarifyQ = { id: string; question: string; why?: string; defaultValue?: string }
+type PlanPreview = {
+  title?: string
+  planSummary?: string
+  summary?: string
+  difficulty?: string
+  category?: string
+  scaleLevel?: string
+  estimatedHours?: number
+  assumptions?: string[]
+  painPoints?: string[]
+  outOfScope?: string[]
+  directoryTree?: string[]
+  modules?: { name: string; responsibility: string; dependsOn?: string[] }[]
+  keyConfigs?: { path: string; purpose: string; notes?: string }[]
+  initialFiles?: { path: string; purpose: string }[]
+  extensionPoints?: { name: string; trigger: string; designReserve: string }[]
+  stages?: { title: string; summary: string; taskTitles?: string[] }[]
+  scaffold?: {
+    custom?: boolean
+    domain?: string
+    entity?: string
+    label?: string
+    base?: string
+    action?: string
+    fields?: { name: string; label: string }[]
+    kinds?: string[]
+  }
+}
+
+const conflicts = ref<string[]>([])
+const clarifyQuestions = ref<ClarifyQ[]>([])
+const clarifyAnswers = reactive<Record<string, string>>({})
+const preview = ref<PlanPreview | null>(null)
+const genConfirmAction = ref<(() => void) | null>(null)
+
+function confirmGen(action: () => void) {
+  genConfirmAction.value = action
+}
+
+function acceptGenConfirm() {
+  const action = genConfirmAction.value
+  genConfirmAction.value = null
+  action?.()
+}
+
+function cancelGenConfirm() {
+  genConfirmAction.value = null
+}
+const planJson = ref('')
+const revisionNotes = ref('')
 
 const diffOptions = [
   { value: 'EASY', label: '简单' },
@@ -215,10 +558,12 @@ const diffOptions = [
 ]
 
 const focusOptions = [
+  { value: 'ERP进销存', label: 'ERP 进销存' },
+  { value: 'WMS仓储', label: 'WMS 仓储' },
+  { value: 'AI智能客服', label: 'AI 智能客服' },
+  { value: '外卖履约', label: '外卖履约' },
+  { value: 'CRM线索', label: 'CRM 线索' },
   { value: '后端实践', label: '后端实践' },
-  { value: '算法笔试', label: '算法笔试' },
-  { value: '入门基础', label: '入门基础' },
-  { value: '前端基础', label: '前端基础' },
   { value: '综合实践', label: '综合实践' },
 ]
 
@@ -244,6 +589,7 @@ const visibleCamps = computed(() => {
   if (filter.value === 'official') list = list.filter((c) => !c.mine && c.source !== 'AI')
   else if (filter.value === 'mine') list = list.filter((c) => c.mine)
   else if (filter.value === 'active') list = list.filter((c) => c.started && (c.progressPercent || 0) < 100)
+  else if (SCENARIO_FILTERS.has(filter.value)) list = list.filter((c) => c.category === filter.value)
   return sortCamps(list)
 })
 
@@ -252,11 +598,19 @@ function diffLabel(d?: string) {
 }
 
 function categoryLabel(c?: string) {
-  if (c === 'basics') return '入门'
-  if (c === 'algorithm') return '算法'
-  if (c === 'backend') return '后端'
-  if (c === 'frontend') return '前端'
-  return c || '综合'
+  const map: Record<string, string> = {
+    erp: 'ERP',
+    wms: 'WMS',
+    'ai-service': 'AI 客服',
+    o2o: '外卖',
+    crm: 'CRM',
+    basics: '入门',
+    algorithm: '算法',
+    backend: '后端',
+    frontend: '前端',
+    general: '综合',
+  }
+  return (c && map[c]) || c || '综合'
 }
 
 function persistGen() {
@@ -298,40 +652,216 @@ async function prefillRole() {
   }
 }
 
-async function runGenerate() {
+function basePayload(extra: Record<string, unknown> = {}) {
+  const answers = clarifyQuestions.value
+    .map((q) => ({
+      id: q.id,
+      answer: (clarifyAnswers[q.id] || q.defaultValue || '').trim(),
+    }))
+    .filter((a) => a.answer)
+  return {
+    goal: gen.goal.trim(),
+    industry: gen.industry.trim(),
+    targetRole: gen.targetRole.trim(),
+    painPoints: gen.painPoints.trim(),
+    deliveryScope: gen.deliveryScope.trim(),
+    difficulty: gen.difficulty,
+    focus: gen.focus,
+    estimatedHours: gen.estimatedHours,
+    coreFeatures: gen.coreFeatures.trim(),
+    constraints: gen.constraints.trim(),
+    preferences: gen.preferences.trim(),
+    clarificationAnswers: answers,
+    ...extra,
+  }
+}
+
+function fillAskTemplate() {
+  gen.goal = '8 周内做出可上线的门店报损登记 MVP'
+  gen.industry = '连锁烘焙 · 门店报损'
+  gen.targetRole = '店长（每日闭店）+ 运营督导'
+  gen.painPoints =
+    'T1：微信群发照片+手写单，月底约 30% 对不上（需实测）\nT2：单店月均报损约 8000 元，定位不到品类与时段（估算）'
+  gen.coreFeatures = '闭店报损登记\n品类/时段统计\n督导抽查核对'
+  gen.constraints = '无强偏好；小程序 + Web 后台；已有 MySQL 与 2核4G；支付/短信 Mock；不额外采购'
+  gen.deliveryScope = '可上线 MVP；3 人 × 8 周（个人营按预估小时切片）'
+  gen.preferences = '偏后端模块划分；目录清晰可本地跑'
+  gen.focus = 'ERP进销存'
+  gen.difficulty = 'MEDIUM'
+  gen.estimatedHours = 16
+  persistGen()
+  flashOk('已填入提问模板，可按需改后再预览')
+  void nextTick(() => goalInput.value?.focus())
+}
+
+function applyGenerateResult(data: any) {
+  genTips.value = Array.isArray(data?.tips) ? data.tips : []
+  genTemplate.value = !!data?.templateResult
+  conflicts.value = Array.isArray(data?.conflicts) ? data.conflicts : []
+  const status = data?.status || (data?.camp ? 'CREATED' : '')
+
+  if (status === 'NEED_CLARIFICATION') {
+    clarifyQuestions.value = Array.isArray(data?.questions) ? data.questions : []
+    for (const q of clarifyQuestions.value) {
+      if (q?.id && clarifyAnswers[q.id] == null) {
+        clarifyAnswers[q.id] = q.defaultValue || ''
+      }
+    }
+    preview.value = null
+    planJson.value = ''
+    return
+  }
+
+  if (status === 'CONFLICT') {
+    clarifyQuestions.value = []
+    preview.value = null
+    planJson.value = ''
+    return
+  }
+
+  if (status === 'PREVIEW') {
+    clarifyQuestions.value = []
+    conflicts.value = []
+    preview.value = data?.preview || null
+    planJson.value = data?.planJson || ''
+    flashOk('方案已预览，确认后可创建集训营')
+    return
+  }
+
+  if (status === 'CREATED' || data?.camp?.slug) {
+    clarifyQuestions.value = []
+    conflicts.value = []
+    preview.value = data?.preview || null
+    planJson.value = data?.planJson || ''
+    const warns = Array.isArray(data?.camp?.warnings) ? data.camp.warnings : []
+    if (warns.length) {
+      genTips.value = [
+        ...genTips.value,
+        `有 ${warns.length} 项题目/课时不可用，已降级为说明任务`,
+        ...warns.slice(0, 6),
+      ]
+    }
+    return data.camp.slug as string
+  }
+  return undefined
+}
+
+function runPreview() {
+  confirmGen(doPreview)
+}
+
+async function doPreview() {
   if (!auth.token || !gen.goal.trim()) return
+  genBusy.value = true
+  error.value = ''
+  ok.value = ''
+  persistGen()
+  try {
+    const { data } = await http.post('/camps/generate', basePayload({ action: 'PREVIEW' }), { timeout: 90000 })
+    applyGenerateResult(data)
+  } catch (e: any) {
+    error.value = e?.message || '预览失败'
+  } finally {
+    genBusy.value = false
+  }
+}
+
+function runPreviewSkip() {
+  confirmGen(doPreviewSkip)
+}
+
+async function doPreviewSkip() {
+  if (!auth.token || !gen.goal.trim()) return
+  genBusy.value = true
+  error.value = ''
+  ok.value = ''
+  persistGen()
+  try {
+    const { data } = await http.post(
+      '/camps/generate',
+      basePayload({ action: 'PREVIEW', skipClarification: true }),
+      { timeout: 90000 },
+    )
+    applyGenerateResult(data)
+  } catch (e: any) {
+    error.value = e?.message || '预览失败'
+  } finally {
+    genBusy.value = false
+  }
+}
+
+function runRevise() {
+  confirmGen(doRevise)
+}
+
+async function doRevise() {
+  if (!auth.token || !planJson.value || !revisionNotes.value.trim()) return
+  genBusy.value = true
+  error.value = ''
+  ok.value = ''
+  try {
+    const { data } = await http.post(
+      '/camps/generate',
+      basePayload({
+        action: 'REVISE',
+        skipClarification: true,
+        revisionNotes: revisionNotes.value.trim(),
+        previousPlanJson: planJson.value,
+      }),
+      { timeout: 90000 },
+    )
+    applyGenerateResult(data)
+    revisionNotes.value = ''
+  } catch (e: any) {
+    error.value = e?.message || '修订失败'
+  } finally {
+    genBusy.value = false
+  }
+}
+
+async function runCreate() {
+  if (!auth.token) return
   if (mineCount.value >= 20) {
     error.value = '个人集训营已达上限（20），请先删除不用的营'
+    return
+  }
+  if (!planJson.value) {
+    error.value = '请先预览方案再创建'
     return
   }
   genBusy.value = true
   error.value = ''
   ok.value = ''
-  genTips.value = []
-  persistGen()
   try {
     const { data } = await http.post(
       '/camps/generate',
-      {
-        goal: gen.goal.trim(),
-        targetRole: gen.targetRole.trim(),
-        difficulty: gen.difficulty,
-        focus: gen.focus,
-        estimatedHours: gen.estimatedHours,
-      },
+      basePayload({
+        action: 'CREATE',
+        skipClarification: true,
+        confirmedPlanJson: planJson.value,
+        templateResult: genTemplate.value,
+      }),
       { timeout: 90000 },
     )
-    genTips.value = Array.isArray(data?.tips) ? data.tips : []
-    genTemplate.value = !!data?.templateResult
-    const slug = data?.camp?.slug
-    flashOk(data?.templateResult ? '已用模板生成集训营' : '集训营已生成')
+    const slug = applyGenerateResult(data)
+    flashOk(data?.templateResult ? '已用模板创建集训营' : '集训营已创建')
     await load()
+    closeAiCampPanel()
     if (slug) await router.push(`/camps/${slug}`)
   } catch (e: any) {
-    error.value = e?.message || '生成失败'
+    error.value = e?.message || '创建失败'
   } finally {
     genBusy.value = false
   }
+}
+
+function clearPreview() {
+  preview.value = null
+  planJson.value = ''
+  conflicts.value = []
+  clarifyQuestions.value = []
+  revisionNotes.value = ''
+  genTips.value = []
 }
 
 async function removeCamp(c: any) {
@@ -357,36 +887,156 @@ watch(
   },
 )
 
+function lockBodyScroll(lock: boolean) {
+  if (typeof document === 'undefined') return
+  document.body.style.overflow = lock ? 'hidden' : ''
+}
+
+async function openAiCampPanel() {
+  craftOpen.value = true
+  lockBodyScroll(true)
+  if (route.hash !== '#ai-camp') {
+    await router.replace({ path: route.path, query: route.query, hash: '#ai-camp' })
+  }
+  await nextTick()
+  craftPanelEl.value?.focus()
+  goalInput.value?.focus()
+}
+
+function closeAiCampPanel() {
+  if (genBusy.value) return
+  craftOpen.value = false
+  lockBodyScroll(false)
+  if (route.hash === '#ai-camp') {
+    void router.replace({ path: route.path, query: route.query, hash: '' })
+  }
+}
+
+watch(
+  () => route.hash,
+  (hash) => {
+    if (hash === '#ai-camp') void openAiCampPanel()
+    else if (craftOpen.value && hash !== '#ai-camp') closeAiCampPanel()
+  },
+)
+
 onMounted(async () => {
   await load()
-  if (!camps.value.length) craftOpen.value = true
   await prefillRole()
-  if (window.location.hash === '#ai-camp') {
-    craftOpen.value = true
-    await nextTick()
-    document.getElementById('ai-camp')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    goalInput.value?.focus()
+  if (route.hash === '#ai-camp' || window.location.hash === '#ai-camp') {
+    await openAiCampPanel()
+  } else if (!camps.value.length) {
+    await openAiCampPanel()
   }
+})
+
+onUnmounted(() => {
+  lockBodyScroll(false)
 })
 </script>
 
 <style scoped>
-.craft { padding: 18px 20px 20px; margin-bottom: 18px; }
-.craft-head { align-items: center; }
-.craft-toggle {
-  appearance: none;
-  border: 0;
-  background: transparent;
-  padding: 0;
-  margin: 0;
-  display: inline-flex;
+.scaffold-fields { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+
+.gen-confirm-root {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+}
+.gen-confirm-panel {
+  position: relative;
+  z-index: 1;
+  width: min(440px, 100%);
+  padding: 18px 20px;
+  box-shadow: 0 24px 64px color-mix(in srgb, #0b1220 28%, transparent);
+}
+.gen-confirm-head {
+  display: flex;
   align-items: center;
   gap: 8px;
-  cursor: pointer;
-  color: inherit;
-  text-align: left;
+  margin-bottom: 10px;
+  color: #b7791f;
 }
-.craft-toggle h2 { margin: 0; }
+.gen-confirm-head h3 { margin: 0; font-size: 16px; font-weight: 650; color: var(--ink); }
+.gen-confirm-body { margin: 0 0 8px; font-size: 13.5px; line-height: 1.7; color: var(--ink2); }
+.gen-confirm-body b { color: #b7791f; }
+.gen-confirm-tip { margin: 0 0 14px; }
+.gen-confirm-acts { display: flex; justify-content: flex-end; gap: 8px; }
+
+.craft-modal-root {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+}
+.craft-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, #0b1220 48%, transparent);
+  backdrop-filter: blur(2px);
+}
+.craft-modal-panel {
+  position: relative;
+  z-index: 1;
+  width: min(920px, 100%);
+  max-height: min(88vh, 920px);
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  box-shadow: 0 24px 64px color-mix(in srgb, #0b1220 28%, transparent);
+}
+.craft-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px 12px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.craft-modal-head h2 {
+  margin: 0 0 4px;
+  font-size: 1.15rem;
+}
+.craft-modal-head-acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.craft-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}
+.craft-modal-body {
+  padding: 16px 20px 20px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.craft-modal-enter-active,
+.craft-modal-leave-active {
+  transition: opacity 160ms ease;
+}
+.craft-modal-enter-active .craft-modal-panel,
+.craft-modal-leave-active .craft-modal-panel {
+  transition: transform 180ms ease, opacity 160ms ease;
+}
+.craft-modal-enter-from,
+.craft-modal-leave-to { opacity: 0; }
+.craft-modal-enter-from .craft-modal-panel,
+.craft-modal-leave-to .craft-modal-panel {
+  opacity: 0;
+  transform: translateY(10px) scale(0.98);
+}
 .craft-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -402,6 +1052,52 @@ onMounted(async () => {
   flex-wrap: wrap;
 }
 .tip-inline { font-size: 12.5px; }
+.req { color: var(--danger); font-style: normal; font-weight: 600; font-size: 11px; margin-left: 4px; }
+.craft-block { margin-top: 14px; }
+.craft-block h3 { margin: 0 0 6px; font-size: 1rem; }
+.craft-block h4 { margin: 0 0 8px; font-size: 0.85rem; color: var(--ink2); }
+.craft-block ul, .craft-block ol { margin: 0; padding-left: 1.15rem; line-height: 1.6; font-size: 13px; }
+.panel.soft {
+  background: color-mix(in srgb, var(--panel) 80%, transparent);
+  border: 1px solid var(--line);
+  padding: 14px 16px;
+  border-radius: var(--radius-md, 12px);
+}
+.clarify .hint { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); }
+.sm { font-size: 12.5px; }
+.preview-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.preview-head .tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }
+.plan-sum {
+  margin: 6px 0 4px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--ink2);
+}
+.conflict-hint { margin: 8px 0 0; }
+.tips-under {
+  margin: 8px 0 0;
+  padding-left: 1.1em;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.preview-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 18px;
+  margin-bottom: 12px;
+}
+.preview-grid .wide { grid-column: 1 / -1; }
+.mono-list code, .preview-grid code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12px;
+}
+.stages { padding-left: 1.2rem; }
 .gen-tips {
   margin-top: 14px;
   padding-top: 12px;
@@ -413,6 +1109,9 @@ onMounted(async () => {
   font-size: 12.8px;
   color: var(--muted);
   line-height: 1.65;
+}
+@media (max-width: 720px) {
+  .preview-grid { grid-template-columns: 1fr; }
 }
 
 .filters {

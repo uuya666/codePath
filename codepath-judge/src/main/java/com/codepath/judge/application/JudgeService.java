@@ -20,7 +20,6 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -256,12 +255,6 @@ public class JudgeService {
                 .submissionId(s.getId())
                 .status(s.getStatus())
                 .build();
-    }
-
-    /** @deprecated 请走 {@link JudgeTaskDispatcher#dispatch(Long)} */
-    @Async
-    public void runAsync(Long submissionId) {
-        processSubmission(submissionId);
     }
 
     /** 由派发器调用；勿在 Controller 直接开线程 */

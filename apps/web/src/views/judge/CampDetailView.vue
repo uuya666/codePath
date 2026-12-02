@@ -117,6 +117,74 @@
         </p>
       </section>
 
+      <section class="panel assets">
+        <div class="section-head">
+          <h2>项目物料（可选获取）</h2>
+          <span class="tag plain">{{ assets.length }} 项</span>
+        </div>
+        <p class="muted asset-tip">
+          提供接口文档、基础框架，以及前端 / 后端 / 数据库等实战代码。可在线预览、单包下载；勾选所需模块后一键打包为可运行工程脚手架（ZIP），按需组合、不强绑整包。
+        </p>
+        <p v-if="assetsLoading" class="empty">物料加载中…</p>
+        <p v-else-if="!assets.length" class="empty">本营暂无物料包。</p>
+        <div v-else class="asset-list">
+          <label v-for="a in assets" :key="a.id" class="asset-item" :class="{ claimed: a.claimed }">
+            <input
+              type="checkbox"
+              :value="a.id"
+              :disabled="!auth.token || assetBusy"
+              v-model="selectedAssetIds"
+            />
+            <div class="asset-body">
+              <div class="asset-top">
+                <b>{{ a.title }}</b>
+                <span class="tag">{{ assetKindLabel(a.kind) }}</span>
+                <span v-if="a.claimed" class="tag ok">已获取</span>
+              </div>
+              <p class="asset-sum">{{ a.summary }}</p>
+            </div>
+            <div class="asset-ops">
+              <button
+                class="btn ghost sm"
+                type="button"
+                :disabled="assetBusy || previewBusy"
+                @click.prevent="openPreview(a)"
+              >预览</button>
+              <button
+                class="btn ghost sm"
+                type="button"
+                :disabled="!auth.token || assetBusy"
+                @click.prevent="downloadAsset(a)"
+              >下载</button>
+            </div>
+          </label>
+        </div>
+        <div class="asset-acts">
+          <RouterLink
+            v-if="!auth.token"
+            class="btn"
+            :to="{ path: '/login', query: { redirect: route.fullPath } }"
+          >登录后获取</RouterLink>
+          <template v-else>
+            <button class="btn ghost sm" type="button" :disabled="assetBusy" @click="selectAllAssets">全选</button>
+            <button class="btn ghost sm" type="button" :disabled="assetBusy" @click="selectedAssetIds = []">清空</button>
+            <button
+              class="btn ghost"
+              type="button"
+              :disabled="assetBusy || !selectedAssetIds.length"
+              @click="claimSelected"
+            >{{ assetBusy ? '处理中…' : `获取所选（${selectedAssetIds.length}）` }}</button>
+            <button
+              class="btn"
+              type="button"
+              :disabled="assetBusy || !selectedAssetIds.length"
+              @click="downloadBundle"
+            >{{ assetBusy ? '处理中…' : `打包下载 ZIP（${selectedAssetIds.length}）` }}</button>
+          </template>
+        </div>
+        <p v-if="assetMsg" class="notice notice--ok">{{ assetMsg }}</p>
+      </section>
+
       <section v-for="(stage, si) in camp.stages || []" :key="stage.id" class="stage">
         <div class="section-head">
           <h2>阶段 {{ si + 1 }} · {{ stage.title }}</h2>
@@ -189,6 +257,29 @@
       <RouterLink to="/camps">列表</RouterLink>
       。
     </p>
+
+    <div v-if="previewAsset" class="modal-mask" @click.self="closePreview">
+      <div class="modal panel" role="dialog" aria-modal="true" :aria-label="previewAsset.title">
+        <div class="section-head">
+          <h2>{{ previewAsset.title }}</h2>
+          <button class="btn ghost sm" type="button" @click="closePreview">关闭</button>
+        </div>
+        <p v-if="previewAsset.summary" class="muted modal-sum">{{ previewAsset.summary }}</p>
+        <div class="md-body" v-html="previewHtml"></div>
+        <div class="asset-acts modal-acts">
+          <button
+            class="btn"
+            type="button"
+            :disabled="!auth.token || assetBusy"
+            @click="downloadAsset(previewAsset)"
+          >下载 Markdown</button>
+          <span v-if="!auth.token" class="hint">
+            <RouterLink :to="{ path: '/login', query: { redirect: route.fullPath } }">登录</RouterLink>
+            后可下载 / 打包
+          </span>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -199,6 +290,7 @@ import AppIcon from '../../components/AppIcon.vue'
 import JudgeTabs from '../../components/judge/JudgeTabs.vue'
 import { http } from '../../api/http'
 import { useAuthStore } from '../../stores/auth'
+import { renderMarkdown } from '../../utils/markdown'
 
 const auth = useAuthStore()
 const route = useRoute()
@@ -212,6 +304,14 @@ const linkCopied = ref(false)
 const editing = ref(false)
 const editTitle = ref('')
 const editSummary = ref('')
+const assets = ref<any[]>([])
+const assetsLoading = ref(false)
+const assetBusy = ref(false)
+const selectedAssetIds = ref<number[]>([])
+const assetMsg = ref('')
+const previewAsset = ref<any | null>(null)
+const previewHtml = ref('')
+const previewBusy = ref(false)
 
 const nextTask = computed(() => {
   for (const stage of camp.value?.stages || []) {
@@ -231,7 +331,21 @@ function categoryLabel(c?: string) {
   if (c === 'algorithm') return '算法'
   if (c === 'backend') return '后端'
   if (c === 'frontend') return '前端'
+  if (c === 'erp') return 'ERP'
+  if (c === 'wms') return 'WMS'
+  if (c === 'ai-service') return 'AI 客服'
+  if (c === 'o2o') return '外卖'
+  if (c === 'crm') return 'CRM'
   return c || '综合'
+}
+
+function assetKindLabel(k?: string) {
+  if (k === 'API_DOC') return '接口文档'
+  if (k === 'FRAMEWORK') return '基础框架'
+  if (k === 'FRONTEND') return '前端'
+  if (k === 'BACKEND') return '后端'
+  if (k === 'DATABASE') return '数据库'
+  return k || '物料'
 }
 
 function typeLabel(t?: string) {
@@ -299,6 +413,136 @@ function taskHref(t: any) {
   return null
 }
 
+async function loadAssets(slug: string) {
+  assetsLoading.value = true
+  assetMsg.value = ''
+  try {
+    const { data } = await http.get(`/camps/${encodeURIComponent(slug)}/assets`)
+    assets.value = Array.isArray(data) ? data : []
+    selectedAssetIds.value = selectedAssetIds.value.filter((id) =>
+      assets.value.some((a) => a.id === id),
+    )
+  } catch {
+    assets.value = []
+  } finally {
+    assetsLoading.value = false
+  }
+}
+
+function selectAllAssets() {
+  selectedAssetIds.value = assets.value.map((a) => a.id)
+}
+
+async function claimSelected() {
+  if (!auth.token || !camp.value?.slug || !selectedAssetIds.value.length) return
+  assetBusy.value = true
+  assetMsg.value = ''
+  error.value = ''
+  try {
+    const { data } = await http.post(
+      `/camps/${encodeURIComponent(camp.value.slug)}/assets/claim`,
+      { assetIds: selectedAssetIds.value },
+    )
+    assets.value = Array.isArray(data) ? data : []
+    assetMsg.value = `已获取 ${selectedAssetIds.value.length} 项物料`
+    selectedAssetIds.value = []
+  } catch (e: any) {
+    error.value = e?.message || '获取失败'
+  } finally {
+    assetBusy.value = false
+  }
+}
+
+async function downloadAsset(a: { id: number; filename?: string; title?: string }) {
+  if (!auth.token || !camp.value?.slug || !a?.id) return
+  assetBusy.value = true
+  assetMsg.value = ''
+  error.value = ''
+  try {
+    const resp = await http.get(
+      `/camps/${encodeURIComponent(camp.value.slug)}/assets/${a.id}/download`,
+      { responseType: 'blob' },
+    )
+    const blob = resp.data instanceof Blob
+      ? resp.data
+      : new Blob([String(resp.data ?? '')], { type: 'text/markdown;charset=utf-8' })
+    await assertNotJsonError(blob)
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = a.filename || `${a.title || 'asset'}.md`
+    link.click()
+    URL.revokeObjectURL(url)
+    await loadAssets(camp.value.slug)
+    assetMsg.value = `已下载「${a.title || a.filename || '物料'}」`
+  } catch (e: any) {
+    error.value = e?.message || '下载失败'
+  } finally {
+    assetBusy.value = false
+  }
+}
+
+async function assertNotJsonError(blob: Blob) {
+  if (!blob.type.includes('application/json')) return
+  let body: any = null
+  try { body = JSON.parse(await blob.text()) } catch { return }
+  if (body && typeof body.code === 'number' && body.code !== 0) {
+    throw new Error(body.message || '请求失败')
+  }
+}
+
+async function openPreview(a: { id: number }) {
+  if (!camp.value?.slug || !a?.id) return
+  previewBusy.value = true
+  error.value = ''
+  try {
+    const { data } = await http.get(
+      `/camps/${encodeURIComponent(camp.value.slug)}/assets/${a.id}/content`,
+    )
+    previewAsset.value = data
+    previewHtml.value = renderMarkdown(String(data?.contentMd ?? ''))
+  } catch (e: any) {
+    error.value = e?.message || '预览失败'
+  } finally {
+    previewBusy.value = false
+  }
+}
+
+function closePreview() {
+  previewAsset.value = null
+  previewHtml.value = ''
+}
+
+async function downloadBundle() {
+  if (!auth.token || !camp.value?.slug || !selectedAssetIds.value.length) return
+  assetBusy.value = true
+  assetMsg.value = ''
+  error.value = ''
+  const count = selectedAssetIds.value.length
+  try {
+    const resp = await http.get(`/camps/${encodeURIComponent(camp.value.slug)}/assets/bundle`, {
+      params: { ids: selectedAssetIds.value.join(',') },
+      responseType: 'blob',
+    })
+    const blob = resp.data instanceof Blob
+      ? resp.data
+      : new Blob([resp.data], { type: 'application/zip' })
+    await assertNotJsonError(blob)
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `${camp.value.slug}-scaffold.zip`
+    link.click()
+    URL.revokeObjectURL(url)
+    await loadAssets(camp.value.slug)
+    assetMsg.value = `已打包 ${count} 项物料为可运行脚手架，解压后按 README 启动`
+  } catch (e: any) {
+    error.value = e?.message || '打包失败'
+  } finally {
+    assetBusy.value = false
+  }
+}
+
 async function load(quiet = false) {
   const slug = String(route.params.slug || '')
   if (!slug) return
@@ -311,6 +555,7 @@ async function load(quiet = false) {
     const { data } = await http.get(`/camps/${encodeURIComponent(slug)}`)
     camp.value = data
     if (data?.title) document.title = `${data.title} · CodePath`
+    await loadAssets(slug)
     if (!quiet) await scrollToNext()
   } catch (e: any) {
     error.value = e?.message || '加载失败'
@@ -490,6 +735,68 @@ onUnmounted(() => {
 }
 .next-hint .muted { margin-left: 6px; color: var(--faint); }
 
+.assets { padding: 16px 18px; margin-bottom: 18px; }
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.section-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+}
+.asset-tip { margin: 0 0 12px; font-size: 13px; line-height: 1.55; }
+.asset-list { display: grid; gap: 8px; margin-bottom: 12px; }
+.asset-item {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 10px;
+  align-items: start;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-soft);
+  cursor: pointer;
+}
+.asset-item.claimed {
+  border-color: color-mix(in srgb, var(--ok) 28%, var(--line));
+}
+.asset-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 4px;
+}
+.asset-sum {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.asset-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.btn.sm { font-size: 12.5px; padding: 4px 10px; }
+.notice {
+  margin: 10px 0 0;
+  font-size: 13px;
+}
+.notice--ok { color: var(--ok); }
+.tag.plain {
+  font-size: 11.5px;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+
 .stage { margin-bottom: 22px; }
 .stage-sum { margin: -4px 0 10px; font-size: 13px; }
 .stage-bar {
@@ -565,7 +872,88 @@ onUnmounted(() => {
 .hint { font-size: 12.5px; color: var(--faint); }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 
+.asset-ops { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+
+.modal-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: color-mix(in srgb, #0b1020 45%, transparent);
+  backdrop-filter: blur(2px);
+}
+.modal {
+  width: min(860px, 100%);
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 18px;
+}
+.modal-sum { margin: 0 0 10px; font-size: 13px; }
+.modal-acts { margin-top: 12px; }
+.md-body {
+  overflow: auto;
+  min-height: 0;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: var(--ink2);
+  padding-right: 4px;
+}
+.md-body :deep(h1) { font-size: 18px; margin: 4px 0 10px; color: var(--ink); }
+.md-body :deep(h2) { font-size: 15.5px; margin: 18px 0 8px; color: var(--ink); }
+.md-body :deep(h3) { font-size: 14px; margin: 14px 0 6px; color: var(--ink); }
+.md-body :deep(h4) { font-size: 13.5px; margin: 12px 0 6px; color: var(--ink); }
+.md-body :deep(p) { margin: 6px 0; }
+.md-body :deep(ul), .md-body :deep(ol) { margin: 6px 0; padding-left: 22px; }
+.md-body :deep(li) { margin: 3px 0; }
+.md-body :deep(hr) { border: none; border-top: 1px solid var(--line); margin: 14px 0; }
+.md-body :deep(blockquote) {
+  margin: 8px 0;
+  padding: 6px 12px;
+  border-left: 3px solid color-mix(in srgb, var(--brand, #1677ff) 45%, var(--line));
+  background: var(--surface-soft);
+  border-radius: 0 8px 8px 0;
+  color: var(--muted);
+}
+.md-body :deep(code) {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12.5px;
+  background: var(--surface-soft);
+  border: 1px solid var(--line-soft);
+  border-radius: 5px;
+  padding: 1px 5px;
+}
+.md-body :deep(.md-code) {
+  margin: 8px 0;
+  padding: 10px 12px;
+  overflow: auto;
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.md-body :deep(.md-code code) {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  white-space: pre;
+}
+.md-body :deep(.md-table-wrap) { overflow-x: auto; margin: 8px 0; }
+.md-body :deep(.md-table) { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+.md-body :deep(.md-table th), .md-body :deep(.md-table td) {
+  border: 1px solid var(--line);
+  padding: 5px 10px;
+  text-align: left;
+}
+.md-body :deep(.md-table th) { background: var(--surface-soft); color: var(--ink); font-weight: 600; }
+.md-body :deep(a) { color: var(--brand, #1677ff); }
+
 @media (max-width: 680px) {
   .prow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .modal { max-height: 92vh; }
 }
 </style>

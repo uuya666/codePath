@@ -252,6 +252,7 @@ public class DockerSandboxExecutor implements SandboxExecutor {
             case "go" -> "Main.go";
             case "rust" -> "Main.rs";
             case "csharp" -> "Main.cs";
+            case "kotlin" -> "Main.kt";
             default -> throw new IllegalArgumentException("unsupported language: " + language);
         };
         Files.writeString(work.resolve(file), nullToEmpty(code), StandardCharsets.UTF_8);

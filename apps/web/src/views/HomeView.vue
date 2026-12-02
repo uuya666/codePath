@@ -186,7 +186,7 @@
       <div class="sec-head">
         <div>
           <h2>项目集训营</h2>
-          <p>按阶段刷题与复盘，也可用 AI 生成专属营。</p>
+          <p>ERP / WMS / AI 客服 / 外卖等真实业务场景，按模块推进。</p>
         </div>
         <div class="more-row">
           <RouterLink class="more" to="/camps#ai-camp">AI 生成</RouterLink>
@@ -298,12 +298,6 @@ interface ProblemBrief {
   difficulty: string
 }
 
-/** 一行跑马灯：课程数组里用 null 占位补骨架，dur 按内容长度算，两行视觉速度才一致 */
-interface WallRow {
-  items: (CourseCard | null)[]
-  dur: number
-}
-
 interface CampBrief {
   id: number
   slug: string
@@ -317,9 +311,10 @@ interface CampBrief {
   problemTotal?: number
 }
 
-/* 方向墙里的一个格子：真实分类，或补位空框 */
-interface WallItem {
-  cat?: Category
+/** 一行跑马灯：课程数组里用 null 占位补骨架，dur 按内容长度算，两行视觉速度才一致 */
+interface WallRow {
+  items: (CourseCard | null)[]
+  dur: number
 }
 
 const DASH = '—'
@@ -337,7 +332,6 @@ const courseTotal = ref<number | null>(null)
 const categoriesOk = ref(false)
 const problemsOk = ref(false)
 const coursesError = ref(false)
-const featuredError = ref(false)
 const camps = ref<CampBrief[]>([])
 const campsError = ref(false)
 const loading = ref(true)
@@ -402,8 +396,6 @@ function catCountText(code: string): string {
   if (!n) return '课程整理中'
   return coursesComplete.value ? `${n} 门课程` : `${n}+ 门课程`
 }
-
-const featuredEmpty = computed(() => (loading.value ? '课程加载中…' : '暂无已发布课程。'))
 
 const campStrip = computed(() =>
   [...camps.value]

@@ -1,5 +1,6 @@
 <template>
   <div class="page page--narrow">
+    <JudgeTabs />
     <RouterLink class="crumb" to="/problems">
       <AppIcon name="arrow-left" :size="13" />
       题库
@@ -39,7 +40,7 @@
 
       <section class="panel panel--solid block">
         <h2 class="block-t">题目描述</h2>
-        <pre class="desc">{{ problem.descriptionMd }}</pre>
+        <div class="desc prose-md" v-html="renderProblemMd(problem.descriptionMd || '')" />
       </section>
 
       <section class="block">
@@ -177,7 +178,7 @@
               </li>
             </ul>
             <div v-if="canAddMistake" class="mistake-act">
-              <button class="btn ghost sm" type="button" :disabled="addingMistake" @click="addMistake">
+              <button class="btn ghost sm" type="button" :disabled="addingMistake" @click="() => addMistake(false)">
                 {{ addingMistake ? '加入中…' : (mistakeAdded ? '已加入错题本' : '加入错题本') }}
               </button>
               <RouterLink v-if="mistakeAdded" class="btn ghost sm" to="/mistakes">查看错题本 →</RouterLink>
@@ -198,6 +199,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import AppIcon from '../../components/AppIcon.vue'
 import AppSelect from '../../components/AppSelect.vue'
+import JudgeTabs from '../../components/judge/JudgeTabs.vue'
 import { useRoute, useRouter } from 'vue-router'
 import type * as Monaco from 'monaco-editor'
 import type { LanguageMeta, ProblemDetail, SubmissionStatus, SubmissionSummary } from '@codepath/api'
@@ -331,6 +333,7 @@ const languages = ref<LanguageMeta[]>([
   { id: 'go', label: 'Go', runtime: 'Go 1.18+' },
   { id: 'rust', label: 'Rust', runtime: 'rustc' },
   { id: 'csharp', label: 'C# (Mono)', runtime: 'Mono mcs' },
+  { id: 'kotlin', label: 'Kotlin', runtime: 'Kotlin 1.9 + JVM' },
 ])
 
 const languageOptions = computed(() => {
@@ -467,6 +470,15 @@ ${sampleOut ? `    // Console.WriteLine(${JSON.stringify(sampleOut.split('\n')[0
 }
 `
   }
+  if (lang === 'kotlin') {
+    return `${head}
+fun main() {
+  val parts = readLine()?.trim()?.split(Regex("\\\\s+")) ?: emptyList()
+  // TODO: 按题意处理输入
+${sampleOut ? `  // println(${JSON.stringify(sampleOut.split('\n')[0])})` : '  // println(...)'}
+}
+`
+  }
   return `${head}
 import sys
 
@@ -493,10 +505,10 @@ const canAddMistake = computed(() => {
   return v !== '' && v !== 'AC'
 })
 
-async function addMistake() {
+async function addMistake(silent = false) {
   if (!problem.value || !status.value?.submissionId || !canAddMistake.value) return
-  addingMistake.value = true
-  error.value = ''
+  if (!silent) addingMistake.value = true
+  if (!silent) error.value = ''
   try {
     await http.post('/mistakes', {
       problemId: problem.value.id,
@@ -505,10 +517,73 @@ async function addMistake() {
     })
     mistakeAdded.value = true
   } catch (e: any) {
-    error.value = e?.message || '加入错题本失败'
+    if (!silent) error.value = e?.message || '加入错题本失败'
   } finally {
-    addingMistake.value = false
+    if (!silent) addingMistake.value = false
   }
+}
+
+function maybeAutoAddMistake() {
+  if (!canAddMistake.value || mistakeAdded.value) return
+  void addMistake(true)
+}
+
+function renderProblemMd(raw: string): string {
+  const text = (raw || '').replace(/\r\n/g, '\n').trim()
+  if (!text) return ''
+  const esc = (s: string) =>
+    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  const parts: string[] = []
+  let i = 0
+  const lines = text.split('\n')
+  while (i < lines.length) {
+    const line = lines[i]
+    if (line.startsWith('```')) {
+      const lang = esc(line.slice(3).trim())
+      const buf: string[] = []
+      i++
+      while (i < lines.length && !lines[i].startsWith('```')) {
+        buf.push(lines[i])
+        i++
+      }
+      parts.push(`<pre class="md-code"><code class="lang-${lang}">${esc(buf.join('\n'))}</code></pre>`)
+      i++
+      continue
+    }
+    if (/^#{1,3}\s+/.test(line)) {
+      const level = line.match(/^#+/)![0].length
+      parts.push(`<h${level}>${inlineMd(esc(line.replace(/^#{1,3}\s+/, '')))}</h${level}>`)
+      i++
+      continue
+    }
+    if (/^[-*]\s+/.test(line)) {
+      const items: string[] = []
+      while (i < lines.length && /^[-*]\s+/.test(lines[i])) {
+        items.push(`<li>${inlineMd(esc(lines[i].replace(/^[-*]\s+/, '')))}</li>`)
+        i++
+      }
+      parts.push(`<ul>${items.join('')}</ul>`)
+      continue
+    }
+    if (!line.trim()) {
+      i++
+      continue
+    }
+    const para: string[] = []
+    while (i < lines.length && lines[i].trim() && !/^#{1,3}\s+/.test(lines[i]) && !/^[-*]\s+/.test(lines[i]) && !lines[i].startsWith('```')) {
+      para.push(lines[i])
+      i++
+    }
+    parts.push(`<p>${inlineMd(esc(para.join('\n')))}</p>`)
+  }
+  return parts.join('')
+}
+
+function inlineMd(s: string) {
+  return s
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\n/g, '<br>')
 }
 const history = ref<SubmissionSummary[]>([])
 let lastSubmitAt = 0
@@ -525,6 +600,7 @@ const langMap: Record<string, string> = {
   go: 'go',
   rust: 'rust',
   csharp: 'csharp',
+  kotlin: 'java',
 }
 
 async function ensureEditor() {
@@ -752,6 +828,7 @@ function watchStatus(id: number) {
       status.value = typeof raw === 'string' ? JSON.parse(raw) : raw
       if (status.value?.status === 'COMPLETED' || status.value?.status === 'SYSTEM_ERROR') {
         stopWatch()
+        if (status.value?.status === 'COMPLETED') maybeAutoAddMistake()
       }
     } catch {
       // ignore
@@ -770,6 +847,7 @@ function poll(id: number) {
       status.value = await api.getSubmission(id)
       if (status.value.status === 'COMPLETED' || status.value.status === 'SYSTEM_ERROR') {
         stopWatch()
+        if (status.value.status === 'COMPLETED') maybeAutoAddMistake()
       }
     } catch {
       // continue
@@ -921,11 +999,44 @@ onUnmounted(() => {
 .desc {
   margin: 0;
   padding: 10px 18px 18px;
-  white-space: pre-wrap;
   font-family: var(--font-sans);
   font-size: 14px;
   line-height: 1.85;
   color: var(--ink2);
+}
+.prose-md :deep(h1),
+.prose-md :deep(h2),
+.prose-md :deep(h3) {
+  margin: 0.9em 0 0.35em;
+  color: var(--ink);
+  font-weight: 650;
+  line-height: 1.35;
+}
+.prose-md :deep(h1) { font-size: 1.2em; }
+.prose-md :deep(h2) { font-size: 1.08em; }
+.prose-md :deep(h3) { font-size: 1em; }
+.prose-md :deep(p) { margin: 0 0 0.75em; }
+.prose-md :deep(ul) { margin: 0 0 0.75em; padding-left: 1.2rem; }
+.prose-md :deep(li) { margin: 0.2em 0; }
+.prose-md :deep(code) {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  background: var(--surface-muted, var(--bg));
+}
+.prose-md :deep(pre.md-code) {
+  margin: 0 0 0.85em;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  overflow: auto;
+}
+.prose-md :deep(pre.md-code code) {
+  padding: 0;
+  background: transparent;
+  font-size: 12.5px;
 }
 
 .samples { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }

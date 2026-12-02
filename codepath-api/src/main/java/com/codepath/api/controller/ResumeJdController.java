@@ -113,6 +113,20 @@ public class ResumeJdController {
                 body.getOrDefault("content", "")));
     }
 
+    @GetMapping("/jds/{id}")
+    public ApiResponse<?> getJd(@PathVariable Long id) {
+        return ApiResponse.ok(resumeJdService.getJd(WebConfig.currentUserId(), id));
+    }
+
+    @PutMapping("/jds/{id}")
+    public ApiResponse<?> updateJd(@PathVariable Long id, @RequestBody Map<String, String> body) {
+        return ApiResponse.ok(resumeJdService.updateJd(
+                WebConfig.currentUserId(),
+                id,
+                body.getOrDefault("title", ""),
+                body.getOrDefault("content", "")));
+    }
+
     @DeleteMapping("/jds/{id}")
     public ApiResponse<Void> deleteJd(@PathVariable Long id) {
         resumeJdService.deleteJd(WebConfig.currentUserId(), id);

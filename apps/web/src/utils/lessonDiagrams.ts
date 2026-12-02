@@ -19,8 +19,6 @@ for (const [path, svg] of Object.entries(modules)) {
   if (key) DIAGRAMS[key] = svg as string
 }
 
-export const diagramKeys = Object.keys(DIAGRAMS).sort()
-
 export function diagramSvg(key?: string | null): string {
   if (!key) return ''
   return DIAGRAMS[key.trim()] || ''

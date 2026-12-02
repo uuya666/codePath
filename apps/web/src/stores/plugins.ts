@@ -145,13 +145,13 @@ export const EDITOR_PLUGINS: EditorPlugin[] = [
   {
     id: 'lang-kotlin',
     name: 'Kotlin',
-    desc: 'Kotlin 语法高亮（近似着色）',
+    desc: 'Kotlin（kotlinc + JVM）语法高亮、模板片段与练习沙箱 / 判题运行',
     kind: 'language',
     language: 'kotlin',
-    runnable: false,
+    runnable: true,
     monaco: monacoLanguageId('kotlin'),
-    tag: '编辑',
-    version: '1.0.0',
+    tag: '沙箱',
+    version: '1.1.0',
     author: 'CodePath',
   },
   {

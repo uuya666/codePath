@@ -1,9 +1,10 @@
-# CodePath 判题沙箱：Java 17 / C++17 / Python3 / Node.js / Go / Rust / C#(Mono) + 可选 nsjail
+# CodePath 判题沙箱：Java 17 / C++17 / Python3 / Node.js / Go / Rust / C#(Mono) / Kotlin + 可选 nsjail
 # 外层 docker run 另施 --network=none / cgroup / seccomp / cap-drop
 FROM docker.m.daocloud.io/library/ubuntu:22.04
 
 ENV DEBIAN_FRONTEND=noninteractive
 ARG WITH_NSJAIL=1
+ARG KOTLIN_VERSION=1.9.24
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
@@ -18,6 +19,8 @@ RUN apt-get update \
       coreutils \
       time \
       ca-certificates \
+      curl \
+      unzip \
       git \
       build-essential \
       pkg-config \
@@ -26,6 +29,13 @@ RUN apt-get update \
       libprotobuf-dev \
       protobuf-compiler \
       libnl-route-3-dev \
+ && curl -fsSL "https://github.com/JetBrains/kotlin/releases/download/v${KOTLIN_VERSION}/kotlin-compiler-${KOTLIN_VERSION}.zip" \
+      -o /tmp/kotlin.zip \
+ && unzip -q /tmp/kotlin.zip -d /opt \
+ && ln -sf /opt/kotlinc/bin/kotlinc /usr/local/bin/kotlinc \
+ && ln -sf /opt/kotlinc/bin/kotlin /usr/local/bin/kotlin \
+ && rm -f /tmp/kotlin.zip \
+ && apt-get purge -y curl unzip || true \
  && rm -rf /var/lib/apt/lists/*
 
 # nsjail：编译失败不阻断镜像（run.sh 会自动降级为 timeout）
