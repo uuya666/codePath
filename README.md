@@ -4,7 +4,7 @@
 
 `Vue 3` · `TypeScript` · `Java 17` · `Spring Boot 3` · `MySQL` · `Redis` · `Elasticsearch` · `RocketMQ` · `Docker`
 
-**项目阶段：v0.1 MVP 可运行骨架。** 已按本文仓库结构落地学习站 / 判题（本地模拟） / 错题本 / AI 面试（模板降级）闭环；生产沙箱、RocketMQ、ES、真实模型 Provider 仍按后续切片接入。
+**项目阶段：v0.1+ 可演示闭环。** 已落地学习站 / 判题（默认 `auto`：有 Docker 镜像用沙箱，否则 mock）/ 错题本 / 项目集训营 / AI 面试（模板降级）/ 简历·JD / 社区与成长。生产形态的 RocketMQ Worker、Elasticsearch、真实模型 Provider、MinIO 已实现，开发默认多为降级开关，见 `docs/ops-stack.md`。
 
 ### 本地启动（开发）
 
@@ -25,7 +25,7 @@
 地址：用户端 http://localhost:5173/ · 运营后台 http://localhost:5174/ · OpenAPI http://localhost:8080/swagger-ui.html  
 MVP 默认决策见 `docs/mvp-defaults.yaml`。
 
-**资料说明：** 本文档中的产品能力均属于规划，不代表已经实现。学习站布局来自用户于 2026-11-26 提供的参考截图；学习站覆盖前端、后端、面试宝典、接口、中间件、运维和测试，来自用户于同日提出的明确要求（其中「面试宝典」于 2026-11-27 由原「面试经验」更名，并明确包含面试题与面试经验）；未在截图、用户要求或原 README 中出现的功能，均标记为设计决策。外部技术事实、具体课程、版本号和链接在使用前必须核验并记录来源。来源范围与内容约束见[第十节](#十资料来源与内容约束)。
+**资料说明：** 产品目标与验收条件见本文；**实现进度以仓库代码与 [`docs/CONTEXT.md`](docs/CONTEXT.md) 为准**，开篇「规划」表述不再覆盖已落地模块。学习站布局来自用户于 2026-11-26 提供的参考截图；七类内容域要求同日确认（「面试宝典」于 2026-11-27 更名）。未在截图、用户要求或原 README 中出现的交互，标记为设计决策。外部技术事实、课程与链接须核验来源，见[第十节](#十资料来源与内容约束)。
 
 ## 目录
 
@@ -136,9 +136,9 @@ CodePath 的目标是把这些环节连接成一条可执行的学习路径：
 | 模块 | 首版能力 | 后续能力 |
 | --- | --- | --- |
 | 学习站 | 七类内容域、分类筛选、课程目录、章节正文、代码示例、上一篇/下一篇、学习进度、基础全文检索 | 语义检索、阅读笔记、目录内 AI 问答、个性化学习计划 |
-| 在线判题 | 代码编辑、提交、异步判题、逐用例结果、错题沉淀 | 比赛、题库导入、更多语言、资源池调度 |
-| AI 面试 | 出题、追问、rubric 评分、报告、薄弱点回链 | 简历/JD 匹配、多面试官角色、语音面试 |
-| 用户成长 | 训练记录、错题本、能力维度与进展 | 打卡、成长值、排行榜、社区 |
+| 在线判题 | 代码编辑、提交、异步判题、逐用例结果、错题沉淀、题库 JSON 导入、Java/C++/Python/JavaScript/Go/Rust/C#(Mono)；沙箱 CPU/pids/tmpfs/编译超时可配；RocketMQ Worker 可水平扩展（`dev-judge-stack.ps1`） | Kotlin 等更多语言、跨节点精细资源池调度面板 |
+| AI 面试 | 出题、追问、rubric 评分、报告、薄弱点回链；简历/JD 解析与匹配（可模板降级） | 多面试官角色、语音面试（LiveKit 暂缓） |
+| 用户成长 | 训练记录、错题本、能力维度与进展、打卡与成长值、轻量社区 | 复杂活动运营与重度社区 |
 | 运营后台 | 内容域、课程、章节、正文、题目、测试用例和基础审核 | 活动配置、完整数据看板、质量运营体系 |
 
 题库、知识点和面经等内容必须记录来源、版权信息、适用岗位和审核状态。没有来源或授权不明确的内容不得进入正式题库。
@@ -284,7 +284,7 @@ AI 面试不是自由聊天，而是一个受控的训练流程：
 | 区域 | 技术选择 | 关键作用 |
 | --- | --- | --- |
 | 前端 | Vue 3、TypeScript、Vite、Pinia、Vue Router | 用户端与运营后台；Monaco Editor 提供代码编辑，ECharts 展示报告 |
-| 后端 | Java 17、Spring Boot 3、MyBatis-Plus | 领域逻辑、接口、鉴权与异步任务编排 |
+| 后端 | Java 17、Spring Boot 3、MyBatis-Plus + JdbcTemplate | 领域逻辑、接口、鉴权与异步任务编排（内容等复杂查询多用 JdbcTemplate） |
 | 数据 | MySQL 8、Redis 7 | 业务主库、缓存、分布式锁、限流和短期任务状态 |
 | 检索 | Elasticsearch 8 | 关键词与向量混合检索，服务站内搜索和 RAG |
 | 异步通信 | RocketMQ | 判题削峰、AI 异步任务、重试与死信处理 |
@@ -621,3 +621,9 @@ codepath/
 | 2026-12-01 | 接口与前端四门课串成一条线展开为完整课程（Flyway V75–V80）：HTTP 与 REST 基础、接口鉴权与联调、SSE 流式接口、前端页面基础，各 8 章 20 节（共 80 节 403 块）；原 8 节（`http-methods-status` / `rest-error-contract` / `bearer-token-basics` / `api-debug-checklist` / `sse-event-format` / `sse-reconnect` / `html-css-js-overview` / `spa-state-overview`）保留 id 与 slug，仅改挂章节；原 6 章改名为「HTTP 的请求与响应 / 调试与联调 / 鉴权的目标与边界 / SSE 协议 / 页面是怎么变成画面的 / 联调与上线」；新增四张图示（幂等矩阵、JWT 三段与四步校验、SSE 连接生命周期、浏览器渲染流水线）；V79 清掉早期遗留的两个空章节，四门 `summary` 统一成「8 章 20 节：……」格式 | 用户「可以，按这个顺序继续，四门串成一条线」 |
 | 2026-12-01 | README「七、界面与体验」新增「按键图标规范（IconPark）」：按键图形与键帽样式参照 IconPark 的线性轮廓（24 网格、圆角键帽、2px 圆头描边、单色 `currentColor`），只借轮廓语言、不引 npm 依赖/CDN/整套 SVG，落地走 `AppIcon.vue` 的 `IconName` + `PATHS`；键帽用 CSS 画（`--surface-soft` 底 + `--line` 细边 + 2px 下边模拟键程），字符禁用等宽字体与 emoji，符号按平台取；顺带把搜索按钮 `title` 里写死的 `⌘K` 改为按平台显示 `⌘K` / `Ctrl K` | 用户「添加readme文件规范按键图标参考iconpark」 |
 | 2026-12-01 | 课时页「目录内问答」图标由机器人头像换成 IconPark `two-triangles`（两个交叠三角形，视觉上呈六角星）：路径按 48 网格坐标 × 0.5 落到 `AppIcon.vue` 的 24 网格，沿用 `currentColor` 与 1.8 描边、尺寸仍是 16px（与左侧笔记本按钮等高），`robot` 图标从 `IconName` 与 `PATHS` 移除；问答弹窗标题「目录内问答」前同步加 17px 同款图标（阅读笔记弹窗对应加 `notebook`），标题 h2 改 flex 居中对齐、图标取 `--muted` 辅助色 | 用户「ai图标改为 `<two-triangles theme="outline" size="24" fill="#333"/>`」「ai对话窗口的图标也改为这个」，按项目「不引图标依赖、颜色取令牌」的既有规范落地 |
+| 2026-12-01 | 判题语言新增 JavaScript（Node）；同步 README 进度表述与 `docs/ops-stack.md`（沙箱 / RocketMQ / ES / LLM 运维开关） | 对照 README 未完成项继续落地 |
+| 2026-12-01 | 判题语言新增 Go；新增 `scripts/dev-judge-stack.ps1`；JS/Go 练习插件标为可运行 | 继续补齐「更多语言」与 Worker 运维 |
+| 2026-12-01 | 判题语言新增 Rust；沙箱资源配额可配（CPU/pids/tmpfs/编译与运行超时缓冲） | 继续「更多语言」与资源限制 |
+| 2026-12-01 | 判题语言新增 C#（Mono）；抽出 `JudgeLanguages` 统一白名单与 `/meta/languages` | 继续「更多语言」 |
+| 2026-12-01 | 删除比赛功能：移除前后端比赛代码与运营入口，Flyway V37 删表；README / CONTEXT / ops-stack 同步去掉比赛描述 | 用户于同日明确要求 |
+| 2026-12-02 | 合并 `origin/backed` 到 `feat/frontend`：9 处冲突（README / AppIcon / HomeView / PracticeView / ProblemView / LessonView / ResumeJdView / tsconfig.tsbuildinfo / CONTEXT）。`AppIcon` 取并集（`notebook` + `two-triangles` + `star6` + `robot`）；`LessonView` 以本分支为准（保留笔记/问答双面板与 star6 图标），补回上游的「返回集训营」面包屑与 `fromCamp` 计算属性；`HomeView` 手工合并（本分支的课程错误/空态 + 上游的「项目集训营」区块、`CampBrief`/`campStrip`）；`ResumeJdView` 保留上游「AI 简历工坊」并沿用本分支 `panel--solid` 与 `#resume-form` / `#jd-form` 锚点；README 变更记录取并集。上游 V34~V37 与本分支内容迁移撞号，顺延为 V81~V84（`project_camp` / `camp_ai_owner` / `restore_contest` / `drop_contest_again`），本地库已应用到 v84；`vue-tsc --noEmit`、`vite build`、`mvn package` 均通过 | 分支收敛，用户要求继续合并 |

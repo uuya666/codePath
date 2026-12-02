@@ -28,6 +28,29 @@ if [[ "$MODE" == "compile" ]]; then
       python3 -m py_compile Main.py 2>compile.err
       ec=$?
       ;;
+    javascript|js)
+      # Node 语法检查；无独立编译产物
+      node --check Main.js 2>compile.err
+      ec=$?
+      ;;
+    go|golang)
+      # 只读 rootfs：缓存落到 /tmp；单文件用 GOPATH 模式避免拉模块
+      export GOCACHE=/tmp/gocache GOPATH=/tmp/gopath GO111MODULE=off
+      mkdir -p "$GOCACHE" "$GOPATH"
+      go build -o Main Main.go 2>compile.err
+      ec=$?
+      ;;
+    rust)
+      export CARGO_HOME=/tmp/cargo TMPDIR=/tmp
+      mkdir -p "$CARGO_HOME"
+      rustc -O Main.rs -o Main 2>compile.err
+      ec=$?
+      ;;
+    csharp|cs)
+      # Mono：单文件编译为 Main.exe（语言 id 统一 csharp）
+      mcs -optimize+ -out:Main.exe Main.cs 2>compile.err
+      ec=$?
+      ;;
     *)
       echo "unsupported language" >compile.err
       exit 2
@@ -101,6 +124,22 @@ case "$LANG" in
     ;;
   python)
     run_cmd python3 Main.py
+    ec=$?
+    ;;
+  javascript|js)
+    run_cmd node Main.js
+    ec=$?
+    ;;
+  go|golang)
+    run_cmd ./Main
+    ec=$?
+    ;;
+  rust)
+    run_cmd ./Main
+    ec=$?
+    ;;
+  csharp|cs)
+    run_cmd mono Main.exe
     ec=$?
     ;;
   *)

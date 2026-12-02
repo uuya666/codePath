@@ -2,7 +2,6 @@
   <div class="page page--narrow">
     <header class="page-head">
       <div>
-        <span class="eyebrow"><i class="pip" aria-hidden="true" />AI · 模拟面试</span>
         <h1>AI 模拟面试</h1>
         <p class="sub">受控流程：出题 → 追问（SSE）→ 结构化报告（模板降级会明确标注）</p>
       </div>
@@ -28,7 +27,13 @@
       <div class="fields">
         <label class="field">
           <span>岗位方向</span>
-          <input class="input" v-model="form.targetRole" placeholder="如：Java 后端" :disabled="starting" />
+          <input
+            ref="roleInput"
+            class="input"
+            v-model="form.targetRole"
+            placeholder="如：Java 后端"
+            :disabled="starting"
+          />
         </label>
         <label class="field">
           <span>难度</span>
@@ -63,7 +68,11 @@
         </button>
       </div>
       <p v-if="historyLoading" class="empty">加载历史…</p>
-      <p v-else-if="!history.length" class="empty">暂无历史，开始第一场面试。</p>
+      <p v-else-if="!history.length" class="empty">
+        暂无历史。填上方表单开第一场，或先去
+        <RouterLink to="/practice">练习沙箱</RouterLink>
+        热身。
+      </p>
       <div v-else class="hist-list">
         <div
           v-for="h in history"
@@ -328,6 +337,7 @@ async function prefillFromProfile() {
 }
 
 const session = ref<any>(null)
+const roleInput = ref<HTMLInputElement | null>(null)
 const answer = ref('')
 const starting = ref(false)
 const sending = ref(false)
@@ -877,6 +887,9 @@ onMounted(async () => {
   const sid = typeof raw === 'string' ? Number(raw) : NaN
   if (auth.token && Number.isFinite(sid) && sid > 0) {
     await openSession(sid)
+  } else {
+    await nextTick()
+    roleInput.value?.focus()
   }
 })
 onUnmounted(() => {

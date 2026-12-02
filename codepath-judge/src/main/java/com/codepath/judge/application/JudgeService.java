@@ -13,6 +13,7 @@ import com.codepath.judge.domain.Submission;
 import com.codepath.judge.infrastructure.JudgeResultMapper;
 import com.codepath.judge.infrastructure.ProblemMapper;
 import com.codepath.judge.infrastructure.SubmissionMapper;
+import com.codepath.judge.sandbox.JudgeLanguages;
 import com.codepath.judge.sandbox.SandboxExecutor;
 import com.codepath.judge.sandbox.SandboxJob;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -31,7 +32,6 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -41,8 +41,6 @@ import java.util.concurrent.ConcurrentHashMap;
 @Service
 @RequiredArgsConstructor
 public class JudgeService {
-
-    private static final Set<String> SUPPORTED = Set.of("java", "cpp", "python");
 
     private final ProblemMapper problemMapper;
     private final SubmissionMapper submissionMapper;
@@ -221,9 +219,10 @@ public class JudgeService {
         if (userId == null) {
             throw new BizException(ErrorCode.UNAUTHORIZED);
         }
-        String lang = req.getLanguage().toLowerCase(Locale.ROOT);
-        if (!SUPPORTED.contains(lang)) {
-            throw new BizException(ErrorCode.BAD_REQUEST, "不支持的语言，首版仅支持 java/cpp/python");
+        String lang = JudgeLanguages.normalize(req.getLanguage());
+        if (!JudgeLanguages.isSupported(lang)) {
+            throw new BizException(ErrorCode.BAD_REQUEST,
+                    "不支持的语言，支持 " + String.join("/", JudgeLanguages.SUPPORTED));
         }
         Problem p = problemMapper.selectById(req.getProblemId());
         if (p == null || !"PUBLISHED".equals(p.getStatus())) {
@@ -401,8 +400,8 @@ public class JudgeService {
 
     /** 练习沙箱：同步跑一段代码，返回 stdout（expectedOutput=null 表示不比对答案）。 */
     public JudgeDtos.PracticeRunResponse practiceRun(JudgeDtos.PracticeRunRequest req) {
-        String language = req.getLanguage() == null ? "" : req.getLanguage().trim().toLowerCase(Locale.ROOT);
-        if (!SUPPORTED.contains(language)) {
+        String language = JudgeLanguages.normalize(req.getLanguage());
+        if (!JudgeLanguages.isSupported(language)) {
             throw new BizException(ErrorCode.BAD_REQUEST, "不支持的语言: " + language);
         }
         String code = req.getCode() == null ? "" : req.getCode();

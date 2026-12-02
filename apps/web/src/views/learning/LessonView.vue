@@ -51,7 +51,15 @@
           <span class="crumb-sep" aria-hidden="true">/</span>
           <span class="crumb-cur">{{ lesson.courseTitle }}</span>
           <RouterLink
-            v-if="lesson.nextLessonSlug"
+            v-if="fromCamp"
+            class="crumb-next"
+            :to="`/camps/${fromCamp}`"
+          >
+            返回集训营
+            <AppIcon name="arrow-left" :size="14" />
+          </RouterLink>
+          <RouterLink
+            v-else-if="lesson.nextLessonSlug"
             class="crumb-next"
             :to="`/learn/${courseSlug}/${lesson.nextLessonSlug}`"
           >
@@ -584,6 +592,12 @@ const noteBusy = ref(false)
 const noteError = ref('')
 
 const courseSlug = computed(() => String(route.params.courseSlug))
+/* 从集训营进入时带 fromCamp，面包屑给一条「返回集训营」的退路 */
+const fromCamp = computed(() =>
+  typeof route.query.fromCamp === 'string' && route.query.fromCamp.trim()
+    ? route.query.fromCamp.trim()
+    : '',
+)
 const lessonSlug = computed(() => String(route.params.lessonSlug))
 
 const nextLessonTitle = computed(() => {
