@@ -28,7 +28,7 @@
       <header class="page-head">
         <div>
           <h1>{{ categoryLabel }}</h1>
-          <p class="sub">共 <b>{{ visibleCourses.length }}</b> 门{{ filterHint }} · 每门按章节拆好，带代码示例与关联题目</p>
+          <p class="sub">共 <b>{{ visibleCourses.length }}</b> 门{{ filterHint }}</p>
         </div>
         <div class="page-actions">
           <button class="btn ghost drawer-toggle" type="button" @click="drawerOpen = !drawerOpen">目录</button>

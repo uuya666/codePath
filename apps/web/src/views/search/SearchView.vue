@@ -3,7 +3,6 @@
     <header class="page-head">
       <div>
         <h1>站内搜索</h1>
-        <p class="sub">搜索课程、章节与题目 · 支持关键词，启用 ES 时叠加语义召回</p>
       </div>
     </header>
 

@@ -259,19 +259,21 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+/* 窗口档玻璃（与设置弹窗、课时页浮窗同一族）：浅色下 --glass-window-bg 就是 --panel、
+   --glass-blur-window 是 none，所以可以无条件写；深色才真的磨砂。 */
 .fw {
   position: fixed;
   z-index: 210;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--line);
+  border: 1px solid var(--glass-hairline);
   border-radius: 16px;
-  background: var(--panel);
+  background: var(--glass-window-bg);
+  -webkit-backdrop-filter: var(--glass-blur-window);
+  backdrop-filter: var(--glass-blur-window);
   color: var(--ink);
-  box-shadow:
-    var(--shadow-lg),
-    0 28px 64px -36px rgba(10, 12, 20, 0.5);
+  box-shadow: var(--glass-elev-3);
   outline: none;
   touch-action: none;
 }
@@ -292,8 +294,7 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   gap: 12px;
   padding: 10px 10px 10px 16px;
-  border-bottom: 1px solid var(--line);
-  background: var(--panel);
+  border-bottom: 1px solid var(--glass-hairline);
   cursor: grab;
   user-select: none;
 }
@@ -367,8 +368,9 @@ onBeforeUnmount(() => {
   gap: 10px;
   flex-wrap: wrap;
   padding: 12px 18px;
-  border-top: 1px solid var(--line);
-  background: var(--panel);
+  border-top: 1px solid var(--glass-hairline);
+  /* 不铺实底：实底会把窗口玻璃从底部整块挡住 */
+  background: transparent;
 }
 
 .fw-edge {
@@ -412,6 +414,25 @@ onBeforeUnmount(() => {
 .fw-leave-to {
   opacity: 0;
   transform: translateY(8px) scale(0.985);
+}
+
+/* 深色：窗口内部不再铺实底，正文与底栏都直接压在玻璃上（详见 LessonView 的同类注释） */
+/* 深色：与课时页「阅读笔记 / 目录问答」完全同一档玻璃 —— 掺 5% 白把底色抬半档，
+   α 再乘 0.74（叠乘而不是写死，设置里的「窗口」滑块继续线性生效）。
+   窗口内部不再铺实底，正文与底栏都直接压在玻璃上（详见 LessonView 的同类注释）。 */
+html[data-theme="dark"] .fw {
+  background-color: color-mix(in srgb, #fff 5%, color-mix(in srgb, var(--glass-window-bg) 74%, transparent));
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 42%);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+/* 降级优先于透明：令牌层已回落实底，别被上面那条 color-mix 又稀释一遍 */
+@media (prefers-reduced-transparency: reduce) {
+  html[data-theme="dark"] .fw {
+    background-color: var(--surface-muted);
+    background-image: none;
+    border-color: var(--line);
+  }
 }
 
 /* 窄屏：窗口铺满可用宽度，禁掉缩放手柄（触屏上不好点） */

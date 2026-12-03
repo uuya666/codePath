@@ -5,7 +5,6 @@
     <header class="page-head">
       <div>
         <h1>训练反馈</h1>
-        <p class="sub">汇总判题错题与面试薄弱点，给出下一轮训练入口</p>
       </div>
       <div class="page-actions">
         <RouterLink class="btn ghost" to="/camps">项目集训营</RouterLink>

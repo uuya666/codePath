@@ -3,7 +3,6 @@
     <header class="page-head">
       <div>
         <h1>社区</h1>
-        <p class="sub">分享学习笔记与刷题心得，可按内容域筛选</p>
       </div>
       <div class="page-actions">
         <span class="tag">{{ visiblePosts.length }} 篇帖子</span>

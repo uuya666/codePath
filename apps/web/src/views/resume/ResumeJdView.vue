@@ -2,15 +2,14 @@
   <div class="page page--narrow">
     <header class="page-head">
       <div>
-        <h1>简历 / JD</h1>
-        <p class="sub">AI 生成、优化与包装；支持 TXT / MD / HTML 导入导出（HTML 对齐 A4 程序员模板）</p>
+        <h1>简历 / 岗位描述</h1>
       </div>
       <div class="page-actions">
         <button class="btn" type="button" @click="openCraft()">
           <AppIcon name="two-triangles" :size="15" />
           AI 简历工坊
         </button>
-        <a class="btn ghost" href="/templates/resume-a4.html" target="_blank" rel="noopener">A4 模板</a>
+        <a class="btn ghost" href="/templates/resume-blue.html" target="_blank" rel="noopener">简历模板</a>
         <label class="btn ghost file-btn" :aria-disabled="!auth.token || busy">
           导入简历
           <input
@@ -28,7 +27,7 @@
     <div v-if="!auth.token" class="notice notice--warn">
       请先
       <RouterLink :to="{ path: '/login', query: { redirect: '/resume' } }">登录</RouterLink>
-      后管理简历与 JD
+      后管理简历与岗位描述
     </div>
     <div v-if="error" class="notice notice--err">
       <div class="row">
@@ -37,7 +36,7 @@
       </div>
     </div>
     <p v-if="ok" class="notice notice--ok">{{ ok }}</p>
-    <p v-if="loading && auth.token" class="empty">简历与 JD 加载中…</p>
+    <p v-if="loading && auth.token" class="empty">简历与岗位描述加载中…</p>
 
     <FloatWindow
       v-if="auth.token && !loading"
@@ -97,8 +96,8 @@
           <AppSelect v-model="gen.tone" :options="toneOptions" aria-label="语气风格" />
         </label>
         <label class="field">
-          <span>对齐 JD（可选）</span>
-          <AppSelect v-model="gen.jdId" :options="jdSelectOptions" aria-label="对齐 JD" />
+          <span>对齐岗位描述（可选）</span>
+          <AppSelect v-model="gen.jdId" :options="jdSelectOptions" aria-label="对齐岗位描述" />
         </label>
         <label class="field wide">
           <span>技能关键词</span>
@@ -129,8 +128,8 @@
           <AppSelect v-model="opt.focus" :options="focusOptions" aria-label="优化侧重" />
         </label>
         <label class="field wide">
-          <span>对齐 JD（可选）</span>
-          <AppSelect v-model="opt.jdId" :options="jdSelectOptions" aria-label="对齐 JD" />
+          <span>对齐岗位描述（可选）</span>
+          <AppSelect v-model="opt.jdId" :options="jdSelectOptions" aria-label="对齐岗位描述" />
         </label>
         <p class="muted tip">也可不选列表项，直接优化页面上的简历正文。</p>
         <div class="craft-foot">
@@ -350,9 +349,10 @@
           >改为新建</button>
           <button class="btn ghost" type="button" :disabled="busy || !resumeBody.trim()" @click="runCheck">简历体检</button>
           <button class="btn ghost" type="button" :disabled="busy || !resumeBody.trim()" @click="previewEditorA4">A4 预览</button>
-          <button class="btn ghost" type="button" :disabled="busy || !resumeBody.trim()" @click="exportEditor('txt')">导出 TXT</button>
+          <button class="btn ghost" type="button" :disabled="busy || !resumeBody.trim()" @click="exportEditor('word')">导出 Word</button>
           <button class="btn ghost" type="button" :disabled="busy || !resumeBody.trim()" @click="exportEditor('md')">导出 MD</button>
           <button class="btn ghost" type="button" :disabled="busy || !resumeBody.trim()" @click="exportEditor('html')">导出 HTML</button>
+          <button class="btn ghost" type="button" :disabled="busy || !resumeBody.trim()" @click="exportEditor('pdf')">导出 PDF</button>
         </div>
 
         <div class="items">
@@ -370,7 +370,8 @@
               <button class="btn ghost sm" type="button" :disabled="busy || craftBusy" @click="loadResumeToEditor(r.id)">载入编辑</button>
               <button class="btn ghost sm" type="button" :disabled="busy || exportBusy" @click="exportSaved(r, 'preview')">A4 预览</button>
               <button class="btn ghost sm" type="button" :disabled="busy || exportBusy" @click="exportSaved(r, 'html')">导出 HTML</button>
-              <button class="btn ghost sm" type="button" :disabled="busy || exportBusy" @click="exportSaved(r, 'txt')">导出 TXT</button>
+              <button class="btn ghost sm" type="button" :disabled="busy || exportBusy" @click="exportSaved(r, 'word')">导出 Word</button>
+              <button class="btn ghost sm" type="button" :disabled="busy || exportBusy" @click="exportSaved(r, 'pdf')">导出 PDF</button>
               <button class="btn ghost sm" type="button" :disabled="busy || craftBusy" @click="parseResume(r.id)">AI 解析</button>
               <button class="btn ghost sm" type="button" :disabled="busy || craftBusy" @click="quickOptimize(r.id)">优化</button>
               <button class="btn ghost sm" type="button" :disabled="busy || craftBusy" @click="quickPolish(r.id)">包装</button>
@@ -389,7 +390,7 @@
 
       <section id="jd-form" class="panel col">
         <div class="section-head">
-          <h2>JD</h2>
+          <h2>岗位描述</h2>
           <span class="tag plain">{{ jds.length }} 条</span>
         </div>
         <div class="fields">
@@ -404,12 +405,12 @@
           </label>
           <label class="field">
             <span>正文</span>
-            <textarea class="textarea" v-model="jdBody" rows="8" placeholder="粘贴 JD 正文" />
+            <textarea class="textarea" v-model="jdBody" rows="8" placeholder="粘贴岗位描述正文" />
           </label>
         </div>
         <div class="resume-actions">
           <button class="btn" :disabled="busy" @click="saveJd">
-            {{ editingJdId ? '更新 JD' : '保存 JD' }}
+            {{ editingJdId ? '更新岗位描述' : '保存岗位描述' }}
           </button>
           <button
             v-if="editingJdId"
@@ -436,7 +437,7 @@
             </div>
           </div>
           <p v-if="!jds.length" class="empty">
-            还没有 JD。
+            还没有岗位描述。
             <button class="linkish" type="button" @click="focusForm('jd')">在上方粘贴保存</button>
           </p>
         </div>
@@ -446,7 +447,7 @@
     <section v-if="auth.token && !loading" class="block panel match">
       <div class="section-head">
         <h2>匹配分析</h2>
-        <span class="tag plain mono">简历 #{{ selectedResume || '-' }} × JD #{{ selectedJd || '-' }}</span>
+        <span class="tag plain mono">简历 #{{ selectedResume || '-' }} × 岗位描述 #{{ selectedJd || '-' }}</span>
       </div>
       <div class="match-foot">
         <button class="btn ghost" type="button" :disabled="!selectedResume || !selectedJd || busy" @click="runMatch(false)">关键词匹配</button>
@@ -527,7 +528,8 @@ import {
   extractResumeBasics,
   exportResumeHtml,
   exportResumeMd,
-  exportResumeTxt,
+  exportResumePdf,
+  exportResumeWord,
   importResumeFile,
   openResumePreview,
   type ResumeStructuredBasics,
@@ -710,7 +712,7 @@ const resumeSelectOptions = computed(() => [
 ])
 
 const jdSelectOptions = computed(() => [
-  { value: '', label: '不对齐 JD' },
+  { value: '', label: '不对齐岗位描述' },
   ...jds.value.map((j) => ({ value: j.id, label: `#${j.id} ${j.title}` })),
 ])
 
@@ -830,7 +832,9 @@ async function saveResume() {
   }
 }
 
-function exportEditor(fmt: 'txt' | 'md' | 'html') {
+type ExportFormat = 'word' | 'md' | 'html' | 'pdf'
+
+function exportEditor(fmt: ExportFormat) {
   const title = resumeTitle.value.trim() || '未命名简历'
   const content = resumeBody.value.trim()
   if (!content) {
@@ -838,16 +842,34 @@ function exportEditor(fmt: 'txt' | 'md' | 'html') {
     return
   }
   try {
-    if (fmt === 'txt') exportResumeTxt({ title, content })
-    else if (fmt === 'md') exportResumeMd({ title, content })
-    else exportResumeHtml({ title, content })
-    flashOk(fmt === 'html' ? '已导出 HTML（可用浏览器打印为 PDF）' : `已导出 ${fmt.toUpperCase()}`)
+    exportPayload({ title, content }, fmt)
   } catch (e: any) {
     error.value = e?.message || '导出失败'
   }
 }
 
-async function exportSaved(r: { id: number; title?: string }, fmt: 'txt' | 'html' | 'preview') {
+/** 三种导出目标共用：Word / Markdown / HTML 直接下载，PDF 走浏览器打印引擎 */
+function exportPayload(payload: { title: string; content: string }, fmt: ExportFormat) {
+  if (fmt === 'word') {
+    exportResumeWord(payload)
+    flashOk('已导出 Word（.docx，可用 Word / WPS 打开继续编辑）')
+    return
+  }
+  if (fmt === 'md') {
+    exportResumeMd(payload)
+    flashOk('已导出 MD')
+    return
+  }
+  if (fmt === 'html') {
+    exportResumeHtml(payload)
+    flashOk('已导出 HTML')
+    return
+  }
+  exportResumePdf(payload)
+  flashOk('已打开打印视图，请在对话框中选择「另存为 PDF」')
+}
+
+async function exportSaved(r: { id: number; title?: string }, fmt: 'word' | 'html' | 'pdf' | 'preview') {
   exportBusy.value = true
   error.value = ''
   try {
@@ -858,12 +880,8 @@ async function exportSaved(r: { id: number; title?: string }, fmt: 'txt' | 'html
     if (fmt === 'preview') {
       openResumePreview({ title, content })
       flashOk('已打开 A4 预览')
-    } else if (fmt === 'html') {
-      exportResumeHtml({ title, content })
-      flashOk('已导出 HTML')
     } else {
-      exportResumeTxt({ title, content })
-      flashOk('已导出 TXT')
+      exportPayload({ title, content }, fmt)
     }
   } catch (e: any) {
     error.value = e?.message || (fmt === 'preview' ? '预览失败' : '导出失败')
@@ -913,19 +931,19 @@ async function saveJd() {
   busy.value = true
   error.value = ''
   try {
-    const title = jdTitle.value.trim() || '未命名 JD'
+    const title = jdTitle.value.trim() || '未命名岗位描述'
     const content = jdBody.value
     if (editingJdId.value) {
       await http.put(`/jds/${editingJdId.value}`, { title, content })
-      flashOk('JD 已更新')
+      flashOk('岗位描述已更新')
     } else {
       await http.post('/jds', { title, content })
-      flashOk('JD 已保存')
+      flashOk('岗位描述已保存')
       clearJdEditor()
     }
     await load()
   } catch (e: any) {
-    error.value = e?.message || '保存 JD 失败'
+    error.value = e?.message || '保存岗位描述失败'
   } finally {
     busy.value = false
   }
@@ -963,7 +981,7 @@ async function removeResume(id: number) {
 }
 
 async function removeJd(id: number) {
-  if (!window.confirm('确定删除这条 JD？')) return
+  if (!window.confirm('确定删除这条岗位描述？')) return
   try {
     await http.delete(`/jds/${id}`)
     if (selectedJd.value === id) selectedJd.value = null
@@ -972,7 +990,7 @@ async function removeJd(id: number) {
     if (Number(opt.jdId) === id) opt.jdId = ''
     await load()
   } catch (e: any) {
-    error.value = e?.message || '删除 JD 失败'
+    error.value = e?.message || '删除岗位描述失败'
   }
 }
 

@@ -5,7 +5,6 @@
     <header class="page-head">
       <div>
         <h1>题库</h1>
-        <p class="sub">已发布题目 · 提交后可看判题状态与错题回流</p>
       </div>
       <div class="page-actions">
         <input

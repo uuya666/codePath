@@ -83,7 +83,7 @@
       <RouterLink to="/path">学习路线</RouterLink>
       <RouterLink to="/plan">学习计划</RouterLink>
       <RouterLink to="/community">社区</RouterLink>
-      <RouterLink to="/resume">简历/JD</RouterLink>
+      <RouterLink to="/resume">简历/岗位描述</RouterLink>
     </nav>
 
     <main>

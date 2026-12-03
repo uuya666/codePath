@@ -182,17 +182,62 @@
             <section
               v-if="notesOpen"
               class="cp-window notes-window"
+              :class="{ 'is-dragging': notesWin.dragging, 'is-resizing': notesWin.resizing }"
+              :style="notesWin.style"
               role="dialog"
               aria-modal="false"
               aria-label="阅读笔记"
               tabindex="-1"
             >
-              <header class="cp-window__head">
+              <header class="cp-window__head" @pointerdown="notesWin.startDrag">
                 <div class="cp-window__title">
                   <AppIcon name="notebook" :size="14" />
                   阅读笔记
                 </div>
-                <div class="cp-window__actions">
+                <div class="cp-window__actions" @pointerdown.stop>
+                  <div v-if="notes.length" ref="exportWrap" class="notes-export" @focusout="onExportFocusOut">
+                    <button
+                      ref="exportBtn"
+                      class="cp-win-btn"
+                      type="button"
+                      aria-haspopup="menu"
+                      :aria-expanded="exportOpen"
+                      aria-label="导出笔记"
+                      title="导出笔记"
+                      @click="toggleExport"
+                    >
+                      <AppIcon name="download" :size="16" />
+                    </button>
+                    <Transition name="cp-pop">
+                      <div
+                        v-if="exportOpen"
+                        class="notes-export__menu"
+                        role="menu"
+                        aria-label="导出格式"
+                        @keydown="onMenuKeydown"
+                      >
+                        <button
+                          ref="exportFirst"
+                          class="notes-export__item"
+                          type="button"
+                          role="menuitem"
+                          @click="exportNotes('md')"
+                        >
+                          <span class="notes-export__label">Markdown</span>
+                          <span class="notes-export__ext">.md</span>
+                        </button>
+                        <button
+                          class="notes-export__item"
+                          type="button"
+                          role="menuitem"
+                          @click="exportNotes('txt')"
+                        >
+                          <span class="notes-export__label">纯文本</span>
+                          <span class="notes-export__ext">.txt</span>
+                        </button>
+                      </div>
+                    </Transition>
+                  </div>
                   <button class="cp-win-btn" type="button" aria-label="关闭窗口" title="关闭" @click="closeNotes">
                     <AppIcon name="close" :size="15" />
                   </button>
@@ -249,6 +294,17 @@
                   </div>
                 </div>
               </footer>
+
+              <span class="sr-only" role="status">{{ exportAnnounce }}</span>
+
+              <div
+                v-for="edge in notesWin.edges"
+                :key="edge"
+                class="cp-edge"
+                :class="`cp-edge--${edge}`"
+                aria-hidden="true"
+                @pointerdown="notesWin.startResize(edge, $event)"
+              />
             </section>
           </Transition>
         </Teleport>
@@ -258,14 +314,14 @@
             <section
               v-if="askOpen"
               class="cp-window"
-              :class="{ 'is-dragging': panelDragging, 'is-resizing': panelResizing }"
-              :style="panelStyle"
+              :class="{ 'is-dragging': askWin.dragging, 'is-resizing': askWin.resizing }"
+              :style="askWin.style"
               role="dialog"
               aria-modal="false"
               aria-label="目录内问答"
               tabindex="-1"
             >
-              <header class="cp-window__head" @pointerdown="onDragStart">
+              <header class="cp-window__head" @pointerdown="askWin.startDrag">
                 <div class="cp-window__title">
                   <AppIcon name="two-triangles" :size="14" />
                   目录问答
@@ -351,12 +407,12 @@
               </footer>
 
               <div
-                v-for="edge in panelEdges"
+                v-for="edge in askWin.edges"
                 :key="edge"
                 class="cp-edge"
                 :class="`cp-edge--${edge}`"
                 aria-hidden="true"
-                @pointerdown="onResizeStart(edge, $event)"
+                @pointerdown="askWin.startResize(edge, $event)"
               />
             </section>
           </Transition>
@@ -369,6 +425,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppIcon from '../../components/AppIcon.vue'
+import { useWindowGeo } from '../../composables/useWindowGeo'
 import { useRoute } from 'vue-router'
 import {
   askLesson,
@@ -384,6 +441,7 @@ import {
 } from '../../api/content'
 import { useAuthStore } from '../../stores/auth'
 import { diagramSvg } from '../../utils/lessonDiagrams'
+import { exportLessonNotes, type NotesExportFormat } from '../../utils/notesExport'
 import { useSettingsStore } from '../../stores/settings'
 
 const route = useRoute()
@@ -408,26 +466,30 @@ const newNote = ref('')
 const editingNoteId = ref<number | null>(null)
 const noteDraft = ref('')
 
-const PANEL_MIN_W = 340
-const PANEL_MIN_H = 280
-const PANEL_DEFAULT_W = 560
-const PANEL_DEFAULT_H = 620
-const PANEL_GEO_KEY = 'codepath.lesson.askwin.v1'
+/* 导出菜单：窗口头部一个小图标 + 两项格式，避免两个下载按钮挤在 420px 窗口里 */
+const exportOpen = ref(false)
+const exportWrap = ref<HTMLElement | null>(null)
+const exportBtn = ref<HTMLButtonElement | null>(null)
+const exportFirst = ref<HTMLButtonElement | null>(null)
+/** 下载是静默的，读屏用户拿不到任何反馈，这里用常驻的 role="status" 播报一次 */
+const exportAnnounce = ref('')
+let exportTimer: number | undefined
 
-const panelX = ref(0)
-const panelY = ref(0)
-const panelW = ref(PANEL_DEFAULT_W)
-const panelH = ref(PANEL_DEFAULT_H)
-const panelDragging = ref(false)
-const panelResizing = ref(false)
-const panelPlaced = ref(false)
-
-const panelStyle = computed(() => ({
-  left: `${panelX.value}px`,
-  top: `${panelY.value}px`,
-  width: `${panelW.value}px`,
-  height: `${panelH.value}px`,
-}))
+/** 目录问答与阅读笔记各一份几何状态，位置互不影响 */
+const askWin = useWindowGeo({
+  storageKey: 'codepath.lesson.askwin.v1',
+  width: 560,
+  height: 620,
+  minWidth: 340,
+  minHeight: 280,
+})
+const notesWin = useWindowGeo({
+  storageKey: 'codepath.lesson.noteswin.v1',
+  width: 420,
+  height: 560,
+  minWidth: 340,
+  minHeight: 300,
+})
 
 const modelLabel = computed(() => {
   if (settings.ai?.usable && settings.ai.model) return settings.ai.model
@@ -435,62 +497,10 @@ const modelLabel = computed(() => {
   return '模板降级'
 })
 
-function clampPanel() {
-  const maxW = Math.max(PANEL_MIN_W, window.innerWidth - 16)
-  const maxH = Math.max(PANEL_MIN_H, window.innerHeight - 16)
-  panelW.value = Math.min(Math.max(panelW.value, PANEL_MIN_W), maxW)
-  panelH.value = Math.min(Math.max(panelH.value, PANEL_MIN_H), maxH)
-  const w = panelW.value
-  const h = panelH.value
-  panelX.value = Math.min(Math.max(8, panelX.value), Math.max(8, window.innerWidth - w - 8))
-  panelY.value = Math.min(Math.max(8, panelY.value), Math.max(8, window.innerHeight - h - 8))
-}
-
-function loadPanelGeo() {
-  try {
-    const raw = localStorage.getItem(PANEL_GEO_KEY)
-    if (!raw) return false
-    const g = JSON.parse(raw)
-    if (!g || typeof g !== 'object') return false
-    if (![g.x, g.y, g.w, g.h].every((n: unknown) => typeof n === 'number' && Number.isFinite(n))) return false
-    panelX.value = g.x
-    panelY.value = g.y
-    panelW.value = g.w
-    panelH.value = g.h
-    return true
-  } catch {
-    return false
-  }
-}
-
-function savePanelGeo() {
-  try {
-    localStorage.setItem(
-      PANEL_GEO_KEY,
-      JSON.stringify({ x: panelX.value, y: panelY.value, w: panelW.value, h: panelH.value }),
-    )
-  } catch {
-    /* ignore */
-  }
-}
-
-function placePanelDefault() {
-  if (!loadPanelGeo()) {
-    const w = Math.min(PANEL_DEFAULT_W, window.innerWidth - 24)
-    const h = Math.min(PANEL_DEFAULT_H, window.innerHeight - 24)
-    panelW.value = w
-    panelH.value = h
-    panelX.value = Math.max(8, Math.round(window.innerWidth - w - 24))
-    panelY.value = Math.max(8, Math.round(window.innerHeight - h - 24))
-  }
-  panelPlaced.value = true
-  clampPanel()
-}
-
 function openAsk() {
   const wasClosed = !askOpen.value
   askOpen.value = true
-  if (wasClosed || !panelPlaced.value) placePanelDefault()
+  if (wasClosed || !askWin.placed) askWin.place()
   if (auth.token && !settings.ai) {
     void settings.loadAiModel().catch(() => undefined)
   }
@@ -516,8 +526,8 @@ function toggleAsk() {
 
 function closeAsk() {
   askOpen.value = false
-  panelDragging.value = false
-  panelResizing.value = false
+  askWin.dragging = false
+  askWin.resizing = false
 }
 
 async function loadNotes() {
@@ -543,14 +553,81 @@ function toggleNotes() {
     return
   }
   askOpen.value = false
+  const wasClosed = !notesOpen.value
   notesOpen.value = true
+  if (wasClosed || !notesWin.placed) notesWin.place()
   void loadNotes()
 }
 
 function closeNotes() {
   notesOpen.value = false
+  exportOpen.value = false
+  notesWin.dragging = false
+  notesWin.resizing = false
   editingNoteId.value = null
   noteDraft.value = ''
+}
+
+function toggleExport() {
+  if (exportOpen.value) {
+    closeExport()
+    return
+  }
+  exportOpen.value = true
+  void nextTick(() => exportFirst.value?.focus())
+}
+
+function closeExport(restoreFocus = false) {
+  if (!exportOpen.value) return
+  exportOpen.value = false
+  if (restoreFocus) exportBtn.value?.focus()
+}
+
+function exportNotes(format: NotesExportFormat) {
+  if (!lesson.value || !notes.value.length) {
+    closeExport()
+    return
+  }
+  exportLessonNotes(lesson.value, notes.value, format)
+  exportAnnounce.value = format === 'md' ? '已导出 Markdown 文件' : '已导出纯文本文件'
+  window.clearTimeout(exportTimer)
+  exportTimer = window.setTimeout(() => {
+    exportAnnounce.value = ''
+  }, 3000)
+  closeExport(true)
+}
+
+function onDocPointerdown(e: PointerEvent) {
+  if (!exportOpen.value) return
+  if (exportWrap.value && !exportWrap.value.contains(e.target as Node)) closeExport()
+}
+
+/** role="menu" 就要给键盘操作：↑↓ 循环、Home/End 跳首尾、Esc 退出 */
+function onMenuKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape') {
+    e.stopPropagation()
+    closeExport(true)
+    return
+  }
+  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return
+  const items = [...(exportWrap.value?.querySelectorAll<HTMLButtonElement>('.notes-export__item') ?? [])]
+  if (!items.length) return
+  e.preventDefault()
+  const current = items.indexOf(document.activeElement as HTMLButtonElement)
+  let next = current
+  if (e.key === 'ArrowDown') next = current < 0 ? 0 : (current + 1) % items.length
+  else if (e.key === 'ArrowUp') next = current <= 0 ? items.length - 1 : current - 1
+  else if (e.key === 'Home') next = 0
+  else next = items.length - 1
+  items[next]?.focus()
+}
+
+/** 焦点离开这个小组件（Tab 走掉、点别处）就收起菜单 */
+function onExportFocusOut(e: FocusEvent) {
+  if (!exportOpen.value) return
+  const next = e.relatedTarget as Node | null
+  if (next && exportWrap.value?.contains(next)) return
+  closeExport()
 }
 
 async function addNote() {
@@ -608,94 +685,6 @@ async function removeNote(id: number) {
   }
 }
 
-function onDragStart(e: PointerEvent) {
-  if (e.button !== 0) return
-  const target = e.target as HTMLElement | null
-  if (target?.closest('button, a, input, textarea')) return
-  e.preventDefault()
-  const startX = e.clientX
-  const startY = e.clientY
-  const originX = panelX.value
-  const originY = panelY.value
-  panelDragging.value = true
-  const onMove = (ev: PointerEvent) => {
-    panelX.value = originX + (ev.clientX - startX)
-    panelY.value = originY + (ev.clientY - startY)
-    clampPanel()
-  }
-  const onUp = () => {
-    panelDragging.value = false
-    savePanelGeo()
-    window.removeEventListener('pointermove', onMove)
-    window.removeEventListener('pointerup', onUp)
-  }
-  window.addEventListener('pointermove', onMove)
-  window.addEventListener('pointerup', onUp)
-}
-
-type PanelEdge = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw'
-const panelEdges: PanelEdge[] = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw']
-
-function onResizeStart(edge: PanelEdge, e: PointerEvent) {
-  if (e.button !== 0) return
-  e.preventDefault()
-  e.stopPropagation()
-  const startX = e.clientX
-  const startY = e.clientY
-  const originX = panelX.value
-  const originY = panelY.value
-  const originW = panelW.value
-  const originH = panelH.value
-  const moveX = edge.includes('e') || edge.includes('w')
-  const moveY = edge.includes('n') || edge.includes('s')
-  panelResizing.value = true
-  const onMove = (ev: PointerEvent) => {
-    const dx = ev.clientX - startX
-    const dy = ev.clientY - startY
-    let nextX = originX
-    let nextY = originY
-    let nextW = originW
-    let nextH = originH
-    if (moveX) {
-      if (edge.includes('e')) {
-        nextW = originW + dx
-      } else {
-        nextW = originW - dx
-        nextX = originX + dx
-      }
-    }
-    if (moveY) {
-      if (edge.includes('s')) {
-        nextH = originH + dy
-      } else {
-        nextH = originH - dy
-        nextY = originY + dy
-      }
-    }
-    if (nextW < PANEL_MIN_W) {
-      if (edge.includes('w')) nextX = originX + originW - PANEL_MIN_W
-      nextW = PANEL_MIN_W
-    }
-    if (nextH < PANEL_MIN_H) {
-      if (edge.includes('n')) nextY = originY + originH - PANEL_MIN_H
-      nextH = PANEL_MIN_H
-    }
-    panelX.value = nextX
-    panelY.value = nextY
-    panelW.value = nextW
-    panelH.value = nextH
-    clampPanel()
-  }
-  const onUp = () => {
-    panelResizing.value = false
-    savePanelGeo()
-    window.removeEventListener('pointermove', onMove)
-    window.removeEventListener('pointerup', onUp)
-  }
-  window.addEventListener('pointermove', onMove)
-  window.addEventListener('pointerup', onUp)
-}
-
 function onAskKeydown(e: KeyboardEvent) {
   if (e.key === 'Enter' && !e.shiftKey) {
     e.preventDefault()
@@ -705,25 +694,28 @@ function onAskKeydown(e: KeyboardEvent) {
 
 function onWindowKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape') {
-    if (askOpen.value) closeAsk()
+    if (exportOpen.value) closeExport()
+    else if (askOpen.value) closeAsk()
     else if (notesOpen.value) closeNotes()
   }
 }
 
 function onViewportResize() {
-  if (askOpen.value) {
-    clampPanel()
-    savePanelGeo()
-  }
+  // 视口变化时把两个浮窗都收回可视区域，免得拖出屏幕再也抓不回来
+  if (askOpen.value) askWin.clamp()
+  if (notesOpen.value) notesWin.clamp()
 }
 
 onMounted(() => {
   window.addEventListener('keydown', onWindowKeydown)
   window.addEventListener('resize', onViewportResize)
+  document.addEventListener('pointerdown', onDocPointerdown)
 })
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onWindowKeydown)
   window.removeEventListener('resize', onViewportResize)
+  document.removeEventListener('pointerdown', onDocPointerdown)
+  window.clearTimeout(exportTimer)
 })
 
 function isNotFoundError(e: any) {
@@ -869,6 +861,7 @@ async function reload() {
   lastAsked.value = ''
   askOpen.value = false
   notesOpen.value = false
+  exportOpen.value = false
   notes.value = []
   newNote.value = ''
   cancelNoteEdit()
@@ -1134,10 +1127,7 @@ watch(
 .related-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 
 .notes-window {
-  right: 24px;
-  bottom: 24px;
-  width: min(420px, calc(100vw - 32px));
-  height: min(560px, calc(100vh - 48px));
+  /* 位置与尺寸由 useWindowGeo 的行内样式给出，这里只保留层次 */
   z-index: 201;
 }
 .notes-body { gap: 10px; }
@@ -1162,6 +1152,65 @@ watch(
   line-height: 1.6;
   color: var(--ink2);
 }
+/* —— 笔记导出菜单：头部图标按钮 + 两项格式 —— */
+.notes-export {
+  position: relative;
+  display: inline-flex;
+}
+.notes-export__menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 6;
+  width: 178px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: var(--shadow-md);
+}
+.notes-export__item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink2);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.notes-export__item:hover,
+.notes-export__item:focus-visible {
+  outline: none;
+  background: var(--surface-chip);
+  color: var(--ink);
+}
+.notes-export__ext {
+  flex: none;
+  font-size: 11px;
+  color: var(--muted);
+}
+.cp-pop-enter-active,
+.cp-pop-leave-active {
+  transition: opacity 0.12s ease, transform 0.12s ease;
+}
+.cp-pop-enter-from,
+.cp-pop-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cp-pop-enter-active,
+  .cp-pop-leave-active {
+    transition: none;
+  }
+}
 .note-edit {
   width: 100%;
   resize: vertical;
@@ -1176,7 +1225,11 @@ watch(
 .note-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .notes-empty { margin: 12px 0; text-align: center; color: var(--muted); }
 
-/* 目录问答：可拖动浮动窗口 */
+/* 目录问答 / 阅读笔记：可拖动浮动窗口。
+   走「窗口档」玻璃令牌（与设置弹窗同一族）：浅色主题下 --glass-window-bg 就是 --panel、
+   --glass-blur-window 是 none，所以这套声明可以无条件写，浅色外观零变化；
+   深色主题才真的磨砂——背景只留 12% 透射，身后的星场与正文在 22px 模糊后只剩一层氛围。
+   窗口必须自带这道模糊：身后没有 scrim，仅靠半透明底色会把下面的标题读成窗口自己的内容。 */
 .cp-window {
   position: fixed;
   z-index: 200;
@@ -1184,13 +1237,13 @@ watch(
   flex-direction: column;
   overflow: hidden;
   min-width: 340px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--glass-hairline);
   border-radius: 16px;
-  background: var(--panel);
+  background: var(--glass-window-bg);
+  -webkit-backdrop-filter: var(--glass-blur-window);
+  backdrop-filter: var(--glass-blur-window);
   color: var(--ink);
-  box-shadow:
-    var(--shadow-lg),
-    0 28px 64px -36px rgba(10, 12, 20, 0.5);
+  box-shadow: var(--glass-elev-3);
   outline: none;
   touch-action: none;
 }
@@ -1205,7 +1258,7 @@ watch(
   justify-content: space-between;
   gap: 12px;
   padding: 10px 10px 10px 14px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--glass-hairline);
   cursor: grab;
   user-select: none;
 }
@@ -1291,6 +1344,7 @@ watch(
   padding: 18px 18px 12px;
   display: flex;
   flex-direction: column;
+  /* 浅色下比窗口略沉一档，让正文区与标题栏分层；深色要透明的（见文末覆盖） */
   background: color-mix(in srgb, var(--bg) 55%, var(--panel));
 }
 
@@ -1401,8 +1455,9 @@ watch(
 .cp-window__foot {
   flex: none;
   padding: 10px 12px 12px;
-  border-top: 1px solid var(--line);
-  background: var(--panel);
+  border-top: 1px solid var(--glass-hairline);
+  /* 不再铺 --panel：那层实底会把窗口玻璃从底部整块挡住 */
+  background: transparent;
 }
 .cp-composer {
   display: grid;
@@ -1410,7 +1465,7 @@ watch(
   padding: 12px 12px 10px;
   border-radius: 14px;
   background: var(--surface-soft);
-  border: 1px solid var(--line);
+  border: 1px solid var(--glass-hairline);
 }
 .cp-composer__input {
   width: 100%;
@@ -1521,17 +1576,61 @@ watch(
 .cp-panel-enter-from .cp-window,
 .cp-panel-leave-to .cp-window { transform: translateY(10px) scale(0.985); opacity: 0; }
 
+/* —— 深色：窗口内外都让玻璃透上来 ——
+   窗口本身已经是「半透明底色 + 22px 模糊」，内部再铺任何 --panel / --surface-* 实底，
+   都会把玻璃整块挡回去、退回成原来那块纯黑板子。所以这段的统一做法是：
+   内部一律透明或极薄白，只用一条 hairline 分层；内容卡片靠 3~5% 白拉开层级。 */
 html[data-theme="dark"] .cp-window {
-  background: var(--panel);
+  /* 底色抬半档 + 再透一档：
+     ① 窗口档原本跟页面几乎同亮度（0a0f18 vs 04060b），叠在近黑的阅读页上分不出边界，
+        掺 5% 白把它抬成一块"浮起来的石板"，细边才立得住；
+     ② 再取窗口档的 88% 作为 alpha（默认 0.88×0.88≈0.77），让背后的正文作为一层氛围透上来。
+        乘法而不是写死数值，是为了让设置里的「窗口」滑块继续线性生效（拖到 100% 就回到实底）。 */
+  background-color: color-mix(in srgb, #fff 5%, color-mix(in srgb, var(--glass-window-bg) 74%, transparent));
+  /* 顶部一道极淡的斜光，与 --glass-elev-3 的 inset 高光配合 */
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 42%);
+  border-color: rgba(255, 255, 255, 0.14);
 }
 html[data-theme="dark"] .cp-window__body {
-  background: color-mix(in srgb, var(--bg) 70%, var(--panel));
+  background: transparent;
+}
+html[data-theme="dark"] .cp-composer {
+  background: rgba(255, 255, 255, 0.045);
+  /* 输入区要能"凹"进去一点，否则贴在玻璃上像一段普通文字 */
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+html[data-theme="dark"] .note-item {
+  background: rgba(255, 255, 255, 0.035);
+  border-color: var(--glass-hairline);
+}
+html[data-theme="dark"] .note-edit {
+  background: rgba(255, 255, 255, 0.05);
+}
+html[data-theme="dark"] .cp-empty__icon {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: var(--glass-hairline);
 }
 html[data-theme="dark"] .cp-bubble--ai {
-  background: transparent;
-  backdrop-filter: blur(10px) saturate(1.15);
-  -webkit-backdrop-filter: blur(10px) saturate(1.15);
-  border-color: rgba(255, 255, 255, 0.11);
+  /* 原来这里是 transparent + 再套一层 10px 模糊：窗口自己已经模糊过一遍，
+     气泡再叠一层只是多开一层合成、还看不出区别，改成极薄白 + hairline */
+  background: rgba(255, 255, 255, 0.03);
+  border-color: var(--glass-hairline);
+}
+html[data-theme="dark"] .notes-export__menu {
+  /* 下拉要压住窗口里的任何内容，别跟着一起透 */
+  background: rgba(18, 24, 36, 0.94);
+  border-color: var(--glass-hairline);
+  box-shadow: var(--glass-elev-2);
+}
+
+/* 系统开启「降低透明度」时，上面那条 color-mix(… 74%, transparent) 会把令牌层的实底再次稀释，
+   所以这里必须把窗口拉回实底 —— 降级优先于透明（与 main.css 的令牌降级同一条约定）。 */
+@media (prefers-reduced-transparency: reduce) {
+  html[data-theme="dark"] .cp-window {
+    background-color: var(--surface-muted);
+    background-image: none;
+    border-color: var(--line);
+  }
 }
 
 .rel { padding: 12px 14px; }

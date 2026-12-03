@@ -11,6 +11,8 @@
   --ink: #0d1017;
   --ink2: #39404e;
   --muted: #6a7180;
+  /* 仅用于图标与占位符。浅色下 #8d94a3 只有 3.05:1，当正文色不过 AA——
+     任何需要被读的文字（含 11px 小字）一律走 --muted（4.84:1）。 */
   --faint: #8d94a3;
   --line: #e8eaf0;
   --line-soft: #f1f3f7;
@@ -177,10 +179,12 @@ html[data-theme="dark"] {
        浮层 .90 → 下拉与菜单，必须随时压住底下任何东西（与窗口同族，不再往下分第四档）。
      blur 里的 brightness 是刻意压低合成底亮度的：观感几乎不变，所有层级的对比度都松一档。
      唯一扛不住低 α 的是 --faint：#667085 在任何一档都到不了 4.5，所以它被抬到 #7a8395（见上）。 */
-  --glass-card-bg: rgba(11, 17, 27, 0.76);
-  --glass-card-bg-hover: color-mix(in srgb, #fff 3%, rgba(11, 17, 27, 0.76));
-  --glass-card-bg-active: color-mix(in srgb, #fff 5.5%, rgba(11, 17, 27, 0.76));
-  --glass-window-bg: rgba(10, 15, 24, 0.88);
+  /* α 不再写死：主题设置「玻璃透明度」两个滑块通过行内变量写入 --glass-card-alpha /
+     --glass-window-alpha（百分比 /100），这里只留默认回落值，未设置时与原视觉一致。 */
+  --glass-card-bg: rgba(11, 17, 27, var(--glass-card-alpha, 0.76));
+  --glass-card-bg-hover: color-mix(in srgb, #fff 3%, var(--glass-card-bg));
+  --glass-card-bg-active: color-mix(in srgb, #fff 5.5%, var(--glass-card-bg));
+  --glass-window-bg: rgba(10, 15, 24, var(--glass-window-alpha, 0.88));
   --glass-flyout-bg: rgba(9, 13, 21, 0.9);
   --glass-hairline: rgba(255, 255, 255, 0.11);
   --glass-hairline-hover: rgba(255, 255, 255, 0.2);
@@ -208,6 +212,43 @@ body {
   line-height: 1.6;
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
+}
+
+/* ============================================================
+   滚动条：全站统一「曲型」细条
+   ------------------------------------------------------------
+   浏览器默认滚动条是直角 + 15~17px 宽，压在深空面板和代码编辑器上像两根铁条。
+   这里收窄到 8px，滑块做成胶囊：border 1px 透明 + background-clip: padding-box，
+   让滑块与轨道之间留一条缝，8px 里只显 6px 更显纤细。
+   颜色从 --ink 派生，浅色近黑、深色近白，hover / active 逐级加深，不写死 rgba。
+   注意：不要给元素再写 scrollbar-width / scrollbar-color —— Chrome 里一旦设了这两个，
+   ::-webkit-scrollbar 那套圆角样式会被整体禁用，滑块又变回直角。Firefox 用 @supports 兜底。
+   ============================================================ */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--ink) 30%, transparent);
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--ink) 42%, transparent); }
+::-webkit-scrollbar-thumb:active { background-color: color-mix(in srgb, var(--ink) 56%, transparent); }
+::-webkit-scrollbar-corner { background: transparent; }
+/* Monaco 的滚动条是自绘 div（不是原生滚动条），圆角只能在 CSS 这一层补。
+   它默认给滑块套了 6px 透明边框做内缩——滚动条收到 8px 后，6px 边框会把滑块挤成一条线，
+   所以这里把边框收到 1px（8px 里露 6px），再给胶囊圆角。 */
+.monaco-scrollable-element > .scrollbar > .slider {
+  border-width: 1px !important;
+  border-radius: 999px !important;
+  background-clip: padding-box !important;
+}
+/* Firefox 没有 ::-webkit-scrollbar，退到细条 + 同色滑块（原生不支持圆角） */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--ink) 28%, transparent) transparent;
+  }
 }
 
 /* —— 深色主题 = 深空 + 星场 ——
@@ -344,9 +385,9 @@ html[data-theme="dark"] .hp .card:focus-visible {
    窗口被 .sp-backdrop 的 scrim 垫住、浮层贴在触发器旁，两者的方差已经被压过。
    hover / active 必须同步抬，否则会出现「悬停比静止更透」的反向反馈。 */
 html[data-theme="dark"][data-wallpaper="1"] {
-  --glass-card-bg: rgba(11, 17, 27, 0.84);
-  --glass-card-bg-hover: color-mix(in srgb, #fff 3%, rgba(11, 17, 27, 0.84));
-  --glass-card-bg-active: color-mix(in srgb, #fff 5.5%, rgba(11, 17, 27, 0.84));
+  --glass-card-bg: rgba(11, 17, 27, var(--glass-card-alpha-wall, 0.84));
+  --glass-card-bg-hover: color-mix(in srgb, #fff 3%, var(--glass-card-bg));
+  --glass-card-bg-active: color-mix(in srgb, #fff 5.5%, var(--glass-card-bg));
   --glass-ink2: #c3cad7;
 }
 
@@ -445,6 +486,12 @@ main { flex: 1; }
   letter-spacing: -0.025em;
 }
 .brand:hover { color: var(--ink); }
+/* 深色主题下站名固定纯白，不再跟随 --ink。
+   顶栏是 72% 半透明毛玻璃，背后是星空或壁纸，--ink(#eef1f8) 压上去会发灰；
+   个别浏览器在 backdrop-filter 层里解析 var() 颜色时还会退回初值，
+   结果就是深底上几乎看不见「CodePath」——这里直接给死值，绕开变量解析。 */
+html[data-theme="dark"] .brand,
+html[data-theme="dark"] .brand:hover { color: #ffffff; }
 .brand .logo-mark {
   width: 26px; height: 26px; flex: none; display: block;
   border-radius: 7px;
@@ -554,6 +601,19 @@ a.avatar { text-decoration: none; }
 .faint { color: var(--faint); }
 .err { color: var(--danger); }
 .ok { color: var(--ok); }
+/* 只播报不显示。给常驻的 aria-live 节点用：live region 一旦 display:none /
+   visibility:hidden 就失效，所以只能用「裁到 1px」的方式藏。 */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
 .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .linkish {
   background: none; border: 0; padding: 0; cursor: pointer;
@@ -881,7 +941,6 @@ a.avatar { text-decoration: none; }
   max-height: calc(100vh - var(--topbar-h) - var(--subnav-h));
   overflow: auto;
   padding: 32px 20px 40px 0;
-  scrollbar-width: thin;
 }
 .sidebar::after {
   content: "";

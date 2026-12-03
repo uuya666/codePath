@@ -198,6 +198,59 @@ export function monacoLanguageId(lang: string): string {
   return map[lang] || 'plaintext'
 }
 
+/** 玻璃编辑器主题名：与内置 vs / vs-dark 同色板，只把背景抠透 */
+export const GLASS_THEME = { dark: 'cp-glass-dark', light: 'cp-glass-light' } as const
+
+/**
+ * 注册「玻璃」编辑器主题。
+ * 底色设成全透明（#RRGGBBAA 的 AA=00），外层玻璃窗口的 blur 与壁纸才能透上来；
+ * 否则 Monaco 自带 #1e1e1e 实底，会把整窗切成一块贴上去的深色板。
+ * base + inherit 继承内置主题的语法高亮，只覆盖背景类颜色，避免逐条重写 token 色。
+ * 行高亮必须一起给：默认行高亮是实色，压在透明背景上会变成一条突兀的横带。
+ */
+export function registerGlassThemes(monaco: typeof import('monaco-editor')) {
+  monaco.editor.defineTheme(GLASS_THEME.dark, {
+    base: 'vs-dark',
+    inherit: true,
+    rules: [],
+    colors: {
+      'editor.background': '#00000000',
+      'editorGutter.background': '#00000000',
+      'minimap.background': '#00000000',
+      'editor.lineHighlightBackground': '#ffffff0b',
+      'editor.lineHighlightBorder': '#00000000',
+      'editorIndentGuide.background1': '#ffffff14',
+      /* 概览标尺的右边框：默认是 1px 亮线，和分隔手柄的 hairline 并排就是两条线 */
+      'editorOverviewRuler.border': '#00000000',
+      'editorWidget.background': '#0b111bcc',
+      'editorSuggestWidget.background': '#0b111be6',
+      /* 滚动条滑块与全站同一套口径：24% / 36% / 48% 的正文色，圆角在 main.css 里补 */
+      'scrollbarSlider.background': '#eef1f84d',
+      'scrollbarSlider.hoverBackground': '#eef1f86b',
+      'scrollbarSlider.activeBackground': '#eef1f88f',
+    },
+  })
+  monaco.editor.defineTheme(GLASS_THEME.light, {
+    base: 'vs',
+    inherit: true,
+    rules: [],
+    colors: {
+      'editor.background': '#00000000',
+      'editorGutter.background': '#00000000',
+      'minimap.background': '#00000000',
+      'editor.lineHighlightBackground': '#0f172a08',
+      'editor.lineHighlightBorder': '#00000000',
+      'editorIndentGuide.background1': '#0f172a14',
+      'editorOverviewRuler.border': '#00000000',
+      'editorWidget.background': '#ffffffe6',
+      'editorSuggestWidget.background': '#fffffff2',
+      'scrollbarSlider.background': '#0d10174d',
+      'scrollbarSlider.hoverBackground': '#0d10176b',
+      'scrollbarSlider.activeBackground': '#0d10178f',
+    },
+  })
+}
+
 /** 轻量格式化：去行尾空白、压缩空行、统一换行 */
 export function lightFormat(src: string): string {
   return src

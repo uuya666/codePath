@@ -5,7 +5,6 @@
     <header class="page-head">
       <div>
         <h1>项目集训营</h1>
-        <p class="sub">按真实业务场景拆模块（ERP / WMS / AI 客服 / 外卖 / CRM）：读章节、做题、复盘。也可用 AI 按目标生成专属营。</p>
       </div>
       <div class="page-actions">
         <button class="btn" type="button" @click="openAiCampPanel">AI 生成项目</button>

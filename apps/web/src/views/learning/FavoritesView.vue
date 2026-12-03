@@ -3,9 +3,6 @@
     <header class="page-head">
       <div>
         <h1>我的收藏</h1>
-        <p class="sub">
-          {{ auth.token ? '已登录：收藏会同步到云端' : '未登录：收藏仅保存在本机；登录后自动合并同步' }}
-        </p>
       </div>
       <div class="page-actions">
         <button

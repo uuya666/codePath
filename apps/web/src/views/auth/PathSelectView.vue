@@ -3,7 +3,6 @@
     <header class="page-head">
       <div>
         <h1>选择学习路线</h1>
-        <p class="sub">选定目标岗位与准备周期后进入学习站</p>
       </div>
       <div class="page-actions">
         <span class="tag plain">共 {{ paths.length }} 条路线</span>
