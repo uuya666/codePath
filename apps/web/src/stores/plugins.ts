@@ -283,6 +283,26 @@ export const EDITOR_PLUGINS: EditorPlugin[] = [
     version: '1.0.0',
     author: 'CodePath',
   },
+  {
+    id: 'tool-whitespace',
+    icon: 'whitespace',
+    name: '显示空白',
+    desc: '在边界处显示空格与制表符，方便对齐排查',
+    kind: 'tool',
+    tag: '工具',
+    version: '1.0.0',
+    author: 'CodePath',
+  },
+  {
+    id: 'tool-wheel-zoom',
+    icon: 'zoom',
+    name: '滚轮缩放',
+    desc: '按住 Ctrl / ⌘ 滚动鼠标滚轮缩放编辑器字号',
+    kind: 'tool',
+    tag: '工具',
+    version: '1.0.0',
+    author: 'CodePath',
+  },
 ]
 
 const DEFAULT_ENABLED = [
@@ -389,6 +409,8 @@ export const usePluginsStore = defineStore('plugins', () => {
       wordWrap: (isEnabled('tool-word-wrap') ? 'on' : 'off') as 'on' | 'off',
       bracketPairColorization: { enabled: isEnabled('tool-bracket-color') },
       stickyScroll: { enabled: isEnabled('tool-sticky-scroll') },
+      renderWhitespace: (isEnabled('tool-whitespace') ? 'boundary' : 'none') as 'boundary' | 'none',
+      mouseWheelZoom: isEnabled('tool-wheel-zoom'),
       /* 滚动条与全站一致：8px 细条，圆角靠 main.css 里 .scrollbar > .slider 的 border-radius，
          关掉默认的滚动阴影，免得在玻璃窗口上多出一圈灰边 */
       scrollbar: { verticalScrollbarSize: 8, horizontalScrollbarSize: 8, useShadows: false },

@@ -25,6 +25,8 @@ export interface ProblemSummary {
 
 export interface ProblemDetail extends ProblemSummary {
   descriptionMd: string
+  hintMd?: string | null
+  solutionMd?: string | null
   timeLimitMs: number
   memoryLimitMb: number
   samples: Array<{ input: string; output: string }>

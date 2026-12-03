@@ -7,6 +7,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/login', component: () => import('../views/auth/LoginView.vue'), meta: { title: '登录' } },
   { path: '/register', component: () => import('../views/auth/RegisterView.vue'), meta: { title: '注册' } },
   { path: '/account', component: () => import('../views/auth/AccountView.vue'), meta: { title: '我的资料' } },
+  { path: '/feedback', component: () => import('../views/feedback/FeedbackView.vue'), meta: { title: '问题反馈' } },
   { path: '/search', component: () => import('../views/search/SearchView.vue'), meta: { title: '站内搜索' } },
   { path: '/knowledge/:code', component: () => import('../views/knowledge/KnowledgeView.vue'), meta: { title: '知识点' } },
   { path: '/learn', component: () => import('../views/learning/CourseCenterView.vue'), meta: { title: '学习站' } },

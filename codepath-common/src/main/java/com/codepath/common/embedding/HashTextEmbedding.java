@@ -56,6 +56,20 @@ public final class HashTextEmbedding {
         return v;
     }
 
+    /** 余弦相似度；输入假定已 L2 归一化（{@link #embed} 输出即如此）。 */
+    public static float cosine(float[] a, float[] b) {
+        if (a == null || b == null || a.length == 0 || a.length != b.length) {
+            return 0f;
+        }
+        double sum = 0;
+        for (int i = 0; i < a.length; i++) {
+            sum += (double) a[i] * b[i];
+        }
+        if (sum > 1.0) return 1f;
+        if (sum < -1.0) return -1f;
+        return (float) sum;
+    }
+
     private static int mix(int x, int salt) {
         int h = x * 0x9E3779B9 ^ salt;
         h ^= (h >>> 16);

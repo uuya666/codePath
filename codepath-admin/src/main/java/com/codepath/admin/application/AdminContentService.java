@@ -433,12 +433,14 @@ public class AdminContentService {
         validateProblemDraft(req, true);
         jdbcTemplate.update(
                 """
-                INSERT INTO problem(slug, title, difficulty, description_md, time_limit_ms, memory_limit_mb,
-                  source_url, license_info, content_version, status)
-                VALUES (?,?,?,?,?,?,?,?,?,'DRAFT')
+                INSERT INTO problem(slug, title, difficulty, description_md, hint_md, solution_md,
+                  time_limit_ms, memory_limit_mb, source_url, license_info, content_version, status)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,'DRAFT')
                 """,
                 req.getSlug().trim(), req.getTitle().trim(), normalizeDifficulty(req.getDifficulty()),
                 req.getDescriptionMd(),
+                blankToNull(req.getHintMd()),
+                blankToNull(req.getSolutionMd()),
                 req.getTimeLimitMs() == null ? 2000 : req.getTimeLimitMs(),
                 req.getMemoryLimitMb() == null ? 256 : req.getMemoryLimitMb(),
                 req.getSourceUrl().trim(), req.getLicenseInfo().trim(),
@@ -547,12 +549,14 @@ public class AdminContentService {
                 """
                 UPDATE problem SET title=COALESCE(?, title), difficulty=COALESCE(?, difficulty),
                   description_md=COALESCE(?, description_md),
+                  hint_md=COALESCE(?, hint_md), solution_md=COALESCE(?, solution_md),
                   time_limit_ms=COALESCE(?, time_limit_ms), memory_limit_mb=COALESCE(?, memory_limit_mb),
                   source_url=COALESCE(?, source_url), license_info=COALESCE(?, license_info),
                   content_version=COALESCE(?, content_version)
                 WHERE id=?
                 """,
                 req.getTitle(), req.getDifficulty(), req.getDescriptionMd(),
+                req.getHintMd(), req.getSolutionMd(),
                 req.getTimeLimitMs(), req.getMemoryLimitMb(),
                 req.getSourceUrl(), req.getLicenseInfo(), req.getContentVersion(), problemId);
         if (n == 0) {
@@ -671,6 +675,10 @@ public class AdminContentService {
         private String title;
         private String difficulty;
         private String descriptionMd;
+        /** 思路提示：只给方向，不给可复制 AC 代码 */
+        private String hintMd;
+        /** 参考答案说明 */
+        private String solutionMd;
         private Integer timeLimitMs;
         private Integer memoryLimitMb;
         private String sourceUrl;

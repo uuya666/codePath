@@ -83,6 +83,18 @@ public class AuthService {
             int weeks = Math.max(1, Math.min(52, req.getPrepareWeeks()));
             user.setPrepareWeeks(weeks);
         }
+        if (req.getAvatarUrl() != null) {
+            String av = req.getAvatarUrl().trim();
+            if (av.isEmpty()) {
+                user.setAvatarUrl(null);
+            } else if (av.length() > 120_000) {
+                throw new BizException(ErrorCode.BAD_REQUEST, "头像数据过大，请压缩后再上传");
+            } else if (!(av.startsWith("http://") || av.startsWith("https://") || av.startsWith("data:image/"))) {
+                throw new BizException(ErrorCode.BAD_REQUEST, "头像仅支持 http(s) 外链或图片 data URL");
+            } else {
+                user.setAvatarUrl(av);
+            }
+        }
         user.setUpdatedAt(LocalDateTime.now());
         userMapper.updateById(user);
         return toAuth(user);
@@ -122,6 +134,7 @@ public class AuthService {
                 .userId(user.getId())
                 .username(user.getUsername())
                 .displayName(user.getDisplayName())
+                .avatarUrl(user.getAvatarUrl())
                 .role(user.getRole())
                 .targetRole(user.getTargetRole())
                 .prepareWeeks(user.getPrepareWeeks())
@@ -135,6 +148,7 @@ public class AuthService {
                 .userId(user.getId())
                 .username(user.getUsername())
                 .displayName(user.getDisplayName())
+                .avatarUrl(user.getAvatarUrl())
                 .role(user.getRole())
                 .targetRole(user.getTargetRole())
                 .learningPathId(user.getLearningPathId())

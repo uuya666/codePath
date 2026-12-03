@@ -2,13 +2,13 @@
 
 > 供后续对话 / Agent 接续使用。产品边界以根目录 `README.md` 为准；本文件只记录**实现进度与运行事实**，不新增产品需求。
 >
-> 更新日期：2026-12-02（合并 origin/backed：集训营物料与脚手架、简历体检与导入导出、Kotlin 判题）
+> 更新日期：2026-12-04（CONTEXT 表内待办已清空）
 
 ---
 
 ## 1. 当前阶段
 
-**v0.1+ 可演示闭环（跳过微信）。**
+**v0.1+ 可演示闭环。**
 
 ---
 
@@ -18,15 +18,26 @@
 | --- | --- |
 | 判题语言 | java / cpp / python / javascript / go / rust / csharp（Mono）/ kotlin |
 | 语言白名单 | `JudgeLanguages.java` |
-| 已移除 | 比赛（自 V19 起）；微信 / uni-app |
+| 已移除（明确不做，勿恢复） | 比赛（表自 V19 删除）；微信 / uni-app / 小程序端 |
 | 集训营迁移 | V81 表结构 / V82 AI 归属 / V83 业务场景官方营 / V84 guide_md TEXT / V85 可选物料包 / V86 plan_json |
 | 官方营 | ERP / WMS / AI 客服 / 外卖 / CRM（旧算法营已 ARCHIVED）；营详情物料可在线预览、勾选获取、单包下载或组合打包可运行脚手架 ZIP |
-| 暂缓 | LiveKit 语音面试 |
+| LiveKit | 已落地（默认关）；`dev-livekit.ps1` + `CODEPATH_LIVEKIT_*`；未启用回退本机信令 |
 
 ---
 
 ## 3. 本轮变更
 
+- 落地桌面 `11.md`：模型列表与沙箱快切、本地导题、题提示/答案（V87）、社区审核脱敏、问题反馈（用户端+运营后台）、头像默认小人与自适应框
+- 续做 `11.md`：V88 灌 6 道已发布演示题（含提示/答案/用例）；运营建题支持 hint/solution；插件「显示空白」「滚轮缩放」；`scripts/verify-sandbox.ps1` + ops-stack 说明
+- 社区审核加固：`ContentModeration` 扩词表、去空白绕过、长词优先脱敏；反馈入库同步 mask；`ContentModerationTest`；README 变更记录补 `11.md` 收口
+- 违规内容向量相似度拦截：原型库 + `HashTextEmbedding`/`n-gram` 双向量取 max，≥ `BLOCK_SIMILARITY_THRESHOLD`(0.58) 直接拒绝发布；关键词仍作第一道
+- 短课扩容：`vue-component-basics` 2 章 2 节 → 8 章 18 节 80 块（`.workbuddy/data_vue_component.py` → Flyway V89）；复用 `vue-sfc-props` / `vue-reactivity-basics`
+- 短课扩容：`typescript-frontend-basics` → 8 章 16 节 62 块（`.workbuddy/data_typescript_frontend.py` → Flyway V90）；复用 `ts-primitives-union` / `ts-props-typing`
+- 短课扩容：AI 三门 `llm-prompt-basics` / `rag-agent-basics` / `llm-eval-safety` → 各 8 章 16 节（V91–V93）；数据源 `data_llm_prompt.py` / `data_rag_agent.py` / `data_llm_eval_safety.py`
+- 短课扩容：面试宝典 `campus-interview-flow`（V94，45 块）/ `common-interview-questions`（V95，42 块）各 8 章 16 节；CONTEXT 4.2 短课表已全部 DONE
+- 面试课按桌面《Java大厂面试专题_知识库.html》专题目录对齐（V96/V97）：流程课对「面试准备」；题库课按 集合→并发→JVM→Redis→MySQL→Spring/MyBatis→消息→微服务；正文为原创提纲，不搬课件原文
+- 面试课加深（V98/V99）：`common-interview-questions` 8 章 24 节 64 块（CHM/volatile·AQS/类加载/持久化·锁/MVCC/MyBatis/死信等）；`campus-interview-flow` 8 章 24 节（自我介绍/项目子弹/谈薪/准备节奏/知识库对照）；数据源仍为 `data_common_interview_qa.py` / `data_campus_interview.py`
+- 明确不做微信 / 比赛：从暂缓列表剔除；运行事实改为「已移除、勿恢复」（代码与前后端入口此前已删）
 - 集训营实战物料升级：`ProjectCampScaffoldService` 按类别生成多文件工程（ERP 库存 / WMS 移库 / AI 客服 FAQ / 外卖状态机 / CRM 阶段 / 通用）；`GET …/assets/{id}/content` 预览、`GET …/assets/bundle?ids=` 打包 ZIP（自动领取 + docs/materials 原稿）；AI 营默认包改完整实战稿并精确匹配升级旧 TODO 稿；前端预览弹窗（`utils/markdown.ts`）+「打包下载 ZIP」；`CampAssetBundleTest`；无新迁移
 - README 新增「项目生成实战交付流程（强制）」：所有项目生成（官方/AI/人工）按 方案→物料落营→预览→勾选→获取/打包→跑通 交付；新类别须先在 `ProjectCampScaffoldService` 注册领域；V85 改 H2 MODE=MySQL 兼容语法（BIGINT AUTO_INCREMENT），运行时幂等改先查后插；`MvpApiTest` 语言断言 3→8
 - AI 生成项目优化：方案 `scaffold` 领域定义（白名单校验，非法回落类别模板）；V86 `plan_json` 存确认方案；物料/ZIP 按方案定制（`normalizeScaffold` / `fromPlan` / `scaffoldBrief`）；预览含物料摘要；前端调模型入口弹「token 消耗量大」确认框（AppIcon 新增 warning）；`CampCraftScaffoldTest`
@@ -57,15 +68,49 @@
 - V34–V42：Python/MySQL/Node/JS/Linux 等课按 7 段式教程结构重写；短课补内容
 - V43–V59：Python 8 章重组、FastAPI 新课、MySQL/Node 等大纲补全、FIGURE 图示、表格渲染修复
 - V60–V80：Spring/SQL·JPA/Redis、部署运维四门、测试质量三门、接口与前端四门展开为完整课；V79 清空章节
-- 现状：约 30 门课 / 199 章 / 623 节 / 2879 块；剩余短课主要是校招/社招面试与 Vue/TS/LLM 三门
+- 现状：短课扩容已收口（Vue/TS/AI/面试 → V89–V99）；V100 清理无课时空章节；微信 / 比赛已移除且明确不做；LiveKit 已收口为可启用能力（默认关）
+- LiveKit 语音面试收口：`scripts/dev-livekit.ps1`、ops-stack 专节、`LiveKitTokenServiceTest`、面试页 RTC 通道提示；未启用回退本机信令
+- 明确不做微信 / 比赛：运行事实「已移除、勿恢复」（代码与入口此前已删）
 - 合并 `origin/backed`（01ab058）到 `feat/frontend`：9 处冲突。课时页采用上游新版（笔记/问答拆成两个独立浮窗，`two-triangles` 图标，已含本分支的语言白名单与 `fromCamp`）；首页、练习页、图标库、README 与本文取上游；简历页以「AI 工坊浮窗」为准，重新包住上游新增的体检/导入导出/A4 预览内容。**迁移撞号**：上游删掉 V36/V37（恢复比赛 / 再次删比赛），并把集训营脚本编号为 V81~V86，本分支此前重命名出的 V83__restore_contest / V84__drop_contest_again 必须一并删除，否则 V83/V84 重复。
 - 坑：`block_type` 勿写成语言名；`Migrate.java` 与 yml 均需 `placeholderReplacement(false)`；代码块 `language` 须在前端白名单内
 
 ---
 
-## 4. 建议下一步
+## 4. 待做进度
 
-1. Kotlin 等语言或运营侧配额面板  
-2. 勿主动做微信 / LiveKit / 比赛  
+### 4.1 桌面 `11.md`（已收口）
+
+| # | 项 | 状态 | 说明 |
+| --- | --- | --- | --- |
+| 1–13 | 模型列表 / 沙箱导题 / 提示答案 / 社区审核 / 加题 / 插件 / Docker / 反馈 / 角色 / 头像等 | DONE | 含向量相似度拦截（关键词 + 原型库） |
+
+### 4.2 学习站剩余短课扩容（已收口）
+
+| 优先级 | 课程 slug | 现状 | 状态 |
+| --- | --- | --- | --- |
+| 1 | `vue-component-basics` | V89：8 章 18 节 80 块 | DONE |
+| 2 | `typescript-frontend-basics` | V90：8 章 16 节 62 块 | DONE |
+| 3 | `llm-prompt-basics` / `rag-agent-basics` / `llm-eval-safety` | V91–V93：各 8 章 16 节 | DONE |
+| 4 | `campus-interview-flow` / `common-interview-questions` | V94–V97 扩容对齐；V98–V99 按知识库考点加深（各 24 节） | DONE |
+
+### 4.3 收尾卫生（已收口）
+
+| # | 项 | 状态 |
+| --- | --- | --- |
+| 1 | Flyway V100：删除无课时空章节（改章名遗留） | DONE |
+
+### 4.4 LiveKit 语音面试（已收口）
+
+| # | 项 | 状态 |
+| --- | --- | --- |
+| 1 | SFU Token / RoomService / 前端入房与降级 | DONE（原有） |
+| 2 | `dev-livekit.ps1` + ops-stack 专节 | DONE |
+| 3 | Token 单测 + 面试页 RTC 通道提示 | DONE |
+
+**表内待办：无。**  
+**明确不做（已删代码，勿恢复）：** 微信 / uni-app / 小程序；比赛（contest）。  
+**暂缓：无。**
+
+README 标 **后续** 且未进本表的项（勿当 CONTEXT 待办）：对象存储大包版本化、简历多模板/证件照、语义检索增强、多面试官角色等。
 
 **接续：`README.md` → 本文件 → `docs/ops-stack.md`。**

@@ -36,6 +36,7 @@
           <RouterLink to="/resume">简历 / 岗位描述</RouterLink>
           <RouterLink to="/plan">学习计划</RouterLink>
           <RouterLink to="/account">我的资料</RouterLink>
+          <RouterLink to="/feedback">问题反馈</RouterLink>
         </nav>
       </div>
 

@@ -51,6 +51,8 @@ public final class JudgeDtos {
         private String title;
         private String difficulty;
         private String descriptionMd;
+        private String hintMd;
+        private String solutionMd;
         private Integer timeLimitMs;
         private Integer memoryLimitMb;
         private List<SampleCase> samples;

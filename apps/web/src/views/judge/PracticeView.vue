@@ -87,26 +87,73 @@
           </header>
 
           <div class="pp-body">
-            <!-- 从题库导入 -->
+            <!-- 从题库 / 本地导入 -->
             <div v-if="pickerOpen" class="pp-picker">
-              <input
-                v-model="problemQuery"
-                class="pp-search"
-                type="search"
-                placeholder="搜索题目标题…"
-                aria-label="搜索题目"
-              />
-              <p v-if="problemListLoading" class="pp-hint">加载中…</p>
-              <p v-else-if="problemListError" class="pp-hint pp-hint--err">{{ problemListError }}</p>
-              <p v-else-if="!filteredProblems.length" class="pp-hint">没有匹配的题目</p>
-              <ul v-else class="pp-list">
-                <li v-for="p in filteredProblems" :key="p.id">
-                  <button class="pp-item" type="button" @click="loadProblem(p.slug)">
-                    <span class="pp-item__title">{{ p.title }}</span>
-                    <span class="pp-diff" :data-diff="p.difficulty">{{ diffLabel(p.difficulty) }}</span>
+              <div class="pp-tabs" role="tablist" aria-label="导入来源">
+                <button
+                  type="button"
+                  class="pp-tab"
+                  role="tab"
+                  :aria-selected="pickerSource === 'bank'"
+                  :class="{ on: pickerSource === 'bank' }"
+                  @click="pickerSource = 'bank'"
+                >题库</button>
+                <button
+                  type="button"
+                  class="pp-tab"
+                  role="tab"
+                  :aria-selected="pickerSource === 'local'"
+                  :class="{ on: pickerSource === 'local' }"
+                  @click="pickerSource = 'local'"
+                >本地</button>
+              </div>
+
+              <template v-if="pickerSource === 'bank'">
+                <input
+                  v-model="problemQuery"
+                  class="pp-search"
+                  type="search"
+                  placeholder="搜索题目标题…"
+                  aria-label="搜索题目"
+                />
+                <p v-if="problemListLoading" class="pp-hint">加载中…</p>
+                <p v-else-if="problemListError" class="pp-hint pp-hint--err">{{ problemListError }}</p>
+                <p v-else-if="!filteredProblems.length" class="pp-hint">没有匹配的题目</p>
+                <ul v-else class="pp-list">
+                  <li v-for="p in filteredProblems" :key="p.id">
+                    <button class="pp-item" type="button" @click="loadProblem(p.slug)">
+                      <span class="pp-item__title">{{ p.title }}</span>
+                      <span class="pp-diff" :data-diff="p.difficulty">{{ diffLabel(p.difficulty) }}</span>
+                    </button>
+                  </li>
+                </ul>
+              </template>
+
+              <div v-else class="pp-local">
+                <label class="pp-local__field">
+                  <span>标题</span>
+                  <input v-model="localDraft.title" class="pp-search" maxlength="120" placeholder="本地题目标题" />
+                </label>
+                <label class="pp-local__field">
+                  <span>题面（Markdown）</span>
+                  <textarea
+                    v-model="localDraft.descriptionMd"
+                    class="pp-local__ta"
+                    rows="8"
+                    placeholder="粘贴题面，或选择本地 .md / .txt 文件"
+                  />
+                </label>
+                <div class="pp-local__row">
+                  <label class="pp-file">
+                    <input type="file" accept=".md,.txt,text/plain,text/markdown" @change="onLocalFile" />
+                    选择文件
+                  </label>
+                  <button class="btn sm" type="button" :disabled="!canImportLocal" @click="importLocalProblem">
+                    导入本地题
                   </button>
-                </li>
-              </ul>
+                </div>
+                <p v-if="localImportError" class="pp-hint pp-hint--err">{{ localImportError }}</p>
+              </div>
             </div>
 
             <template v-else-if="problem">
@@ -118,6 +165,16 @@
               </div>
               <p v-if="problemLoading" class="pp-hint">题面加载中…</p>
               <div v-else class="pp-desc" v-html="problemHtml" />
+              <div v-if="problem.hintMd || problem.solutionMd" class="pp-help">
+                <details v-if="problem.hintMd" class="pp-help__box">
+                  <summary>提示（仅思路）</summary>
+                  <div class="pp-desc" v-html="renderProblemMd(problem.hintMd)" />
+                </details>
+                <details v-if="problem.solutionMd" class="pp-help__box">
+                  <summary>参考答案</summary>
+                  <div class="pp-desc" v-html="renderProblemMd(problem.solutionMd)" />
+                </details>
+              </div>
               <div v-if="problem.samples?.length" class="pp-samples">
                 <div v-for="(s, i) in problem.samples" :key="i" class="pp-sample">
                   <span class="pp-sample__label">样例 {{ i + 1 }}</span>
@@ -308,18 +365,40 @@
                 <span v-else class="chat-tip">
                   {{ asking && askingSessionId !== activeId ? '上一条还在回答' : 'Enter 发送' }}
                 </span>
-                <button
-                  v-if="auth.token"
-                  class="chat-model"
-                  type="button"
-                  :data-ok="aiUsable ? '1' : '0'"
-                  :title="aiUsable ? '打开模型设置' : '未接入可用模型，点击配置'"
-                  @click="openModelSettings"
-                >
-                  <ProviderMark v-if="aiProvider" :id="aiProvider" :name="aiModelLabel" :size="13" />
-                  <span class="chat-model__label">{{ aiModelLabel }}</span>
-                  <AppIcon name="chevron-down" :size="12" />
-                </button>
+                <div v-if="auth.token" class="chat-model-wrap" ref="modelMenuWrap">
+                  <button
+                    class="chat-model"
+                    type="button"
+                    :data-ok="aiUsable ? '1' : '0'"
+                    :title="aiUsable ? '切换模型 / 打开设置' : '未接入可用模型，点击配置'"
+                    :aria-expanded="modelMenuOpen"
+                    @click="toggleModelMenu"
+                  >
+                    <ProviderMark v-if="aiProvider" :id="aiProvider" :name="aiModelLabel" :size="13" />
+                    <span class="chat-model__label">{{ aiModelLabel }}</span>
+                    <AppIcon name="chevron-down" :size="12" />
+                  </button>
+                  <div v-if="modelMenuOpen" class="chat-model-menu" role="menu">
+                    <button
+                      v-for="p in settings.profiles"
+                      :key="p.id"
+                      type="button"
+                      class="chat-model-opt"
+                      role="menuitem"
+                      :class="{ on: settings.ai?.model === p.model && settings.ai?.baseUrl === p.baseUrl }"
+                      :disabled="settings.saving"
+                      @click="switchToProfile(p)"
+                    >
+                      <ProviderMark :id="p.providerId" :name="p.name" :size="13" />
+                      <span>{{ p.name }}</span>
+                    </button>
+                    <p v-if="!settings.profiles.length" class="chat-model-empty">还没有已配置模型，先去设置保存一个</p>
+                    <button type="button" class="chat-model-opt chat-model-opt--settings" role="menuitem" @click="openModelSettings">
+                      <AppIcon name="settings" :size="13" />
+                      <span>打开模型设置</span>
+                    </button>
+                  </div>
+                </div>
                 <button
                   class="chat-send"
                   type="button"
@@ -501,7 +580,7 @@ import {
 } from '../../lib/editorPlugins'
 import { useAuthStore } from '../../stores/auth'
 import { usePluginsStore } from '../../stores/plugins'
-import { useSettingsStore } from '../../stores/settings'
+import { useSettingsStore, type AiModelProfile } from '../../stores/settings'
 import { useThemeStore } from '../../stores/theme'
 
 type PracticeResult = {
@@ -890,14 +969,25 @@ const PROBLEM_KEY = 'codepath.practice.problem.v1'
 type ProblemBrief = { id: number; slug: string; title: string; difficulty: string }
 type ProblemFull = ProblemBrief & {
   descriptionMd?: string
+  hintMd?: string
+  solutionMd?: string
   timeLimitMs?: number
   memoryLimitMb?: number
   samples?: Array<{ input: string; output: string }>
+  local?: boolean
 }
 const problem = ref<ProblemFull | null>(null)
 const problemLoading = ref(false)
 const problemError = ref('')
 const pickerOpen = ref(false)
+const pickerSource = ref<'bank' | 'local'>('bank')
+const localDraft = ref({ title: '', descriptionMd: '' })
+const localImportError = ref('')
+const canImportLocal = computed(
+  () => !!localDraft.value.title.trim() && !!localDraft.value.descriptionMd.trim(),
+)
+const modelMenuOpen = ref(false)
+const modelMenuWrap = ref<HTMLElement | null>(null)
 const problemQuery = ref('')
 const problemList = ref<ProblemBrief[]>([])
 const problemListLoading = ref(false)
@@ -925,10 +1015,27 @@ function prettyText(s?: string) {
 function persistProblem() {
   try {
     if (problem.value) {
-      localStorage.setItem(
-        PROBLEM_KEY,
-        JSON.stringify({ slug: problem.value.slug, title: problem.value.title, difficulty: problem.value.difficulty }),
-      )
+      if (problem.value.local) {
+        localStorage.setItem(
+          PROBLEM_KEY,
+          JSON.stringify({
+            local: true,
+            slug: problem.value.slug,
+            title: problem.value.title,
+            difficulty: problem.value.difficulty,
+            descriptionMd: problem.value.descriptionMd || '',
+          }),
+        )
+      } else {
+        localStorage.setItem(
+          PROBLEM_KEY,
+          JSON.stringify({
+            slug: problem.value.slug,
+            title: problem.value.title,
+            difficulty: problem.value.difficulty,
+          }),
+        )
+      }
     } else {
       localStorage.removeItem(PROBLEM_KEY)
     }
@@ -979,15 +1086,92 @@ async function loadProblemList() {
 
 function openPicker() {
   pickerOpen.value = true
+  pickerSource.value = 'bank'
+  localImportError.value = ''
   if (!problemList.value.length && !problemListLoading.value) void loadProblemList()
 }
 
-/** 恢复上次导入的题目：只记 slug，题面回源，避免本地缓存过期 */
+function importLocalProblem() {
+  localImportError.value = ''
+  const title = localDraft.value.title.trim()
+  const descriptionMd = localDraft.value.descriptionMd.trim()
+  if (!title || !descriptionMd) {
+    localImportError.value = '标题与题面都要填'
+    return
+  }
+  const slug = `local-${Date.now().toString(36)}`
+  problem.value = {
+    id: -Date.now(),
+    slug,
+    title,
+    difficulty: 'LOCAL',
+    descriptionMd,
+    samples: [],
+    local: true,
+  }
+  persistProblem()
+  pickerOpen.value = false
+}
+
+function onLocalFile(e: Event) {
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  const reader = new FileReader()
+  reader.onload = () => {
+    const text = String(reader.result || '')
+    if (!localDraft.value.title.trim()) {
+      localDraft.value.title = file.name.replace(/\.(md|txt)$/i, '')
+    }
+    localDraft.value.descriptionMd = text
+  }
+  reader.onerror = () => {
+    localImportError.value = '文件读取失败'
+  }
+  reader.readAsText(file)
+}
+
+function toggleModelMenu() {
+  modelMenuOpen.value = !modelMenuOpen.value
+  if (modelMenuOpen.value) settings.refreshProfiles()
+}
+
+async function switchToProfile(p: AiModelProfile) {
+  try {
+    await settings.applyProfile(p)
+    modelMenuOpen.value = false
+  } catch {
+    /* 错误会写进 settings.error；仍可打开设置排查 */
+    openModelSettings()
+  }
+}
+
+function onModelMenuDoc(e: PointerEvent) {
+  if (!modelMenuOpen.value) return
+  const t = e.target as Node | null
+  if (t && modelMenuWrap.value?.contains(t)) return
+  modelMenuOpen.value = false
+}
+
+/** 恢复上次导入的题目：站内题只记 slug 回源；本地题整份缓存 */
 function restoreProblem() {
   try {
     const raw = localStorage.getItem(PROBLEM_KEY)
     if (!raw) return
     const saved = JSON.parse(raw)
+    if (saved?.local && saved.title && saved.descriptionMd) {
+      problem.value = {
+        id: -1,
+        slug: String(saved.slug || 'local'),
+        title: String(saved.title),
+        difficulty: String(saved.difficulty || 'LOCAL'),
+        descriptionMd: String(saved.descriptionMd),
+        samples: [],
+        local: true,
+      }
+      return
+    }
     if (saved?.slug) void loadProblem(String(saved.slug))
   } catch {
     /* ignore */
@@ -1187,6 +1371,7 @@ function openPlugins() {
 }
 
 function openModelSettings() {
+  modelMenuOpen.value = false
   settings.openPicker('model')
   if (auth.token && !settings.ai) {
     void settings.loadAiModel().catch(() => undefined)
@@ -1950,9 +2135,11 @@ onMounted(async () => {
   window.addEventListener('keydown', onGlobalKeydown)
   window.addEventListener('beforeunload', onBeforeUnload)
   window.addEventListener('pagehide', onBeforeUnload)
+  window.addEventListener('pointerdown', onModelMenuDoc)
   if (auth.token && !settings.ai) {
     void settings.loadAiModel().catch(() => undefined)
   }
+  settings.refreshProfiles()
   restoreProblem()
   await ensureEditor()
   if (chat.value.length) void scrollChat()
@@ -1969,6 +2156,7 @@ onUnmounted(() => {
   window.removeEventListener('keydown', onGlobalKeydown)
   window.removeEventListener('beforeunload', onBeforeUnload)
   window.removeEventListener('pagehide', onBeforeUnload)
+  window.removeEventListener('pointerdown', onModelMenuDoc)
   editor?.dispose()
   editor = null
 })
@@ -2147,6 +2335,34 @@ onUnmounted(() => {
   padding: 12px 14px 18px;
 }
 .pp-picker { display: flex; flex-direction: column; gap: 8px; }
+.pp-tabs {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+  padding: 3px; border-radius: 9px; background: var(--surface-soft, var(--line-soft));
+}
+.pp-tab {
+  height: 28px; border: 0; border-radius: 7px; background: transparent;
+  color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer;
+}
+.pp-tab.on { background: var(--panel); color: var(--ink); box-shadow: 0 1px 0 var(--line-soft); }
+.pp-local { display: flex; flex-direction: column; gap: 8px; }
+.pp-local__field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.pp-local__ta {
+  width: 100%; min-height: 140px; resize: vertical;
+  padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--panel); color: var(--ink); font: inherit; font-size: 12.5px; line-height: 1.5;
+}
+.pp-local__row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pp-file {
+  position: relative; overflow: hidden;
+  display: inline-flex; align-items: center; height: 30px; padding: 0 10px;
+  border: 1px solid var(--line); border-radius: 8px; font-size: 12.5px; color: var(--ink2); cursor: pointer;
+}
+.pp-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.pp-help { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.pp-help__box {
+  border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; background: var(--surface-soft, transparent);
+}
+.pp-help__box summary { cursor: pointer; font-size: 12.5px; color: var(--ink2); font-weight: 600; }
 .pp-search {
   width: 100%;
   height: 32px;
@@ -2581,14 +2797,19 @@ html[data-theme='dark'] .chat-bubble.is-user {
   font-size: 11px;
   color: var(--faint);
 }
-.chat-model {
+.chat-model-wrap {
+  position: relative;
   margin-left: auto;
   flex: 0 1 auto;
+  min-width: 0;
+  max-width: 58%;
+}
+.chat-model {
+  width: 100%;
   display: inline-flex;
   align-items: center;
   gap: 5px;
   min-width: 0;
-  max-width: 58%;
   padding: 4px 6px;
   border: 0;
   border-radius: 8px;
@@ -2604,6 +2825,27 @@ html[data-theme='dark'] .chat-bubble.is-user {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.chat-model-menu {
+  position: absolute;
+  right: 0; bottom: calc(100% + 6px);
+  z-index: 40;
+  min-width: 200px; max-width: 280px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: var(--shadow-lg, 0 10px 30px rgba(0,0,0,.18));
+  display: flex; flex-direction: column; gap: 2px;
+}
+.chat-model-opt {
+  display: flex; align-items: center; gap: 8px;
+  width: 100%; padding: 7px 8px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--ink); font: inherit; font-size: 12.5px;
+  text-align: left; cursor: pointer;
+}
+.chat-model-opt:hover, .chat-model-opt.on { background: var(--surface-soft); }
+.chat-model-opt--settings { margin-top: 4px; border-top: 1px solid var(--line-soft); border-radius: 0 0 8px 8px; color: var(--muted); }
+.chat-model-empty { margin: 4px 8px; font-size: 12px; color: var(--faint); }
 .chat-send {
   flex: 0 0 auto;
   display: inline-flex;

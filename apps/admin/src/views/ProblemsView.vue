@@ -89,6 +89,8 @@
           <option>HARD</option>
         </select>
         <textarea class="textarea" v-model="form.descriptionMd" rows="4" placeholder="题面 Markdown" />
+        <textarea class="textarea" v-model="form.hintMd" rows="2" placeholder="提示（仅思路，可选）" />
+        <textarea class="textarea" v-model="form.solutionMd" rows="2" placeholder="参考答案说明（可选）" />
         <input class="input" v-model="form.sourceUrl" placeholder="来源 URL" />
         <input class="input" v-model="form.licenseInfo" placeholder="授权信息" />
         <input class="input" v-model="form.contentVersion" placeholder="内容版本" />
@@ -126,6 +128,8 @@ const form = reactive({
   title: '',
   difficulty: 'EASY',
   descriptionMd: '',
+  hintMd: '',
+  solutionMd: '',
   sourceUrl: '',
   licenseInfo: '演示题目·原创',
   contentVersion: '0.1.0',
@@ -147,6 +151,8 @@ function fillImportSample() {
           title: '两数之和（导入示例）',
           difficulty: 'EASY',
           descriptionMd: '输入两个整数 a b，输出 a+b。',
+          hintMd: '一次读入两个整数后相加。',
+          solutionMd: '输出 a+b；注意负数。',
           sourceUrl: 'https://example.com/problems/sum-two',
           licenseInfo: '演示·可再分发',
           contentVersion: '0.1.0',
@@ -251,6 +257,8 @@ async function create() {
     form.slug = ''
     form.title = ''
     form.descriptionMd = ''
+    form.hintMd = ''
+    form.solutionMd = ''
     form.sampleIn = ''
     form.sampleOut = ''
     status.value = 'DRAFT'

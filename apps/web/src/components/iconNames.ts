@@ -50,3 +50,6 @@ export type IconName =
   | 'wrap'
   | 'brackets'
   | 'sticky'
+  | 'user'
+  | 'whitespace'
+  | 'zoom'

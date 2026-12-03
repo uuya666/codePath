@@ -15,6 +15,8 @@ public class User {
     private String username;
     private String passwordHash;
     private String displayName;
+    /** 头像：外链或 data URL（前端压缩后写入） */
+    private String avatarUrl;
     private String role;
     private String targetRole;
     private Integer prepareWeeks;

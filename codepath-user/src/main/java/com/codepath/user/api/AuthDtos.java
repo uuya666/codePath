@@ -38,6 +38,7 @@ public final class AuthDtos {
         private Long userId;
         private String username;
         private String displayName;
+        private String avatarUrl;
         private String role;
         private String targetRole;
         private Long learningPathId;
@@ -57,6 +58,8 @@ public final class AuthDtos {
         private String displayName;
         private String targetRole;
         private Integer prepareWeeks;
+        /** null=不改；空串=清除头像；建议前端压成小图 data URL */
+        private String avatarUrl;
     }
 
     @Data
@@ -74,6 +77,7 @@ public final class AuthDtos {
         private Long userId;
         private String username;
         private String displayName;
+        private String avatarUrl;
         private String role;
         private String targetRole;
         private Integer prepareWeeks;

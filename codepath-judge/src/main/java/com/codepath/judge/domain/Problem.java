@@ -16,6 +16,10 @@ public class Problem {
     private String title;
     private String difficulty;
     private String descriptionMd;
+    /** 思路提示：只给方向，不给可复制 AC 代码 */
+    private String hintMd;
+    /** 参考答案说明：可含思路与伪代码，避免整段可提交源码 */
+    private String solutionMd;
     private Integer timeLimitMs;
     private Integer memoryLimitMb;
     private String sourceUrl;

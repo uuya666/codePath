@@ -1,4 +1,4 @@
-# 生产向组件开关
+﻿# 生产向组件开关
 
 开发默认（`scripts/dev-api.ps1`）使用 H2 + 内存判题队列 + `judge.executor=auto`（无 Docker 镜像则 mock）+ 搜索 LIKE + AI 模板降级。下列组件代码已接入，按需打开。
 
@@ -6,13 +6,17 @@
 
 ```powershell
 .\scripts\build-sandbox.ps1
-$env:CODEPATH_JUDGE_EXECUTOR = 'docker'   # 或保持 auto
+.\scripts\verify-sandbox.ps1            # 检查镜像是否存在
+.\scripts\verify-sandbox.ps1 -Smoke     # 可选：镜像内最小 Python 冒烟
+$env:CODEPATH_JUDGE_EXECUTOR = 'docker' # 或保持 auto（有镜像则自动走 docker）
 .\scripts\dev-api.ps1
 ```
 
 一键 MySQL + RocketMQ + 沙箱：`.\scripts\dev-api-sandbox.ps1`（需先起 MySQL / RocketMQ）。
 
-语言：`java` / `cpp` / `python` / `javascript` / `go` / `rust` / `csharp`（Mono）/ `kotlin`。改 Dockerfile 后必须重建镜像。白名单见 `JudgeLanguages`。
+开发机无 Docker：镜像未构建时 `executor=auto` 会降级 **mock**，判题结果可用但不等于生产隔离。改 Dockerfile / `run.sh` 后必须重建镜像。
+
+语言：`java` / `cpp` / `python` / `javascript` / `go` / `rust` / `csharp`（Mono）/ `kotlin`。白名单见 `JudgeLanguages`。
 
 资源配额（环境变量，对应 `codepath.judge.sandbox.*`）：
 
@@ -46,6 +50,21 @@ $env:CODEPATH_SEARCH_BACKEND = 'elasticsearch'  # 或 auto
 ```
 
 运营后台「系统状态」可重建 ES / 向量索引并试搜。
+
+## LiveKit（面试 SFU）
+
+默认关闭。启用后，AI 面试「实时语音」优先走 LiveKit 房间（麦克风上行 + 面试官 TTS Data/音轨）；未启用时回退本机 WebRTC 信令 + `/voice` 存证 + 浏览器/云端 TTS。
+
+```powershell
+.\scripts\dev-livekit.ps1
+$env:CODEPATH_LIVEKIT_ENABLED = 'true'
+$env:CODEPATH_LIVEKIT_URL = 'ws://127.0.0.1:7880'
+$env:CODEPATH_LIVEKIT_API_KEY = 'devkey'
+$env:CODEPATH_LIVEKIT_API_SECRET = 'codepath_livekit_dev_secret_32b!!'  # ≥32 字节；勿用 livekit --dev 短 secret
+.\scripts\dev-api.ps1
+```
+
+等价：`deploy/docker` 下 `docker compose --profile livekit up -d`（`--keys` 与上表一致）。运营后台「系统状态」可查看是否已配置；面试页会提示当前 RTC 通道；连上后 hint 显示「LiveKit SFU 已入房」。
 
 ## 真实模型 Provider
 

@@ -11,6 +11,7 @@ import com.codepath.api.application.RetentionCleanupService;
 import com.codepath.api.application.SystemStatusService;
 import com.codepath.api.config.WebConfig;
 import com.codepath.common.api.ApiResponse;
+import com.codepath.community.application.FeedbackService;
 import com.codepath.community.application.GrowthService;
 import com.codepath.content.application.SearchService;
 import lombok.RequiredArgsConstructor;
@@ -41,6 +42,7 @@ public class AdminController {
     private final GrowthService growthService;
     private final SearchService searchService;
     private final ContentEmbeddingService contentEmbeddingService;
+    private final FeedbackService feedbackService;
 
     @GetMapping("/dashboard")
     public ApiResponse<?> dashboard() {
@@ -258,6 +260,19 @@ public class AdminController {
         auditService.record(WebConfig.currentUserId(), "EMBEDDING_REINDEX", "content_block_embedding", null,
                 String.valueOf(result));
         return ApiResponse.ok(result);
+    }
+
+    @GetMapping("/feedback")
+    public ApiResponse<?> feedbackList(@RequestParam(defaultValue = "100") int limit) {
+        return ApiResponse.ok(feedbackService.listAll(limit));
+    }
+
+    @PostMapping("/feedback/{id}/status")
+    public ApiResponse<Void> feedbackStatus(@PathVariable Long id, @RequestBody Map<String, String> body) {
+        feedbackService.updateStatus(id, body.getOrDefault("status", "DONE"));
+        auditService.record(WebConfig.currentUserId(), "FEEDBACK_STATUS", "user_feedback", id,
+                body.getOrDefault("status", "DONE"));
+        return ApiResponse.ok(null);
     }
 
 }

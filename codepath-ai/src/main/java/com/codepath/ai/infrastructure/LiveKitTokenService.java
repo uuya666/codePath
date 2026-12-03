@@ -1,11 +1,11 @@
 package com.codepath.ai.infrastructure;
 
 import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
-import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
@@ -14,6 +14,7 @@ import java.util.Map;
 
 /**
  * 签发 LiveKit AccessToken（HS256，kid=apiKey）。
+ * api-secret 须 ≥32 字节（JJWT HS256 下限）；本地 compose 默认已满足。
  */
 @Service
 @RequiredArgsConstructor
@@ -59,9 +60,7 @@ public class LiveKitTokenService {
             video.put("roomAdmin", true);
         }
 
-        // LiveKit 允许短 secret（如 --dev 的 secret）；勿用 Keys.hmacShaKeyFor 的 256bit 校验
-        SecretKey key = new SecretKeySpec(
-                properties.getApiSecret().getBytes(StandardCharsets.UTF_8), "HmacSHA256");
+        SecretKey key = hmacSha256Key(properties.getApiSecret());
         return Jwts.builder()
                 .header().add("kid", properties.getApiKey()).and()
                 .issuer(properties.getApiKey())
@@ -71,8 +70,17 @@ public class LiveKitTokenService {
                 .issuedAt(Date.from(now))
                 .notBefore(Date.from(now.minusSeconds(10)))
                 .expiration(Date.from(exp))
-                .signWith(key)
+                .signWith(key, Jwts.SIG.HS256)
                 .compact();
+    }
+
+    public static SecretKey hmacSha256Key(String secret) {
+        byte[] raw = secret == null ? new byte[0] : secret.getBytes(StandardCharsets.UTF_8);
+        if (raw.length < 32) {
+            throw new IllegalStateException(
+                    "LiveKit api-secret 至少 32 字节（勿用 livekit --dev 自带的短 secret）；见 docs/ops-stack.md");
+        }
+        return Keys.hmacShaKeyFor(raw);
     }
 
     public String url() {

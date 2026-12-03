@@ -1,4 +1,4 @@
-services:
+﻿services:
   mysql:
     image: mysql:8.4
     environment:
@@ -84,12 +84,16 @@ services:
       retries: 30
       start_period: 40s
 
-  # 面试 SFU：docker compose --profile livekit up -d
-  # 然后 CODEPATH_LIVEKIT_ENABLED=true（devkey/secret 与 --dev 默认一致）
+  # 面试 SFU：.\scripts\dev-livekit.ps1 或 docker compose --profile livekit up -d
+  # 密钥与 application.yml 默认一致（secret ≥32 字节，兼容 JJWT HS256）
   livekit:
     profiles: ["livekit"]
     image: livekit/livekit-server:latest
-    command: ["--dev", "--bind", "0.0.0.0"]
+    command:
+      - "--bind"
+      - "0.0.0.0"
+      - "--keys"
+      - "devkey: codepath_livekit_dev_secret_32b!!"
     ports:
       - "7880:7880"
       - "7881:7881"
