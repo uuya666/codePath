@@ -45,7 +45,10 @@
             {{ auth.displayName || '账户' }}
           </RouterLink>
           <button type="button" class="btn ghost" @click="auth.logout()">退出</button>
-          <RouterLink class="avatar" to="/account" :title="'我的资料'">{{ initials }}</RouterLink>
+          <RouterLink class="avatar" to="/account" :title="'我的资料'" aria-label="我的资料">
+            <img v-if="auth.avatarUrl" class="avatar__img" :src="auth.avatarUrl" alt="" />
+            <AppIcon v-else name="user" :size="16" />
+          </RouterLink>
         </template>
         <template v-else>
           <RouterLink class="btn ghost" :to="authTo('/login')">登录</RouterLink>
@@ -121,11 +124,6 @@ const AUTH_PATHS = ['/login', '/register']
 const showFooter = computed(() => route.path !== '/' && !AUTH_PATHS.includes(route.path))
 /* 星系背景只在深色主题 + 没选壁纸时出现：自定义壁纸已经占了底层，两层叠一起会脏 */
 const showGalaxy = computed(() => theme.isDark && !theme.hasWallpaper)
-
-const initials = computed(() => {
-  const n = (auth.displayName || 'U').trim()
-  return n.slice(0, 1).toUpperCase()
-})
 
 /* 快捷键提示按平台取符号：Windows 键盘上没有 ⌘，写死会让人以为按不出来 */
 const isMac = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent)

@@ -43,6 +43,17 @@
         <div class="desc prose-md" v-html="renderProblemMd(problem.descriptionMd || '')" />
       </section>
 
+      <section v-if="problem.hintMd || problem.solutionMd" class="block help-block">
+        <details v-if="problem.hintMd" class="panel panel--solid help-panel">
+          <summary>提示 · 仅思路不给代码</summary>
+          <div class="desc prose-md" v-html="renderProblemMd(problem.hintMd || '')" />
+        </details>
+        <details v-if="problem.solutionMd" class="panel panel--solid help-panel">
+          <summary>参考答案</summary>
+          <div class="desc prose-md" v-html="renderProblemMd(problem.solutionMd || '')" />
+        </details>
+      </section>
+
       <section class="block">
         <div class="section-head">
           <h2>示例</h2>
@@ -952,6 +963,12 @@ onUnmounted(() => {
 
 .block { margin-top: 34px; }
 .block:first-of-type { margin-top: 0; }
+.help-block { display: grid; gap: 10px; }
+.help-panel { padding: 12px 14px; }
+.help-panel summary {
+  cursor: pointer; font-weight: 650; font-size: 0.95rem; color: var(--ink);
+}
+.help-panel .desc { margin-top: 10px; }
 .block-t {
   margin: 0;
   padding: 16px 18px 0;

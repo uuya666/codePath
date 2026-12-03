@@ -1,4 +1,4 @@
-server:
+﻿server:
   port: 8080
 
 spring:
@@ -149,11 +149,11 @@ codepath:
       api-key: ${CODEPATH_OPENAI_API_KEY:}
       model: ${CODEPATH_OPENAI_MODEL:gpt-4o-mini}
     livekit:
-      # docker compose --profile livekit 后设 CODEPATH_LIVEKIT_ENABLED=true
+      # .\scripts\dev-livekit.ps1 后设 CODEPATH_LIVEKIT_ENABLED=true（secret 须 ≥32 字节）
       enabled: ${CODEPATH_LIVEKIT_ENABLED:false}
       url: ${CODEPATH_LIVEKIT_URL:ws://127.0.0.1:7880}
       api-key: ${CODEPATH_LIVEKIT_API_KEY:devkey}
-      api-secret: ${CODEPATH_LIVEKIT_API_SECRET:secret}
+      api-secret: ${CODEPATH_LIVEKIT_API_SECRET:codepath_livekit_dev_secret_32b!!}
       token-ttl-seconds: 7200
 
 management:

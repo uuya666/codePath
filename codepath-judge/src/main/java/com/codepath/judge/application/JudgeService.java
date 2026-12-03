@@ -154,6 +154,8 @@ public class JudgeService {
                 .title(p.getTitle())
                 .difficulty(p.getDifficulty())
                 .descriptionMd(p.getDescriptionMd())
+                .hintMd(p.getHintMd())
+                .solutionMd(p.getSolutionMd())
                 .timeLimitMs(p.getTimeLimitMs())
                 .memoryLimitMb(p.getMemoryLimitMb())
                 .samples(samples)

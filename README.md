@@ -82,6 +82,10 @@ CodePath 的目标是把这些环节连接成一条可执行的学习路径：
 | AI 模拟面试、结构化报告和追问 | 活动运营、完整数据看板与消息中心 |
 | 最小运营后台：用户、内容、题目和审核 | — |
 
+**明确不做（已移除，勿恢复）：** 微信 / uni-app / 小程序端；站内比赛（contest）。
+
+LiveKit 语音面试为**已落地可选组件**（默认关闭，见 `docs/ops-stack.md`）：启用后「实时语音」走 SFU；未启用回退本机信令 + `/voice` 存证。
+
 ### MVP 验收条件
 
 | 编号 | 验收条件 |
@@ -138,7 +142,7 @@ CodePath 的目标是把这些环节连接成一条可执行的学习路径：
 | 学习站 | 八类内容域（含 AI）、分类筛选、课程目录、章节正文、代码示例、上一篇/下一篇、学习进度、基础全文检索、阅读笔记、目录内 AI 问答、个性化学习计划 | 语义检索增强、跨课推荐 |
 | 在线判题 | 代码编辑、提交、异步判题、逐用例结果、错题沉淀、题库 JSON 导入、Java/C++/Python/JavaScript/Go/Rust/C#(Mono)/Kotlin；沙箱 CPU/pids/tmpfs/编译超时可配；RocketMQ Worker 可水平扩展（`dev-judge-stack.ps1`） | 更多语言、跨节点精细资源池调度面板 |
 | 项目集训营 | 按真实业务场景拆模块的官方营：ERP 进销存、WMS 仓储履约、AI 智能客服、外卖订单履约、CRM 线索转化；阶段任务串联课程章节 + 演示题 + 复盘；AI 生成支持澄清缺失项 → 方案预览（目录/模块/配置/初始文件/扩展点）→ 确认创建 / 按意见修订；冲突与信息不足时明确提示；**营内可选物料包**（接口文档 / 基础框架 / 前端 / 后端 / 数据库：在线预览、勾选获取、单包下载或一键打包可运行脚手架 ZIP） | 场景化题库扩充、对象存储版本化制品 |
-| AI 面试 | 出题、追问、rubric 评分、报告、薄弱点回链；简历/JD 解析与匹配（可模板降级） | 多面试官角色、语音面试（LiveKit 暂缓） |
+| AI 面试 | 出题、追问、rubric 评分、报告、薄弱点回链；简历/JD 解析与匹配（可模板降级）；语音面试（LiveKit SFU 可选，默认关，未启用回退本机信令） | 多面试官角色 |
 | 简历 · 岗位描述 | 简历/岗位描述 CRUD（载入编辑与更新）、结构化抬头/常用章节编辑、AI 生成/优化/包装、关键词与深度匹配；**导入** TXT/MD/HTML；**导出** Word（真实 `.docx`，Word/WPS 可继续编辑）/ MD / A4 HTML / PDF（走浏览器打印引擎，文字可选中可搜索）；空模板见 `apps/web/public/templates/resume-blue.html` | 完整 JSON 多模板主题、证件照上传、一键同步对象存储 |
 | 用户成长 | 训练记录、错题本、能力维度与进展、打卡与成长值、轻量社区 | 复杂活动运营与重度社区 |
 | 运营后台 | 内容域、课程、章节、正文、题目、测试用例和基础审核 | 活动配置、完整数据看板、质量运营体系 |
@@ -1097,3 +1101,14 @@ codepath/
 | 2026-12-03 | 练习沙箱整窗统一为一块玻璃：抬白与斜光从 `.io-pane` 上移到 `.sandbox::before`（`color-mix(#fff 2.4%, …)` + 铺满整窗的 3.5% 斜光），三栏之间那条纵向色差消失（实测三栏同为 `rgb(15,19,27)`，此前左/中 `rgb(9,13,22)`、右 `rgb(14,18,27)`）；`.runbar` / `.pp-head` / `.code-head` 底边与 `.pane-split` 线换 `--glass-hairline`；工具栏 `.sel` / `.stdin-inline` / `.btn.ghost` / `.pp-search` 由 `--surface-input` 实底改 4.5% 白 + hairline + 顶部内高光（hover 7%）；`registerGlassThemes()` 把 `editorOverviewRuler.border` 设为透明——默认 1px 亮线与分隔手柄并排就是两条；补 `prefers-reduced-transparency` 降级（窗口回 `--surface-muted`、控件回 `--surface-input`、输入卡回实底） | 用户要求「整个窗口都改为这种样式」：上一轮只改了右侧 AI 栏，三栏之间因此有色差 |
 | 2026-12-03 | 去掉练习沙箱代码区与 AI 栏之间的黑线：`.pane-split::before` 由 `var(--ink)`（浅色下 #0d1017、贯穿全高）改为 `var(--line)`，与左栏 `.problem-pane` 的 `border-right` 同档；短抓手由 `--ink` @.55 改 `color-mix(in srgb, var(--ink) 22%, transparent)`；悬停 / 拖动仍是 2px 品牌色（深浅两版实测 `rgb(22,119,255)`）。深色分隔线沿用 `--glass-hairline` | 用户截图圈出浅色下这根黑线，要求「去掉这个黑线」 |
 | 2026-12-03 | 练习沙箱进入页面不再自动弹出「输出」浮窗：`onMounted` 只从 `sessionStorage` 恢复上一次 `result`（保留「解释输出」等上下文），删掉 `outputOpen.value = true` 与随后那次 `placeOutputWindow()`；窗口默认关闭，要看得点工具栏「输出窗口」或重新运行一次（`run()` 里的 `openOutputWindow()` 不变，点运行仍然立刻出窗）。实测带缓存进入 `open:false`，点按钮后照常打开并显示上次输出 | 用户截图指出每次进练习沙箱都会被输出浮窗挡住，要求「运行窗口默认关闭」 |
+| 2026-12-03 | 落地桌面 `11.md` 待做：设置「模型列表」本机保存 + 练习沙箱 AI 栏快切；沙箱导题支持题库/本地 `.md|.txt`；题库 `hint_md`/`solution_md`（V87）与题页/沙箱折叠提示答案；社区硬违规拦截 + `*` 脱敏（`ContentModeration`，含去空白绕过检测与单测）；问题反馈用户端 `/feedback` + 运营后台仅管理员；头像默认小人图标与自适应框；V88 再灌 6 道演示题；插件「显示空白」「滚轮缩放」；`scripts/verify-sandbox.ps1`（可选 `-Smoke`） | 用户提供 `11.md` 清单并要求写入 CONTEXT 后继续落地 |
+| 2026-12-03 | 社区违规改为「关键词 + 向量相似度」双通道：`ContentModeration` 维护违规原型库，对发帖/评论/反馈做哈希向量与汉字 n-gram 向量检索，最高余弦 ≥ 0.58 直接拦截（提示「与违规样本高度相似」）；`HashTextEmbedding.cosine` 复用；单测覆盖改写句拦截与正常帖放行 | 用户要求违规内容使用向量相似度检索，相似度高的直接拦截 |
+| 2026-12-03 | 「Vue 组件与状态入门」由导学短课扩为完整大纲（Flyway V89）：8 章 18 节 80 块；复用既有 `vue-sfc-props` / `vue-reactivity-basics`；数据源 `.workbuddy/data_vue_component.py`，经 `gen_course.py` 生成；覆盖 Props/Emit、响应式、组合式、插槽、路由、Vite 与面试自测 | CONTEXT 剩余短课扩容优先 Vue |
+| 2026-12-03 | 「TypeScript 前端基础」扩为完整大纲（Flyway V90）：8 章 16 节 62 块；复用 `ts-primitives-union` / `ts-props-typing`；数据源 `.workbuddy/data_typescript_frontend.py`；覆盖联合/收窄、Vue props、泛型工具类型、API 边界与 tsconfig | CONTEXT 短课扩容续做 TS |
+| 2026-12-03 | AI 三门短课扩为完整大纲：`llm-prompt-basics`（V91，50 块）、`rag-agent-basics`（V92，47 块）、`llm-eval-safety`（V93，46 块），各 8 章 16 节；复用既有 slug；数据源 `.workbuddy/data_llm_prompt.py` / `data_rag_agent.py` / `data_llm_eval_safety.py` | CONTEXT 短课扩容续做 AI 域 |
+| 2026-12-03 | 面试宝典两门扩为完整大纲：`campus-interview-flow`（V94，45 块）、`common-interview-questions`（V95，42 块），各 8 章 16 节；复用 `interview-flow-anonymous` / `star-project-story` / `hashmap-basics-qa` / `tcp-http-qa` / `os-process-thread-qa`；CONTEXT 4.2 短课扩容全部 DONE | CONTEXT 短课扩容收口 |
+| 2026-12-03 | 面试宝典按《Java 大厂面试专题》知识库目录对齐（Flyway V96/V97）：流程课强化简历筛选/技能公式/模块三问/练手项目；题库课重组为集合·并发·JVM·Redis·MySQL·Spring/MyBatis·消息·微服务；正文用原创提纲，不复制课件原文 | 用户提供知识库 HTML 要求参照 |
+| 2026-12-03 | 面试宝典按知识库高频考点加深（V98/V99）：题库课 8 章 24 节 64 块；流程课 8 章 24 节；覆盖 CHM、AQS、类加载、Redis 锁与集群、MVCC、MyBatis、死信堆积、熔断限流与幂等等口述提纲 | 用户继续 CONTEXT；参照知识库加深 |
+| 2026-12-03 | Flyway V100 清理无课时空章节；CONTEXT 4.1–4.3 表内待办清空 | 用户继续 CONTEXT 任务 |
+| 2026-12-03 | 明确不做微信（uni-app / 小程序）与比赛（contest）：代码与入口此前已删；CONTEXT 从「暂缓」改为「已移除、勿恢复」 | 用户要求删除「微信 / 比赛」、不做该功能 |
+| 2026-12-03 | LiveKit 语音面试收口为可启用能力：`scripts/dev-livekit.ps1`、ops-stack 专节、`LiveKitTokenServiceTest`、面试页 RTC 通道提示；CONTEXT/README 去掉 LiveKit 暂缓；默认仍 `CODEPATH_LIVEKIT_ENABLED=false` | 用户「完成这个任务」（完成原暂缓的 LiveKit） |

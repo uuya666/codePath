@@ -1,0 +1,85 @@
+{
+  "nav": [
+    {
+      "chapter": "面试准备",
+      "count": "26",
+      "decks": [
+        "01-面试-准备篇"
+      ]
+    },
+    {
+      "chapter": "Redis",
+      "count": "85",
+      "decks": [
+        "02-Redis篇"
+      ]
+    },
+    {
+      "chapter": "MySQL 数据库",
+      "count": "91",
+      "decks": [
+        "03-MySQL篇"
+      ]
+    },
+    {
+      "chapter": "框架（Spring / MyBatis）",
+      "count": "53",
+      "decks": [
+        "04-框架篇"
+      ]
+    },
+    {
+      "chapter": "微服务",
+      "count": "53",
+      "decks": [
+        "05-微服务篇"
+      ]
+    },
+    {
+      "chapter": "消息中间件",
+      "count": "46",
+      "decks": [
+        "06-消息中间件篇"
+      ]
+    },
+    {
+      "chapter": "Java 集合",
+      "count": "100",
+      "decks": [
+        "07-常见集合篇"
+      ]
+    },
+    {
+      "chapter": "并发编程",
+      "count": "144",
+      "decks": [
+        "08-多线程相关面试题"
+      ]
+    },
+    {
+      "chapter": "JVM 虚拟机",
+      "count": "135",
+      "decks": [
+        "09-JVM相关面试题"
+      ]
+    },
+    {
+      "chapter": "企业场景与设计模式",
+      "count": "56",
+      "decks": [
+        "10-设计模式",
+        "11-常见技术场景"
+      ]
+    },
+    {
+      "chapter": "补充资料（源码 / 实战笔记）",
+      "count": "3",
+      "decks": [
+        "2026-12-03",
+        "hashmap源码",
+        "ELK搭建"
+      ]
+    }
+  ],
+  "decks": []
+}

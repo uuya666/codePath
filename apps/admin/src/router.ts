@@ -14,6 +14,7 @@ const router = createRouter({
         { path: 'lessons', component: () => import('./views/LessonsView.vue') },
         { path: 'problems', component: () => import('./views/ProblemsView.vue') },
         { path: 'users', component: () => import('./views/UsersView.vue') },
+        { path: 'feedback', component: () => import('./views/FeedbackView.vue') },
         { path: 'audit', component: () => import('./views/AuditView.vue') },
         { path: 'ai-logs', component: () => import('./views/AiLogsView.vue') },
         { path: 'retention', component: () => import('./views/RetentionView.vue') },

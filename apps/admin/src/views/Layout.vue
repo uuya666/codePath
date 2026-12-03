@@ -7,6 +7,7 @@
       <RouterLink to="/problems">题目管理</RouterLink>
       <RouterLink to="/categories">内容域</RouterLink>
       <RouterLink to="/users">用户</RouterLink>
+      <RouterLink to="/feedback">问题反馈</RouterLink>
       <RouterLink to="/audit">审计日志</RouterLink>
       <RouterLink to="/ai-logs">AI 调用</RouterLink>
       <RouterLink to="/retention">数据保留</RouterLink>

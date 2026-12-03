@@ -105,8 +105,43 @@
                   </div>
 
                   <template v-else>
+                    <!-- 已配置模型列表：保存后入库，方便一键切换 -->
+                    <div v-if="settings.profiles.length" class="profile-block">
+                      <div class="field-head">
+                        <label class="field-label">模型列表</label>
+                        <span class="field-hint">已配置 {{ settings.profiles.length }} 个，点击即可切换</span>
+                      </div>
+                      <ul class="profile-list">
+                        <li v-for="p in settings.profiles" :key="p.id">
+                          <button
+                            type="button"
+                            class="profile-item"
+                            :class="{ on: isActiveProfile(p) }"
+                            :disabled="settings.saving"
+                            @click="onApplyProfile(p)"
+                          >
+                            <ProviderMark :id="p.providerId" :name="p.name" :size="16" />
+                            <span class="profile-item__text">
+                              <b>{{ p.name }}</b>
+                              <i class="mono-ish">{{ p.model }}</i>
+                            </span>
+                            <AppIcon v-if="isActiveProfile(p)" name="check" :size="14" />
+                          </button>
+                          <button
+                            type="button"
+                            class="profile-del"
+                            title="从列表移除"
+                            aria-label="从列表移除"
+                            @click="settings.deleteProfile(p.id)"
+                          >
+                            <AppIcon name="close" :size="12" />
+                          </button>
+                        </li>
+                      </ul>
+                    </div>
+
                     <!-- 供应商 -->
-                    <div class="field-head">
+                    <div class="field-head" :class="{ 'field-head--gap': settings.profiles.length }">
                       <label class="field-label" for="sp-provider">
                         供应商
                         <span class="field-hint">（仅支持 OpenAI 兼容协议 API）</span>
@@ -370,6 +405,7 @@ import {
   readRecentModels,
   useSettingsStore,
   type AiModelPreset,
+  type AiModelProfile,
   type SettingsSection,
 } from '../stores/settings'
 import { useAuthStore } from '../stores/auth'
@@ -728,6 +764,30 @@ function onModelFocusOut(e: FocusEvent) {
   closeModel(false)
 }
 
+function isActiveProfile(p: AiModelProfile) {
+  const ai = settings.ai
+  if (!ai) return false
+  return ai.baseUrl === p.baseUrl && ai.model === p.model
+}
+
+async function onApplyProfile(p: AiModelProfile) {
+  formError.value = ''
+  testMsg.value = ''
+  try {
+    await settings.applyProfile(p)
+    draft.providerId = p.providerId
+    draft.baseUrl = p.baseUrl
+    draft.model = p.model
+    draft.enabled = p.enabled
+    draft.apiKey = p.apiKey || readLocalApiKey() || settings.ai?.apiKeyMasked || ''
+    syncDraftFromAi()
+    testMsg.value = `已切换到 ${p.name}`
+    testOk.value = true
+  } catch (e: any) {
+    formError.value = e?.message || '切换失败'
+  }
+}
+
 async function onSave() {
   formError.value = ''
   testMsg.value = ''
@@ -742,8 +802,16 @@ async function onSave() {
       model: draft.model.trim(),
       apiKey: draft.apiKey,
     })
+    settings.rememberProfile({
+      providerId: draft.providerId,
+      name: draft.model.trim(),
+      baseUrl: draft.baseUrl.trim(),
+      model: draft.model.trim(),
+      apiKey: draft.apiKey,
+      enabled: draft.enabled,
+    })
     syncDraftFromAi()
-    testMsg.value = '已保存'
+    testMsg.value = '已保存并加入模型列表'
     testOk.value = true
   } catch (e: any) {
     formError.value = e?.message || '保存失败'
@@ -1238,6 +1306,43 @@ html[data-theme="dark"] .sp-foot { border-top-color: rgba(255, 255, 255, 0.09); 
   gap: 10px;
 }
 .field-head--gap { margin-top: 10px; }
+
+.profile-block { margin-bottom: 4px; }
+.profile-list {
+  list-style: none; margin: 0; padding: 0;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.profile-list > li {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; align-items: stretch;
+}
+.profile-item {
+  display: flex; align-items: center; gap: 8px;
+  min-width: 0; text-align: left;
+  padding: 8px 10px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--panel);
+  color: var(--ink); cursor: pointer;
+}
+.profile-item:hover { border-color: color-mix(in srgb, var(--brand) 40%, var(--line)); }
+.profile-item.on {
+  border-color: color-mix(in srgb, var(--brand) 55%, var(--line));
+  background: color-mix(in srgb, var(--brand) 8%, var(--panel));
+}
+.profile-item__text {
+  display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1;
+}
+.profile-item__text b {
+  font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.profile-item__text i {
+  font-style: normal; font-size: 11.5px; color: var(--muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.profile-del {
+  width: 32px; border-radius: 10px; border: 1px solid var(--line);
+  background: transparent; color: var(--faint); cursor: pointer;
+  display: grid; place-items: center;
+}
+.profile-del:hover { color: var(--danger, #c0392f); border-color: currentColor; }
 .field-label {
   font-size: 13px;
   color: var(--muted);

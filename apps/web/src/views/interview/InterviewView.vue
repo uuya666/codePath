@@ -165,6 +165,7 @@
             >{{ liveMode ? '停止实时语音' : '实时语音' }}</button>
             <button class="btn ghost" :disabled="finishing" @click="finish">结束并生成报告</button>
           </div>
+          <p v-if="rtcModeHint" class="hint muted">{{ rtcModeHint }}</p>
         </template>
 
         <p v-if="voiceHint" class="hint">{{ voiceHint }}</p>
@@ -366,6 +367,19 @@ async function loadHistory() {
   }
 }
 
+async function refreshRtcStatus(sessionId: number) {
+  try {
+    const { data } = await http.get(`/interviews/${sessionId}/rtc`)
+    if (data?.mode === 'livekit' || data?.sfu) {
+      rtcModeHint.value = '实时语音通道：LiveKit SFU（启用后点「实时语音」入房）'
+    } else {
+      rtcModeHint.value = '实时语音通道：本机信令（未启用 LiveKit 时的降级；见 docs/ops-stack.md）'
+    }
+  } catch {
+    rtcModeHint.value = ''
+  }
+}
+
 async function openSession(id: number) {
   openingId.value = id
   error.value = ''
@@ -377,8 +391,10 @@ async function openSession(id: number) {
     if (data.status === 'ACTIVE') {
       openSse(data.sessionId)
       if (data.currentQuestion) speakQuestion(data.currentQuestion)
+      void refreshRtcStatus(data.sessionId)
     } else {
       closeSse()
+      rtcModeHint.value = ''
     }
   } catch (e: any) {
     error.value = e?.message || '打开会话失败'
@@ -414,6 +430,7 @@ function backToSetup() {
   answer.value = ''
   liveQuestion.value = ''
   streamHint.value = ''
+  rtcModeHint.value = ''
   reportPreview.value = ''
   exportHint.value = ''
   error.value = ''
@@ -441,6 +458,8 @@ const voiceHint = ref('')
 const voiceBusy = ref(false)
 const recording = ref(false)
 const liveMode = ref(false)
+/** 面试 RTC：livekit | signaling-only | 未知 */
+const rtcModeHint = ref('')
 const liveInterim = ref('')
 const liveLevel = ref(0)
 const pendingAudioUri = ref<string | null>(null)
@@ -676,6 +695,7 @@ async function start() {
     syncSessionQuery(data.sessionId)
     openSse(data.sessionId)
     if (data.currentQuestion) speakQuestion(data.currentQuestion)
+    void refreshRtcStatus(data.sessionId)
     void loadHistory()
   } catch (e: any) {
     error.value = e?.message || '无法开始面试，请稍后重试'
@@ -1040,6 +1060,7 @@ onUnmounted(() => {
 }
 .qa .toolbar { margin: 0; }
 .hint { margin: 0; font-size: 12px; color: var(--muted); }
+.hint.muted { opacity: 0.85; }
 
 .report { padding: 18px 20px 22px; }
 .report .section-head { margin-bottom: 14px; }

@@ -3,6 +3,7 @@ package com.codepath.community.application;
 import com.codepath.common.error.BizException;
 import com.codepath.common.error.ErrorCode;
 import com.codepath.common.growth.GrowthAwarder;
+import com.codepath.common.moderation.ContentModeration;
 import lombok.Builder;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
@@ -65,8 +66,8 @@ public class CommunityPostService {
                     return PostDetail.builder()
                             .id(rs.getLong("id"))
                             .userId(rs.getLong("user_id"))
-                            .title(rs.getString("title"))
-                            .bodyMd(rs.getString("body_md"))
+                            .title(ContentModeration.mask(rs.getString("title")))
+                            .bodyMd(ContentModeration.mask(rs.getString("body_md")))
                             .categoryCode(rs.getString("category_code"))
                             .authorName(rs.getString("display_name"))
                             .authorUsername(rs.getString("username"))
@@ -85,7 +86,7 @@ public class CommunityPostService {
                 """,
                 (rs, i) -> CommentView.builder()
                         .id(rs.getLong("id"))
-                        .bodyMd(rs.getString("body_md"))
+                        .bodyMd(ContentModeration.mask(rs.getString("body_md")))
                         .authorName(rs.getString("display_name"))
                         .createdAt(String.valueOf(rs.getTimestamp("created_at")))
                         .build(),
@@ -101,13 +102,16 @@ public class CommunityPostService {
         if (!StringUtils.hasText(title) || !StringUtils.hasText(bodyMd)) {
             throw new BizException(ErrorCode.BAD_REQUEST, "标题与正文必填");
         }
+        ContentModeration.assertPublishable(title, bodyMd);
+        String safeTitle = ContentModeration.mask(title.trim());
+        String safeBody = ContentModeration.mask(bodyMd.trim());
         LocalDateTime now = LocalDateTime.now();
         jdbcTemplate.update(
                 """
                 INSERT INTO community_post(user_id, title, body_md, category_code, status, created_at, updated_at)
                 VALUES (?,?,?,?,?,?,?)
                 """,
-                userId, title.trim(), bodyMd, blankToNull(categoryCode), "PUBLISHED", now, now);
+                userId, safeTitle, safeBody, blankToNull(categoryCode), "PUBLISHED", now, now);
         Long id = jdbcTemplate.queryForObject("SELECT MAX(id) FROM community_post WHERE user_id=?", Long.class, userId);
         GrowthAwarder awarder = growthAwarder.getIfAvailable();
         if (awarder != null) {
@@ -116,9 +120,9 @@ public class CommunityPostService {
         return PostSummary.builder()
                 .id(id)
                 .userId(userId)
-                .title(title.trim())
+                .title(safeTitle)
                 .categoryCode(blankToNull(categoryCode))
-                .preview(bodyMd.length() > 160 ? bodyMd.substring(0, 160) : bodyMd)
+                .preview(safeBody.length() > 160 ? safeBody.substring(0, 160) : safeBody)
                 .createdAt(now.toString())
                 .build();
     }
@@ -130,6 +134,8 @@ public class CommunityPostService {
         if (!StringUtils.hasText(body)) {
             throw new BizException(ErrorCode.BAD_REQUEST, "评论不能为空");
         }
+        ContentModeration.assertPublishable(body);
+        String safeBody = ContentModeration.mask(body.trim());
         Integer exists = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM community_post WHERE id=? AND status='PUBLISHED'", Integer.class, postId);
         if (exists == null || exists == 0) {
@@ -138,7 +144,7 @@ public class CommunityPostService {
         LocalDateTime now = LocalDateTime.now();
         jdbcTemplate.update(
                 "INSERT INTO community_comment(post_id, user_id, body_md, created_at) VALUES (?,?,?,?)",
-                postId, userId, body.trim(), now);
+                postId, userId, safeBody, now);
         Long id = jdbcTemplate.queryForObject("SELECT MAX(id) FROM community_comment WHERE post_id=?", Long.class, postId);
         String name = jdbcTemplate.query(
                 "SELECT display_name FROM cp_user WHERE id=?",
@@ -146,7 +152,7 @@ public class CommunityPostService {
                 userId);
         return CommentView.builder()
                 .id(id)
-                .bodyMd(body.trim())
+                .bodyMd(safeBody)
                 .authorName(name)
                 .createdAt(now.toString())
                 .build();
@@ -179,9 +185,9 @@ public class CommunityPostService {
         return PostSummary.builder()
                 .id(rs.getLong("id"))
                 .userId(rs.getLong("user_id"))
-                .title(rs.getString("title"))
+                .title(ContentModeration.mask(rs.getString("title")))
                 .categoryCode(rs.getString("category_code"))
-                .preview(rs.getString("preview"))
+                .preview(ContentModeration.mask(rs.getString("preview")))
                 .authorName(rs.getString("display_name"))
                 .authorUsername(rs.getString("username"))
                 .createdAt(String.valueOf(rs.getTimestamp("created_at")))
