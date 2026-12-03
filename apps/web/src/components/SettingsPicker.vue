@@ -1133,6 +1133,11 @@ html[data-theme="dark"] .sp-nav {
   width: 32px;
   height: 32px;
   display: grid;
+  /* 收起态里图标和隐藏文字（max-width:0 但仍占一行）必须叠在同一格，
+     否则 grid 自动排成两行，图标会被顶到上半格、看着偏右上 */
+  grid-template-areas: 'only';
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr;
   place-items: center;
   padding: 0;
   border: 0;
@@ -1143,6 +1148,7 @@ html[data-theme="dark"] .sp-nav {
   cursor: pointer;
   transition: background 150ms var(--ease), color 150ms var(--ease);
 }
+.sp-nav__toggle > * { grid-area: only; }
 /* 视觉 32×32，热区补到 44×44 */
 .sp-nav__toggle::before {
   content: '';

@@ -3,7 +3,6 @@
     <header class="page-head">
       <div>
         <h1>我的学习计划</h1>
-        <p class="sub">按选定路线、进度、错题与薄弱点动态生成下一步</p>
       </div>
       <div class="page-actions">
         <button class="btn ghost" type="button" :disabled="busy || !auth.token" @click="refresh">重新生成</button>

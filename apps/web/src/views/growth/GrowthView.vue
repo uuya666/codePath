@@ -3,7 +3,6 @@
     <header class="page-head">
       <div>
         <h1>打卡日历</h1>
-        <p class="sub">每日打卡累积连续天数与成长值，下方可看近 12 周热力。</p>
       </div>
       <div v-if="profile" class="page-actions">
         <button class="btn" :disabled="profile.checkedInToday || busy" @click="checkin">

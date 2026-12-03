@@ -5,7 +5,6 @@
     <header class="page-head">
       <div>
         <h1>我的提交</h1>
-        <p class="sub">跨题目查看最近判题结果，可回看详情或重练</p>
       </div>
       <div class="page-actions">
         <button class="btn ghost" type="button" :disabled="loading" @click="load">

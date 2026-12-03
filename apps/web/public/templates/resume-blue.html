@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>个人简历 · 编程方向模板</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #e8ebf0;
+    font-family: "Microsoft YaHei", "PingFang SC", "SimSun", sans-serif;
+    color: #333;
+    display: flex;
+    justify-content: center;
+    padding: 24px 0;
+  }
+  .page {
+    width: 210mm;
+    min-height: 297mm;
+    background: #fff;
+    padding: 22mm 18mm 16mm;
+    box-shadow: 0 8px 30px rgba(0,0,0,.18);
+    position: relative;
+  }
+  /* 顶部 */
+  .top { display: flex; align-items: flex-start; justify-content: space-between; }
+  .titles { display: flex; align-items: center; gap: 12px; }
+  .titles h1 { font-size: 36px; color: #2b5d99; font-weight: 500; letter-spacing: 2px; }
+  .titles .bar { width: 2px; height: 46px; background: #2b5d99; }
+  .titles .sub { display: flex; flex-direction: column; gap: 3px; }
+  .titles .sub span { font-size: 12px; color: #666; }
+  .titles .sub .en { font-size: 20px; color: #2b5d99; letter-spacing: .5px; }
+  .blue-bar { height: 14px; background: #2b5d99; margin-top: 14px; }
+  /* 区块标题 */
+  .section { margin-top: 18px; }
+  .sec-title {
+    height: 22px;
+    background: linear-gradient(90deg, #2b5d99 0%, #3f6fae 100%);
+    color: #fff;
+    font-size: 13px;
+    font-weight: bold;
+    padding: 0 12px;
+    display: inline-flex;
+    align-items: center;
+    position: relative;
+    min-width: 130px;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+    margin-bottom: 8px;
+  }
+  .sec-title::after {
+    content: "";
+    position: absolute;
+    right: -4px; top: 0;
+    width: 14px; height: 22px;
+    background: #9ab6dc;
+    clip-path: polygon(0 0, 100% 0, 0 100%);
+    z-index: -1;
+  }
+  .rule { height: 1px; background: #b9c5d6; margin: 0 0 8px; }
+  /* 基本信息 */
+  .info { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; row-gap: 7px; position: relative; padding-right: 130px; font-size: 12px; }
+  .info span.label { color: #666; display: inline-block; width: 70px; white-space: nowrap; }
+  .photo {
+    position: absolute; right: 0; top: -6px;
+    width: 108px; height: 138px;
+    border: 1px solid #ccd5e2;
+    background: linear-gradient(135deg, #eef2f8, #dce5f0);
+    display: flex; align-items: center; justify-content: center;
+    color: #8fa4bf; font-size: 12px; text-align: center;
+  }
+  .photo svg { opacity: .75; }
+  /* 通用行 */
+  .row { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 6px; }
+  .row .left { font-weight: bold; }
+  .row .right { color: #444; }
+  .content { font-size: 12px; line-height: 1.75; color: #333; }
+  .content p { margin: 1px 0; }
+  .content ol { margin: 2px 0 0 20px; }
+  .content li { margin: 1px 0; }
+  .tag { color: #2b5d99; font-weight: bold; }
+  .foot { position: absolute; bottom: 8mm; left: 0; right: 0; text-align: center; font-size: 10px; color: #aaa; }
+  @media print {
+    body { background: #fff; padding: 0; }
+    .page { box-shadow: none; width: 100%; min-height: auto; padding: 14mm 16mm; }
+    @page { size: A4; margin: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="top">
+    <div class="titles">
+      <h1>个人简历</h1>
+      <div class="bar"></div>
+      <div class="sub">
+        <span class="en">Personal resume</span>
+      </div>
+    </div>
+  </div>
+  <div class="blue-bar"></div>
+
+  <div class="section">
+    <div class="sec-title">基本信息</div>
+    <div class="rule"></div>
+    <div class="info">
+      <div><span class="label">姓　名：</span>林知远</div>
+      <div><span class="label">出生年月：</span>2001.09</div>
+      <div><span class="label">民　族：</span>汉</div>
+      <div><span class="label">政治面貌：</span>中共党员</div>
+      <div><span class="label">电　话：</span>13866668888</div>
+      <div><span class="label">毕业院校：</span>复旦大学</div>
+      <div><span class="label">邮　箱：</span>linzhiyuan@email.com</div>
+      <div><span class="label">学　历：</span>本科</div>
+      <div><span class="label">住　址：</span>上海市浦东新区</div>
+      <div><span class="label">目标职位：</span>Java 后端开发工程师</div>
+      <div class="photo">
+        <svg width="70" height="90" viewBox="0 0 70 90" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="35" cy="30" r="15" fill="#b9c9de"/>
+          <path d="M8 88c0-20 12-30 27-30s27 10 27 30" fill="#b9c9de"/>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="sec-title">教育背景</div>
+    <div class="rule"></div>
+    <div class="row">
+      <span class="left">2020.09-2024.06</span>
+      <span>复旦大学</span>
+      <span class="right">计算机科学与技术 · 本科</span>
+    </div>
+    <div class="content">
+      <p><b>主修课程：</b></p>
+      <p>数据结构、算法设计与分析、操作系统、计算机网络、数据库系统原理、软件工程、Java 程序设计、Web 前端开发、编译原理、机器学习基础等。</p>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="sec-title">实习经历</div>
+    <div class="rule"></div>
+    <div class="row">
+      <span class="left">2023.03-2023.08</span>
+      <span>星云科技有限公司</span>
+      <span class="right">软件开发实习生</span>
+    </div>
+    <div class="content">
+      <p><b>工作描述：</b></p>
+      <ol>
+        <li>负责公司管理后台前端页面开发，使用 Vue3 + TypeScript 实现组件化开发，提升页面复用率与开发效率。</li>
+        <li>参与后端接口设计与开发，基于 Java Spring Boot 实现用户登录、权限管理等模块，配合完成前后端联调。</li>
+        <li>使用 MySQL 进行数据库表设计与 SQL 优化，结合 Redis 缓存热点数据，提升接口响应速度。</li>
+        <li>编写单元测试并使用 Git 进行版本管理，参与代码评审，修复线上缺陷 10+ 项，页面首屏加载时间缩短 30%。</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="sec-title">项目经历</div>
+    <div class="rule"></div>
+    <div class="row">
+      <span class="left">2021.09-2024.06</span>
+      <span>校园二手交易平台（前后端开发）</span>
+      <span class="right">项目负责人 / 核心开发</span>
+    </div>
+    <div class="content">
+      <p><span class="tag">项目描述：</span>面向校园用户实现商品发布、搜索、收藏、订单管理等全流程功能，采用前后端分离架构，技术栈为 Vue3 + TypeScript + Spring Boot + MySQL + Redis。</p>
+      <p><span class="tag">主要工作：</span>负责用户模块与订单模块的设计与开发，使用 Redis 缓存热门商品数据；组织 5 人小组通过 Git 协作与敏捷迭代完成 3 个版本上线，系统支持 100+ 并发访问。</p>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="sec-title">专业技能</div>
+    <div class="rule"></div>
+    <div class="content">
+      <p><b>编程语言：</b>熟练掌握 Java、Python、JavaScript，熟悉 TypeScript、SQL，了解 C++。</p>
+      <p><b>开发框架：</b>熟悉 Spring Boot、Spring MVC、MyBatis、Vue3、React，具备前后端分离项目开发经验。</p>
+      <p><b>数据与工具：</b>掌握 MySQL、Redis，熟悉 Git、IDEA、Postman、Docker；了解 Linux、Nginx，具备接口联调与项目部署经验。</p>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="sec-title">技能证书</div>
+    <div class="rule"></div>
+    <div class="content">
+      <p><b>获得荣誉：</b>国家励志奖学金、校级三好学生、校级一等奖学金</p>
+      <p><b>获得证书：</b>全国计算机等级考试四级、软件设计师证书、大学英语六级</p>
+    </div>
+  </div>
+
+  <div class="foot">个人简历 · Personal resume</div>
+</div>
+</body>
+</html>

@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { monacoLanguageId } from '../lib/editorPlugins'
+import type { IconName } from '../components/iconNames'
 
 export type PluginKind = 'language' | 'tool'
 export type PluginLang =
@@ -29,6 +30,12 @@ export type EditorPlugin = {
   tag?: string
   version?: string
   author?: string
+  /** 语言包的字母标记，1~3 个字符；工具插件不用 */
+  mark?: string
+  /** 语言包的识别色，只用来调底/边/字三档色阶，见 LangMark */
+  accent?: string
+  /** 工具插件的图标名 */
+  icon?: IconName
 }
 
 const STORAGE_KEY = 'cp_plugins_v1'
@@ -36,6 +43,8 @@ const STORAGE_KEY = 'cp_plugins_v1'
 export const EDITOR_PLUGINS: EditorPlugin[] = [
   {
     id: 'lang-python',
+    mark: 'Py',
+    accent: '#3776ab',
     name: 'Python',
     desc: 'CPython 语法高亮、模板片段与练习沙箱运行',
     kind: 'language',
@@ -48,6 +57,8 @@ export const EDITOR_PLUGINS: EditorPlugin[] = [
   },
   {
     id: 'lang-java',
+    mark: 'Jv',
+    accent: '#e76f00',
     name: 'Java',
     desc: 'Java 17 语法高亮、模板片段与练习沙箱运行',
     kind: 'language',
@@ -60,6 +71,8 @@ export const EDITOR_PLUGINS: EditorPlugin[] = [
   },
   {
     id: 'lang-cpp',
+    mark: 'C++',
+    accent: '#00599c',
     name: 'C++',
     desc: 'C++17 语法高亮、模板片段与练习沙箱运行',
     kind: 'language',
@@ -72,6 +85,8 @@ export const EDITOR_PLUGINS: EditorPlugin[] = [
   },
   {
     id: 'lang-javascript',
+    mark: 'JS',
+    accent: '#d8b422',
     name: 'JavaScript',
     desc: 'Node.js 语法高亮、模板片段与练习沙箱 / 判题运行',
     kind: 'language',
@@ -84,6 +99,8 @@ export const EDITOR_PLUGINS: EditorPlugin[] = [
   },
   {
     id: 'lang-typescript',
+    mark: 'TS',
+    accent: '#3178c6',
     name: 'TypeScript',
     desc: 'TS 语法高亮与类型着色（编辑预览）',
     kind: 'language',
@@ -96,6 +113,8 @@ export const EDITOR_PLUGINS: EditorPlugin[] = [
   },
   {
     id: 'lang-go',
+    mark: 'Go',
+    accent: '#00a7d0',
     name: 'Go',
     desc: 'Go 语法高亮、模板片段与练习沙箱 / 判题运行',
     kind: 'language',
@@ -108,6 +127,8 @@ export const EDITOR_PLUGINS: EditorPlugin[] = [
   },
   {
     id: 'lang-rust',
+    mark: 'Rs',
+    accent: '#c2410c',
     name: 'Rust',
     desc: 'Rust 语法高亮、模板片段与练习沙箱 / 判题运行',
     kind: 'language',
@@ -120,6 +141,8 @@ export const EDITOR_PLUGINS: EditorPlugin[] = [
   },
   {
     id: 'lang-sql',
+    mark: 'SQL',
+    accent: '#d97706',
     name: 'SQL',
     desc: 'SQL 关键字高亮与查询片段',
     kind: 'language',
@@ -132,6 +155,8 @@ export const EDITOR_PLUGINS: EditorPlugin[] = [
   },
   {
     id: 'lang-csharp',
+    mark: 'C#',
+    accent: '#7a3fa8',
     name: 'C#',
     desc: 'C#（Mono）语法高亮、模板片段与练习沙箱 / 判题运行',
     kind: 'language',
@@ -144,6 +169,8 @@ export const EDITOR_PLUGINS: EditorPlugin[] = [
   },
   {
     id: 'lang-kotlin',
+    mark: 'Kt',
+    accent: '#7f52ff',
     name: 'Kotlin',
     desc: 'Kotlin（kotlinc + JVM）语法高亮、模板片段与练习沙箱 / 判题运行',
     kind: 'language',
@@ -156,6 +183,8 @@ export const EDITOR_PLUGINS: EditorPlugin[] = [
   },
   {
     id: 'lang-php',
+    mark: 'PHP',
+    accent: '#6b6fb0',
     name: 'PHP',
     desc: 'PHP 语法高亮（编辑预览）',
     kind: 'language',
@@ -168,6 +197,8 @@ export const EDITOR_PLUGINS: EditorPlugin[] = [
   },
   {
     id: 'lang-ruby',
+    mark: 'Rb',
+    accent: '#cc342d',
     name: 'Ruby',
     desc: 'Ruby 语法高亮（编辑预览）',
     kind: 'language',
@@ -180,6 +211,8 @@ export const EDITOR_PLUGINS: EditorPlugin[] = [
   },
   {
     id: 'lang-swift',
+    mark: 'Sw',
+    accent: '#ef5138',
     name: 'Swift',
     desc: 'Swift 语法高亮（编辑预览）',
     kind: 'language',
@@ -192,6 +225,7 @@ export const EDITOR_PLUGINS: EditorPlugin[] = [
   },
   {
     id: 'tool-format',
+    icon: 'format',
     name: '基础格式化',
     desc: '整理缩进、行尾空白；支持手动格式化与运行前格式化',
     kind: 'tool',
@@ -201,6 +235,7 @@ export const EDITOR_PLUGINS: EditorPlugin[] = [
   },
   {
     id: 'tool-snippets',
+    icon: 'snippet',
     name: '代码片段',
     desc: '在练习沙箱与题库编辑器快速插入当前语言常用片段',
     kind: 'tool',
@@ -210,6 +245,7 @@ export const EDITOR_PLUGINS: EditorPlugin[] = [
   },
   {
     id: 'tool-minimap',
+    icon: 'minimap',
     name: '代码缩略图',
     desc: '编辑器右侧显示代码鸟瞰图',
     kind: 'tool',
@@ -219,6 +255,7 @@ export const EDITOR_PLUGINS: EditorPlugin[] = [
   },
   {
     id: 'tool-word-wrap',
+    icon: 'wrap',
     name: '自动换行',
     desc: '长行在编辑器内自动折行',
     kind: 'tool',
@@ -228,6 +265,7 @@ export const EDITOR_PLUGINS: EditorPlugin[] = [
   },
   {
     id: 'tool-bracket-color',
+    icon: 'brackets',
     name: '括号着色',
     desc: '彩虹括号，便于匹配嵌套结构',
     kind: 'tool',
@@ -237,6 +275,7 @@ export const EDITOR_PLUGINS: EditorPlugin[] = [
   },
   {
     id: 'tool-sticky-scroll',
+    icon: 'sticky',
     name: '粘性滚动',
     desc: '滚动时固定显示当前作用域标题',
     kind: 'tool',
@@ -350,6 +389,9 @@ export const usePluginsStore = defineStore('plugins', () => {
       wordWrap: (isEnabled('tool-word-wrap') ? 'on' : 'off') as 'on' | 'off',
       bracketPairColorization: { enabled: isEnabled('tool-bracket-color') },
       stickyScroll: { enabled: isEnabled('tool-sticky-scroll') },
+      /* 滚动条与全站一致：8px 细条，圆角靠 main.css 里 .scrollbar > .slider 的 border-radius，
+         关掉默认的滚动阴影，免得在玻璃窗口上多出一圈灰边 */
+      scrollbar: { verticalScrollbarSize: 8, horizontalScrollbarSize: 8, useShadows: false },
     }
   }
 

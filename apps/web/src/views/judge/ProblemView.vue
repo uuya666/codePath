@@ -97,7 +97,15 @@
               @click="submit"
             >
               {{ submitting ? '提交中…' : '提交代码' }}
-              <kbd v-if="!submitting && auth.token" class="run-kbd">⌃↵</kbd>
+              <kbd v-if="!submitting && auth.token" class="run-kbd" aria-hidden="true">
+                <span class="run-kbd__key">{{ modKey }}</span>
+                <span class="run-kbd__key">
+                  <svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M13.2 3.1v4.3a2 2 0 0 1-2 2H3.6" />
+                    <path d="M6.4 6.5 3.4 9.4l3 2.9" />
+                  </svg>
+                </span>
+              </kbd>
             </button>
           </div>
           <div ref="editorEl" class="monaco-host" />
@@ -206,10 +214,11 @@ import type { LanguageMeta, ProblemDetail, SubmissionStatus, SubmissionSummary }
 import { StatusTag } from '@codepath/ui'
 import { api } from '../../api/client'
 import { http } from '../../api/http'
+import { renderProblemMd } from '../../utils/problemMd'
 import { useAuthStore } from '../../stores/auth'
 import { usePluginsStore } from '../../stores/plugins'
 import { useThemeStore } from '../../stores/theme'
-import { formatByLanguage, languageSnippets } from '../../lib/editorPlugins'
+import { GLASS_THEME, formatByLanguage, languageSnippets, registerGlassThemes } from '../../lib/editorPlugins'
 
 const route = useRoute()
 const router = useRouter()
@@ -217,7 +226,7 @@ const auth = useAuthStore()
 const plugins = usePluginsStore()
 const { isDark } = storeToRefs(useThemeStore())
 function monacoTheme() {
-  return isDark.value ? 'vs-dark' : 'vs'
+  return isDark.value ? GLASS_THEME.dark : GLASS_THEME.light
 }
 const problem = ref<ProblemDetail | null>(null)
 const loading = ref(false)
@@ -235,6 +244,9 @@ const isAc = computed(() => {
 })
 const LANG_KEY = 'codepath.judge.language'
 const DRAFT_KEY = 'codepath.judge.problemDrafts'
+/** 提交快捷键的修饰键按平台显示：mac 用 ⌘，其余用 Ctrl */
+const IS_MAC = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent)
+const modKey = IS_MAC ? '⌘' : 'Ctrl'
 type DraftBag = { code: string; dirty?: boolean }
 const savedLang = (() => {
   try {
@@ -528,68 +540,13 @@ function maybeAutoAddMistake() {
   void addMistake(true)
 }
 
-function renderProblemMd(raw: string): string {
-  const text = (raw || '').replace(/\r\n/g, '\n').trim()
-  if (!text) return ''
-  const esc = (s: string) =>
-    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-  const parts: string[] = []
-  let i = 0
-  const lines = text.split('\n')
-  while (i < lines.length) {
-    const line = lines[i]
-    if (line.startsWith('```')) {
-      const lang = esc(line.slice(3).trim())
-      const buf: string[] = []
-      i++
-      while (i < lines.length && !lines[i].startsWith('```')) {
-        buf.push(lines[i])
-        i++
-      }
-      parts.push(`<pre class="md-code"><code class="lang-${lang}">${esc(buf.join('\n'))}</code></pre>`)
-      i++
-      continue
-    }
-    if (/^#{1,3}\s+/.test(line)) {
-      const level = line.match(/^#+/)![0].length
-      parts.push(`<h${level}>${inlineMd(esc(line.replace(/^#{1,3}\s+/, '')))}</h${level}>`)
-      i++
-      continue
-    }
-    if (/^[-*]\s+/.test(line)) {
-      const items: string[] = []
-      while (i < lines.length && /^[-*]\s+/.test(lines[i])) {
-        items.push(`<li>${inlineMd(esc(lines[i].replace(/^[-*]\s+/, '')))}</li>`)
-        i++
-      }
-      parts.push(`<ul>${items.join('')}</ul>`)
-      continue
-    }
-    if (!line.trim()) {
-      i++
-      continue
-    }
-    const para: string[] = []
-    while (i < lines.length && lines[i].trim() && !/^#{1,3}\s+/.test(lines[i]) && !/^[-*]\s+/.test(lines[i]) && !lines[i].startsWith('```')) {
-      para.push(lines[i])
-      i++
-    }
-    parts.push(`<p>${inlineMd(esc(para.join('\n')))}</p>`)
-  }
-  return parts.join('')
-}
-
-function inlineMd(s: string) {
-  return s
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
-    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/\n/g, '<br>')
-}
 const history = ref<SubmissionSummary[]>([])
 let lastSubmitAt = 0
 const editorEl = ref<HTMLElement | null>(null)
 let editor: Monaco.editor.IStandaloneCodeEditor | null = null
 let monacoApi: typeof Monaco | null = null
+/** 玻璃主题只注册一次，与练习沙箱共用 lib/editorPlugins 里的定义 */
+let themesReady = false
 let timer: number | undefined
 
 const langMap: Record<string, string> = {
@@ -609,6 +566,10 @@ async function ensureEditor() {
   if (!monacoApi) {
     monacoApi = await import('monaco-editor')
   }
+  if (!themesReady) {
+    registerGlassThemes(monacoApi)
+    themesReady = true
+  }
   if (!editor) {
     editor = monacoApi.editor.create(editorEl.value, {
       value: code.value,
@@ -616,6 +577,9 @@ async function ensureEditor() {
       theme: monacoTheme(),
       automaticLayout: true,
       fontSize: 14,
+      // 与练习沙箱一致：行距 + 上下内边距，代码不贴边
+      lineHeight: 23,
+      padding: { top: 12, bottom: 12 },
       fontFamily: 'IBM Plex Mono, ui-monospace, monospace',
       ...plugins.editorOptions(),
     })
@@ -891,7 +855,7 @@ watch(
   },
 )
 watch(isDark, () => {
-  monacoApi?.editor.setTheme(monacoTheme())
+  if (monacoApi && themesReady) monacoApi.editor.setTheme(monacoTheme())
 })
 watch(
   () => plugins.enabledIds.slice(),
@@ -1084,17 +1048,47 @@ onUnmounted(() => {
   gap: 8px;
 }
 .runbar .hint + .submit { margin-left: 0; }
+/* 快捷键徽标：拆成两个独立键帽，避免修饰键与回车挤在一起糊成一块 */
 .run-kbd {
-  font: inherit;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  padding: 1px 5px;
-  border-radius: 5px;
-  border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
-  opacity: 0.78;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
 }
-.monaco-host { height: 380px; background: #0d1017; }
+.run-kbd__key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 4.5px;
+  border: 1px solid color-mix(in srgb, currentColor 32%, transparent);
+  background: color-mix(in srgb, currentColor 11%, transparent);
+  font: 600 10.5px/1 var(--font-sans);
+  letter-spacing: 0;
+}
+.run-kbd__key svg { display: block; }
+.monaco-host { height: 380px; background: transparent; }
+/* 编辑卡片玻璃化：底色挪到 ::before，负 z-index 保证工具栏下拉不被代码区盖住
+   （原理与练习沙箱 .sandbox 相同，见 README「深色主题玻璃层级规范」） */
+.editor-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background-color: transparent;
+  border-color: var(--glass-hairline);
+  box-shadow: var(--glass-elev-2);
+}
+.editor-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: color-mix(in srgb, var(--panel) calc(var(--glass-window-alpha, 0.88) * 100%), transparent);
+  -webkit-backdrop-filter: var(--glass-blur-window);
+  backdrop-filter: var(--glass-blur-window);
+}
 .monaco-host :deep(.monaco-editor) { border-radius: 0; }
 .submit-err { margin-top: 10px; }
 

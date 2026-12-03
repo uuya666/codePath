@@ -3,7 +3,6 @@
     <header class="page-head">
       <div>
         <h1>AI 模拟面试</h1>
-        <p class="sub">受控流程：出题 → 追问（SSE）→ 结构化报告（模板降级会明确标注）</p>
       </div>
       <div class="page-actions">
         <button v-if="session" class="btn ghost" type="button" @click="backToSetup">返回列表</button>

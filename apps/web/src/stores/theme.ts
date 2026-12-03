@@ -141,6 +141,23 @@ type StoredTheme = {
   customBrand: string
   wallpaper: WallpaperId
   wallpaperDim: number
+  /** 深色主题卡片玻璃的不透明度（百分比整数，越大越实） */
+  cardAlpha: number
+  /** 深色主题窗口玻璃的不透明度（设置弹窗 / 认证卡） */
+  windowAlpha: number
+}
+
+/** 卡片 / 窗口玻璃的默认不透明度，与 main.css 里 --glass-*-bg 的回落值一致 */
+export const GLASS_ALPHA_DEFAULT = { card: 76, window: 88 } as const
+export const GLASS_ALPHA_RANGE = {
+  card: { min: 55, max: 95 },
+  window: { min: 70, max: 100 },
+} as const
+
+function clampAlpha(n: unknown, fallback: number, min: number, max: number) {
+  const v = typeof n === 'number' ? n : Number(n)
+  if (!Number.isFinite(v)) return fallback
+  return Math.max(min, Math.min(max, Math.round(v)))
 }
 
 function clampByte(n: number) {
@@ -253,6 +270,18 @@ function readStored(): StoredTheme & { customWallpaper: string } {
         customBrand,
         wallpaper,
         wallpaperDim: clampDim(parsed.wallpaperDim),
+        cardAlpha: clampAlpha(
+          parsed.cardAlpha,
+          GLASS_ALPHA_DEFAULT.card,
+          GLASS_ALPHA_RANGE.card.min,
+          GLASS_ALPHA_RANGE.card.max,
+        ),
+        windowAlpha: clampAlpha(
+          parsed.windowAlpha,
+          GLASS_ALPHA_DEFAULT.window,
+          GLASS_ALPHA_RANGE.window.min,
+          GLASS_ALPHA_RANGE.window.max,
+        ),
         customWallpaper,
       }
     }
@@ -266,6 +295,8 @@ function readStored(): StoredTheme & { customWallpaper: string } {
     customBrand: '#1677ff',
     wallpaper: 'none',
     wallpaperDim: 58,
+    cardAlpha: GLASS_ALPHA_DEFAULT.card,
+    windowAlpha: GLASS_ALPHA_DEFAULT.window,
     customWallpaper,
   }
 }
@@ -323,6 +354,12 @@ function applyDom(state: StoredTheme & { customWallpaper: string }) {
       `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${state.base === 'dark' ? 0.22 : 0.12})`,
     )
   }
+
+  // 深色玻璃透明度：卡片 / 窗口两档可调。CSS 侧把这两个值当 rgba() 的 alpha 用，
+  // 壁纸档沿用原有的「比无壁纸高 8 个百分点」补偿，避免照片高频明暗把字吃掉。
+  root.style.setProperty('--glass-card-alpha', String(state.cardAlpha / 100))
+  root.style.setProperty('--glass-card-alpha-wall', String(Math.min(1, (state.cardAlpha + 8) / 100)))
+  root.style.setProperty('--glass-window-alpha', String(state.windowAlpha / 100))
 
   const image = resolveWallpaperImage(state.wallpaper, state.customWallpaper, state.base)
   const enabled = Boolean(image) && state.wallpaper !== 'none'
@@ -389,6 +426,8 @@ export const useThemeStore = defineStore('theme', () => {
   const customBrand = ref(stored.customBrand)
   const wallpaper = ref<WallpaperId>(stored.wallpaper)
   const wallpaperDim = ref(stored.wallpaperDim)
+  const cardAlpha = ref(stored.cardAlpha)
+  const windowAlpha = ref(stored.windowAlpha)
   const customWallpaper = ref(stored.customWallpaper)
   const pickerOpen = ref(false)
 
@@ -402,6 +441,8 @@ export const useThemeStore = defineStore('theme', () => {
     customBrand: customBrand.value,
     wallpaper: wallpaper.value,
     wallpaperDim: wallpaperDim.value,
+    cardAlpha: cardAlpha.value,
+    windowAlpha: windowAlpha.value,
     customWallpaper: customWallpaper.value,
   })
 
@@ -423,6 +464,8 @@ export const useThemeStore = defineStore('theme', () => {
       customBrand: customBrand.value,
       wallpaper: wallpaper.value,
       wallpaperDim: wallpaperDim.value,
+      cardAlpha: cardAlpha.value,
+      windowAlpha: windowAlpha.value,
       customWallpaper: customWallpaper.value,
     }
   }
@@ -435,6 +478,8 @@ export const useThemeStore = defineStore('theme', () => {
       customBrand: customBrand.value,
       wallpaper: wallpaper.value,
       wallpaperDim: wallpaperDim.value,
+      cardAlpha: cardAlpha.value,
+      windowAlpha: windowAlpha.value,
     }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload))
     localStorage.setItem(LEGACY_KEY, base.value)
@@ -517,6 +562,24 @@ export const useThemeStore = defineStore('theme', () => {
     persist()
   }
 
+  function setCardAlpha(v: number) {
+    const { min, max } = GLASS_ALPHA_RANGE.card
+    cardAlpha.value = clampAlpha(v, GLASS_ALPHA_DEFAULT.card, min, max)
+    persist()
+  }
+
+  function setWindowAlpha(v: number) {
+    const { min, max } = GLASS_ALPHA_RANGE.window
+    windowAlpha.value = clampAlpha(v, GLASS_ALPHA_DEFAULT.window, min, max)
+    persist()
+  }
+
+  function resetGlassAlpha() {
+    cardAlpha.value = GLASS_ALPHA_DEFAULT.card
+    windowAlpha.value = GLASS_ALPHA_DEFAULT.window
+    persist()
+  }
+
   function setCustomWallpaperUrl(url: string) {
     const v = url.trim()
     if (!v) return false
@@ -564,6 +627,8 @@ export const useThemeStore = defineStore('theme', () => {
     customBrand.value = '#1677ff'
     wallpaper.value = 'none'
     wallpaperDim.value = 58
+    cardAlpha.value = GLASS_ALPHA_DEFAULT.card
+    windowAlpha.value = GLASS_ALPHA_DEFAULT.window
     customWallpaper.value = ''
     try {
       writeCustomWallpaper('')
@@ -601,6 +666,8 @@ export const useThemeStore = defineStore('theme', () => {
     customBrand,
     wallpaper,
     wallpaperDim,
+    cardAlpha,
+    windowAlpha,
     customWallpaper,
     pickerOpen,
     isDark,
@@ -616,6 +683,9 @@ export const useThemeStore = defineStore('theme', () => {
     useCustomMode,
     setWallpaper,
     setWallpaperDim,
+    setCardAlpha,
+    setWindowAlpha,
+    resetGlassAlpha,
     setCustomWallpaperUrl,
     setCustomWallpaperFile,
     clearWallpaper,

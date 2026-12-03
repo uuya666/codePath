@@ -14,7 +14,6 @@
         </button>
       </div>
       <h1>注册并选择路线</h1>
-      <p class="sub">MVP-01：注册登录并选择一条学习路线</p>
 
       <label class="field">
         <span>用户名</span>

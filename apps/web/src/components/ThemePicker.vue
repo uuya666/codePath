@@ -58,6 +58,40 @@
                   </span>
                 </button>
               </div>
+
+              <div class="tp-label tp-label--gap">深色玻璃透明度</div>
+              <p class="hint">
+                仅深色主题生效：数值越低，星场与壁纸透得越多。默认卡片 {{ GLASS_ALPHA_DEFAULT.card }}% / 窗口
+                {{ GLASS_ALPHA_DEFAULT.window }}%，下限按正文对比度 4.5:1 锁定。
+              </p>
+              <div class="dim-row">
+                <label class="dim-field">
+                  <span>卡片 <em>{{ theme.cardAlpha }}%</em></span>
+                  <input
+                    type="range"
+                    :min="GLASS_ALPHA_RANGE.card.min"
+                    :max="GLASS_ALPHA_RANGE.card.max"
+                    step="1"
+                    :value="theme.cardAlpha"
+                    :disabled="!theme.isDark"
+                    aria-label="深色主题卡片不透明度"
+                    @input="onCardAlphaInput"
+                  />
+                </label>
+                <label class="dim-field">
+                  <span>窗口 <em>{{ theme.windowAlpha }}%</em></span>
+                  <input
+                    type="range"
+                    :min="GLASS_ALPHA_RANGE.window.min"
+                    :max="GLASS_ALPHA_RANGE.window.max"
+                    step="1"
+                    :value="theme.windowAlpha"
+                    :disabled="!theme.isDark"
+                    aria-label="深色主题窗口不透明度"
+                    @input="onWindowAlphaInput"
+                  />
+                </label>
+              </div>
             </section>
 
             <!-- 色彩 -->
@@ -257,6 +291,8 @@ import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import {
   DARK_ACCENT,
+  GLASS_ALPHA_DEFAULT,
+  GLASS_ALPHA_RANGE,
   OFFICIAL_PRESETS,
   WALLPAPER_PRESETS,
   useThemeStore,
@@ -416,6 +452,14 @@ function focusCustomWallpaper() {
 
 function onDimInput(e: Event) {
   theme.setWallpaperDim(Number((e.target as HTMLInputElement).value))
+}
+
+function onCardAlphaInput(e: Event) {
+  theme.setCardAlpha(Number((e.target as HTMLInputElement).value))
+}
+
+function onWindowAlphaInput(e: Event) {
+  theme.setWindowAlpha(Number((e.target as HTMLInputElement).value))
 }
 
 function clearWallpaper() {

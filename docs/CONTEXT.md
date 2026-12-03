@@ -34,7 +34,7 @@
 
 - V83 项目集训营业务化：官方营改为 ERP / WMS / AI 客服 / 外卖 / CRM；阶段任务串联现有课程 + 演示题；AI 生成 category/focus 同步业务标签
 - AI 生成项目：`PREVIEW`/`CREATE`/`REVISE`；缺信息澄清、冲突明示；预览含目录/模块/配置/初始文件/扩展点；确认用 `confirmedPlanJson` 落库
-- 简历导入导出：`utils/resumeIo.ts` + `public/templates/resume-a4.html`；ResumeJdView 导入 TXT/MD/HTML、导出 TXT/MD/HTML；README「简历 · JD 模块规范」含目标 JSON / AI 约束 / 后续切片
+- 简历导入导出：`utils/resumeIo.ts` + `public/templates/resume-blue.html`；ResumeJdView 导入 TXT/MD/HTML、导出 TXT/MD/HTML；README「简历 · JD 模块规范」含目标 JSON / AI 约束 / 后续切片
 - 简历按 README 优化：`ResumeCraftService` 回传 `missing`/`changeDetails`；模板降级补全；前端 `detectMissingFields`、`openResumePreview`、待补提示与逐条回退
 - 全项目审查修复：简历编辑 `PUT`；集训营 hash 深链；无效 PROBLEM/LESSON 降级 GUIDE+warnings；hours 2–40；V84；题库进度筛选未登录忽略；AI 日志记真实 model；删废弃 `runAsync`/`nextAfterAnswer` 与死导出
 - README 剩余首版：JD `GET/PUT` + 载入编辑；LessonView 阅读笔记；ProblemView `JudgeTabs`/MD 描述/失败自动入错题本；web+admin 404

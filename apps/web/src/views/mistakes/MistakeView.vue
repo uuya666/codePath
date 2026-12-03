@@ -5,7 +5,6 @@
     <header class="page-head">
       <div>
         <h1>错题本</h1>
-        <p class="sub">关联知识点、最近提交代码与重练入口</p>
       </div>
     </header>
 

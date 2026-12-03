@@ -43,8 +43,13 @@
     <ul class="pp-list">
       <li v-for="p in filtered" :key="p.id" class="pp-item" :class="{ on: plugins.isEnabled(p.id), busy: plugins.busyId === p.id }">
         <div class="pp-item__main">
-          <div class="pp-item__icon" aria-hidden="true">
-            <AppIcon :name="p.kind === 'tool' ? 'settings' : 'code'" :size="15" />
+          <div class="pp-item__icon" :class="{ 'pp-item__icon--tool': p.kind === 'tool' }" aria-hidden="true">
+            <LangMark
+              v-if="p.kind === 'language' && p.mark"
+              :mark="p.mark"
+              :accent="p.accent || 'var(--brand)'"
+            />
+            <AppIcon v-else :name="p.icon || 'settings'" :size="15" />
           </div>
           <div class="pp-item__text">
             <div class="pp-item__title">
@@ -87,6 +92,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import AppIcon from './AppIcon.vue'
+import LangMark from './LangMark.vue'
 import { EDITOR_PLUGINS, usePluginsStore } from '../stores/plugins'
 
 const plugins = usePluginsStore()
@@ -255,11 +261,17 @@ async function onToggle(id: string) {
 .pp-item__icon {
   width: 32px;
   height: 32px;
-  border-radius: 9px;
   display: grid;
   place-items: center;
   flex: none;
-  color: var(--brand-ink);
+}
+/* 语言包的方块由 LangMark 自己画（各自识别色），这里只留 32px 的格子；
+   工具插件没有品牌色，统一用主题强调色的淡底 + 线性图标。
+   字色不能用 --brand-ink：主题 store 会把预设的浅色值行内写到 :root，
+   深色主题下它一直是 #0958d9，压在深底上只有 2.5:1；混一半墨色后深浅两边都过 6:1。 */
+.pp-item__icon--tool {
+  border-radius: 9px;
+  color: color-mix(in srgb, var(--brand) 52%, var(--ink));
   background: color-mix(in srgb, var(--brand) 14%, var(--surface-soft));
   border: 1px solid color-mix(in srgb, var(--brand) 20%, var(--line));
 }

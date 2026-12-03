@@ -33,7 +33,7 @@
           <b>工具</b>
           <RouterLink to="/training">训练反馈</RouterLink>
           <RouterLink to="/submissions">提交记录</RouterLink>
-          <RouterLink to="/resume">简历 / JD</RouterLink>
+          <RouterLink to="/resume">简历 / 岗位描述</RouterLink>
           <RouterLink to="/plan">学习计划</RouterLink>
           <RouterLink to="/account">我的资料</RouterLink>
         </nav>
@@ -61,9 +61,13 @@ const totalText = computed(() =>
 </script>
 
 <style scoped>
+/* 本组件有两处挂载：首页在 .hp 里（--hp-* 由 HomeView 定义），
+   其它页面由 App.vue 直接渲染（没有 .hp 包裹，--hp-* 全部取不到）。
+   所以回落值必须写主题令牌 var(--ink)/var(--muted)/var(--line)，
+   不能写 #0d1017 这类浅色字面量 —— 否则深色主题下页脚整块是「深底深字」，站名几乎看不见。 */
 .hf {
   margin-top: 56px;
-  border-top: 1px solid var(--hp-line, #e8eaf0);
+  border-top: 1px solid var(--hp-line, var(--line));
   background: transparent;
 }
 .hf-wrap {
@@ -93,13 +97,13 @@ const totalText = computed(() =>
   font-size: 15px;
   font-weight: 700;
   letter-spacing: -0.25px;
-  color: var(--hp-ink, #0d1017);
+  color: var(--hp-ink, var(--ink));
 }
 .hf-ver {
-  font-family: var(--hp-mono, ui-monospace, monospace);
+  font-family: var(--hp-mono, var(--font-mono));
   font-size: 10.5px;
-  color: var(--hp-muted, #6a7180);
-  border: 1px solid var(--hp-line, #e8eaf0);
+  color: var(--hp-muted, var(--muted));
+  border: 1px solid var(--hp-line, var(--line));
   border-radius: 999px;
   padding: 1px 7px;
   background: var(--hp-card, var(--panel));
@@ -110,7 +114,7 @@ const totalText = computed(() =>
   max-width: 280px;
   font-size: 12.8px;
   line-height: 1.75;
-  color: var(--hp-muted, #6a7180);
+  color: var(--hp-muted, var(--muted));
 }
 .hf-col b {
   display: block;
@@ -118,31 +122,31 @@ const totalText = computed(() =>
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.05em;
-  color: var(--hp-muted, #6a7180);
+  color: var(--hp-muted, var(--muted));
 }
 .hf-col a {
   display: block;
   padding: 4px 0;
   font-size: 13px;
-  color: var(--hp-ink2, #39404e);
+  color: var(--hp-ink2, var(--ink2));
   text-decoration: none;
 }
 .hf-col a:hover {
-  color: var(--hp-ink, #0d1017);
+  color: var(--hp-ink, var(--ink));
 }
 .hf-bar {
   display: flex;
   align-items: center;
   gap: 16px;
   height: 56px;
-  border-top: 1px solid var(--hp-line, #e8eaf0);
+  border-top: 1px solid var(--hp-line, var(--line));
   font-size: 11.5px;
-  color: var(--hp-muted, #6a7180);
+  color: var(--hp-muted, var(--muted));
   font-variant-numeric: tabular-nums;
 }
 .hf-r {
   margin-left: auto;
-  font-family: var(--hp-mono, ui-monospace, monospace);
+  font-family: var(--hp-mono, var(--font-mono));
   font-size: 11px;
 }
 

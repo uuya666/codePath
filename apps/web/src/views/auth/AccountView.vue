@@ -3,7 +3,6 @@
     <header class="page-head">
       <div>
         <h1>我的资料</h1>
-        <p class="sub">更新展示名与求职目标；学习路线请到「学习路线」页调整</p>
       </div>
       <div class="page-actions">
         <RouterLink class="btn ghost" to="/path">学习路线</RouterLink>
@@ -29,7 +28,7 @@
         <RouterLink class="hub-item" to="/training">训练反馈</RouterLink>
         <RouterLink class="hub-item" to="/interview">AI 面试</RouterLink>
         <RouterLink class="hub-item" to="/growth">打卡日历</RouterLink>
-        <RouterLink class="hub-item" to="/resume">简历 / JD</RouterLink>
+        <RouterLink class="hub-item" to="/resume">简历 / 岗位描述</RouterLink>
       </nav>
 
       <form class="panel form" @submit.prevent="save">
