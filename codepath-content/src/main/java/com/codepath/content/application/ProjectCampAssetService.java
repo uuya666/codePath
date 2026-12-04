@@ -220,6 +220,8 @@ public class ProjectCampAssetService {
         String planJson = planJsonOf(camp.getId());
         if (count != null && count > 0) {
             refreshLegacyPlaceholders(camp, planJson);
+            // 生成器为物料正文唯一真相源：已有包与脚手架同源刷新（含官方 SEED ERP 完整稿）
+            refreshGeneratedContent(camp, planJson);
             return;
         }
         List<Map<String, Object>> packs = defaultPacks(camp, planJson);
@@ -246,7 +248,21 @@ public class ProjectCampAssetService {
             order += 10;
         }
     }
-    /** 旧版默认包是 TODO 占位稿：与历史内容精确匹配时升级为完整实战稿（官方 SEED 营不动）。 */
+    /** 把已有 5 类物料的 title/summary/content_md 与当前脚手架生成器对齐。 */
+    private void refreshGeneratedContent(ProjectCampService.CampDetail camp, String planJson) {
+        for (Map<String, Object> p : defaultPacks(camp, planJson)) {
+            jdbcTemplate.update(
+                    """
+                    UPDATE project_camp_asset
+                    SET title = ?, summary = ?, content_md = ?, filename = ?
+                    WHERE camp_id = ? AND code = ?
+                    """,
+                    p.get("title"), p.get("summary"), p.get("contentMd"), p.get("filename"),
+                    camp.getId(), p.get("code"));
+        }
+    }
+
+    /** 旧版默认包是 TODO 占位稿：与历史内容精确匹配时升级为完整实战稿（官方 SEED 营由 refreshGeneratedContent 覆盖）。 */
     private void refreshLegacyPlaceholders(ProjectCampService.CampDetail camp, String planJson) {
         if (camp.getSource() != null && "SEED".equalsIgnoreCase(camp.getSource().trim())) return;
         String label = camp.getTitle() == null ? "项目" : camp.getTitle();
