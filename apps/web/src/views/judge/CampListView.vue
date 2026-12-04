@@ -378,11 +378,6 @@
       <button type="button" class="chip" :class="{ on: filter === 'official' }" @click="setFilter('official')">官方</button>
       <button type="button" class="chip" :class="{ on: filter === 'mine' }" @click="setFilter('mine')">我的 AI</button>
       <button type="button" class="chip" :class="{ on: filter === 'active' }" @click="setFilter('active')">进行中</button>
-      <button type="button" class="chip" :class="{ on: filter === 'erp' }" @click="setFilter('erp')">ERP</button>
-      <button type="button" class="chip" :class="{ on: filter === 'wms' }" @click="setFilter('wms')">WMS</button>
-      <button type="button" class="chip" :class="{ on: filter === 'ai-service' }" @click="setFilter('ai-service')">AI 客服</button>
-      <button type="button" class="chip" :class="{ on: filter === 'o2o' }" @click="setFilter('o2o')">外卖</button>
-      <button type="button" class="chip" :class="{ on: filter === 'crm' }" @click="setFilter('crm')">CRM</button>
     </div>
 
     <p v-if="loading" class="empty">集训营加载中…</p>
@@ -444,8 +439,7 @@ import JudgeTabs from '../../components/judge/JudgeTabs.vue'
 import { http } from '../../api/http'
 import { useAuthStore } from '../../stores/auth'
 
-type CampFilter = 'all' | 'official' | 'mine' | 'active' | 'erp' | 'wms' | 'ai-service' | 'o2o' | 'crm'
-const SCENARIO_FILTERS = new Set(['erp', 'wms', 'ai-service', 'o2o', 'crm'])
+type CampFilter = 'all' | 'official' | 'mine' | 'active'
 const GEN_KEY = 'codepath.camp.generateForm'
 const auth = useAuthStore()
 const route = useRoute()
@@ -466,7 +460,6 @@ const craftPanelEl = ref<HTMLElement | null>(null)
 function parseFilter(raw: unknown): CampFilter {
   const v = typeof raw === 'string' ? raw : ''
   if (v === 'official' || v === 'mine' || v === 'active') return v
-  if (SCENARIO_FILTERS.has(v)) return v as CampFilter
   return 'all'
 }
 
@@ -588,7 +581,6 @@ const visibleCamps = computed(() => {
   if (filter.value === 'official') list = list.filter((c) => !c.mine && c.source !== 'AI')
   else if (filter.value === 'mine') list = list.filter((c) => c.mine)
   else if (filter.value === 'active') list = list.filter((c) => c.started && (c.progressPercent || 0) < 100)
-  else if (SCENARIO_FILTERS.has(filter.value)) list = list.filter((c) => c.category === filter.value)
   return sortCamps(list)
 })
 
