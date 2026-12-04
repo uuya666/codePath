@@ -262,6 +262,41 @@ LiveKit 语音面试为**已落地可选组件**（默认关闭，见 `docs/ops-
 
 文首固定两块：【方案摘要】（≤150 字：做什么、给谁、多久、关键取舍）与【假设与待确认】（如有：假设 / 依据 / 假设错误时的方案影响）。
 
+### 项目定义与开发规范
+
+为**仓库级立项 / 补规范 / 接手无文档项目**时使用：产出可判定的工程定义文档，而不是提案 PPT。与上节「业务场景项目方案规范」分工不同——上节定「集训营业务方案 11 章」；本节定「代码库怎么立规矩」。完整 Agent 提示词见 [`docs/prompts/project-spec-prompt.md`](docs/prompts/project-spec-prompt.md)（可整段作 system prompt）；Cursor 规则见 [`.cursor/rules/project-spec.mdc`](.cursor/rules/project-spec.mdc)。
+
+**铁律：**
+
+1. **每条规范可判定**——能被 CI、Code Review 或测试引用；否则删掉或改写。
+2. **写「为什么」**——没有理由的规范会在第一个 deadline 被绕过。
+
+**产出拆成七份（各司其职，交叉引用，单文件建议 &lt;300 行）：**
+
+| 文件 | 只回答 |
+| --- | --- |
+| `docs/00-vision.md` | 问题、用户、闭环、非目标（≥3）、成功指标、风险 |
+| `docs/01-architecture.md` | 模块职责与不负责、依赖方向、分层、≥3 条取舍、数据边界 |
+| `docs/02-domain.md` | 实体、关系、状态机、不变量 |
+| `docs/03-api.md` | 接口契约（见下） |
+| `docs/04-conventions.md` | 命名、异常、日志、测试、Git、CI、依赖门槛 |
+| `docs/05-delivery.md` | 里程碑可验收产物、DoD、环境差异、发布回滚 |
+| `docs/06-decisions/` | ADR：背景 / 选项 / 决定 / 代价；事后不改写，变更另开 |
+
+**接口契约（`03-api.md`）硬原则：代码即契约，文档是渲染产物。**
+
+- 单一真源：注解/路由 → 运行时 OpenAPI；禁止另维护一份「权威」手写 yaml。
+- 快照进仓库：如 `openapi/openapi.generated.json`，契约变更必须在 PR diff 里可见；CI 对未声明的快照 diff 失败。
+- 路径：复数资源、kebab-case、`/api/v1`；破坏性变更才升版本。
+- 信封：`{ code, message, data, traceId }`，`code = 0` 成功；错误码来自枚举并分段（400xx / 401·403 / 404·409 / 422 / 5xxxx）；写清 400 vs 422。
+- 分页统一 `page`+`size`；创建类 POST 幂等或明确 409；可编辑资源乐观锁。
+- 鉴权：Bearer JWT；SSE 等例外写进文档；角色 × 接口矩阵；默认拒绝。
+- 每个接口文档须回答：谁可调、传什么、返回什么、如何失败、有何坑。
+
+**执行顺序（Agent）：** S1 盘点现状与冲突 → S2 骨架确认 → S3 按 00→02→01→03→04→05 填内容 → S4 从代码反推约定并标「现状 vs 建议」、不擅自改代码 → S5 对照提示词自检清单。
+
+**与 CodePath 现状对齐时：** 冲突处只标注，不直接改实现；本仓库产品边界仍以本文 MVP / 明确不做条款为准。集训营业务方案继续走上一节 11 章规范，不要用本节七份文档替代。
+
 ### 集训营可选物料包规范
 
 营内向学员提供**接口文档、基础框架、前端、后端、数据库**等实战代码/契约草稿：列表可见、**在线预览**、**勾选后获取并下载**，可按需组合，不强绑整包；勾选组合可**一键打包为多文件可运行脚手架 ZIP**（`ProjectCampScaffoldService` 按营类别生成）。与「业务场景项目方案规范」配套——方案定范围，物料给动手草稿。入口：集训营详情 `/camps/{slug}` →「项目物料（可选获取）」。
@@ -317,7 +352,7 @@ LiveKit 语音面试为**已落地可选组件**（默认关闭，见 `docs/ops-
 | `project_camp_asset` | `camp_id`、`code`、`kind`、`title`、`summary`、`content_md`、`filename`、`sort_order` | 营删则物料级联删 |
 | `user_camp_asset_claim` | `(user_id, asset_id)`、`claimed_at` | 物料删则领取记录级联删 |
 
-官方 slug：`erp-inventory-camp`、`wms-fulfillment-camp`、`ai-customer-service-camp`、`food-delivery-camp`、`crm-lead-camp`。服务实现：`ProjectCampAssetService`（领取/预览/打包）+ `ProjectCampScaffoldService`（按类别生成多文件工程：ERP 商品库存 / WMS 库位移库 / AI 客服 FAQ 匹配 / 外卖订单状态机 / CRM 线索阶段 / 通用资源）；控制器挂在 `ProjectCampController`。
+官方 slug：`erp-inventory-camp`、`wms-fulfillment-camp`、`ai-customer-service-camp`、`food-delivery-camp`、`crm-lead-camp`。服务实现：`ProjectCampAssetService`（领取/预览/打包；物料正文与脚手架生成器同源刷新）+ `ProjectCampScaffoldService`（按类别生成多文件工程：**五营均为完整可跑项目**；未注册类别回落通用 Resource）；控制器挂在 `ProjectCampController`。
 
 #### API 与前端
 
@@ -1112,3 +1147,5 @@ codepath/
 | 2026-12-03 | Flyway V100 清理无课时空章节；CONTEXT 4.1–4.3 表内待办清空 | 用户继续 CONTEXT 任务 |
 | 2026-12-03 | 明确不做微信（uni-app / 小程序）与比赛（contest）：代码与入口此前已删；CONTEXT 从「暂缓」改为「已移除、勿恢复」 | 用户要求删除「微信 / 比赛」、不做该功能 |
 | 2026-12-03 | LiveKit 语音面试收口为可启用能力：`scripts/dev-livekit.ps1`、ops-stack 专节、`LiveKitTokenServiceTest`、面试页 RTC 通道提示；CONTEXT/README 去掉 LiveKit 暂缓；默认仍 `CODEPATH_LIVEKIT_ENABLED=false` | 用户「完成这个任务」（完成原暂缓的 LiveKit） |
+| 2026-12-04 | 将 `docs/prompts/project-spec-prompt.md` 纳入项目规范：README 新增「项目定义与开发规范」（七份文档 + 接口契约硬原则 + 执行顺序）；`.cursor/rules/project-spec.mdc`；`docs/prompts/README.md` 索引；与集训营「业务场景项目方案规范」分工标明 | 用户要求把 project-spec-prompt.md 添加到项目规范 |
+| 2026-12-04 | 官方五营均升为完整可跑项目：ERP / WMS / AI 客服 / 完整外卖系统 / CRM（线索去重·跟进·漏斗）；物料与 ZIP 同源；`CampAssetBundleTest` 覆盖各营 | 用户要求按规范将集训营逐个改为完整项目 |

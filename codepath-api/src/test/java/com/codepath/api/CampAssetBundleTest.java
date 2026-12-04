@@ -107,15 +107,90 @@ class CampAssetBundleTest {
         assertTrue(entries.containsKey("apps/api/pom.xml"));
         assertTrue(entries.containsKey("apps/api/src/main/resources/application.yml"));
         assertTrue(entries.containsKey("apps/api/src/main/java/com/demo/app/domain/ProductService.java"));
+        assertTrue(entries.containsKey("apps/api/src/main/java/com/demo/app/domain/CustomerService.java"));
+        assertTrue(entries.containsKey("apps/api/src/main/java/com/demo/app/domain/InventoryTxn.java"));
+        assertTrue(entries.containsKey("apps/api/src/main/java/com/demo/app/common/DemoAuthFilter.java"));
         assertTrue(entries.containsKey("docs/api.md"));
         assertTrue(entries.containsKey("docker-compose.yml"));
-        assertTrue(entries.get("apps/api/src/main/java/com/demo/app/domain/ProductService.java")
-                .contains("库存不足"));
+        String productSvc = entries.get("apps/api/src/main/java/com/demo/app/domain/ProductService.java");
+        assertTrue(productSvc.contains("库存不足"));
+        assertTrue(productSvc.contains("InventoryTxn"));
+        assertTrue(entries.get("docs/api.md").contains("demo-token"));
+        assertTrue(entries.get("db/migration/V1__init.sql").contains("customer"));
+        assertTrue(entries.get("db/migration/V1__init.sql").contains("inventory_txn"));
         assertTrue(entries.get("apps/web/src/App.vue").contains("/products"));
+        assertTrue(entries.get("apps/web/src/App.vue").contains("客户"));
+        assertTrue(entries.get("apps/web/src/api.ts").contains("demo-token"));
     }
 
     @Test
-    void wmsBundleHasMoveAction() throws Exception {
+    void crmBundleHasFollowUpAndFunnel() throws Exception {
+        String token = login("demo", "demo123");
+        MvcResult res = mockMvc.perform(get("/api/v1/camps/crm-lead-camp/assets/bundle")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn();
+        Map<String, String> entries = unzip(res.getResponse().getContentAsByteArray());
+        String svc = entries.get("apps/api/src/main/java/com/demo/app/domain/LeadService.java");
+        assertTrue(svc != null && svc.contains("followUp"));
+        assertTrue(svc.contains("funnel"));
+        assertTrue(svc.contains("LOST"));
+        assertTrue(entries.containsKey("apps/api/src/main/java/com/demo/app/domain/FollowUp.java"));
+        assertTrue(entries.containsKey("apps/api/src/main/java/com/demo/app/common/DemoAuthFilter.java"));
+        assertTrue(entries.get("db/migration/V1__init.sql").contains("follow_up"));
+        assertTrue(entries.get("apps/web/src/App.vue").contains("漏斗"));
+        assertTrue(entries.get("docs/api.md").contains("demo-token"));
+    }
+
+    @Test
+    void foodDeliveryBundleIsFullSystem() throws Exception {
+        String token = login("demo", "demo123");
+        MvcResult res = mockMvc.perform(get("/api/v1/camps/food-delivery-camp/assets/bundle")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn();
+        Map<String, String> entries = unzip(res.getResponse().getContentAsByteArray());
+        String svc = entries.get("apps/api/src/main/java/com/demo/app/domain/OrderService.java");
+        assertTrue(svc != null && svc.contains("Idempotency"));
+        assertTrue(svc.contains("OrderItem"));
+        assertTrue(svc.contains("RiderService"));
+        assertTrue(svc.contains("按店铺"));
+        assertTrue(entries.containsKey("apps/api/src/main/java/com/demo/app/domain/Shop.java"));
+        assertTrue(entries.containsKey("apps/api/src/main/java/com/demo/app/domain/Dish.java"));
+        assertTrue(entries.containsKey("apps/api/src/main/java/com/demo/app/domain/Rider.java"));
+        assertTrue(entries.containsKey("apps/api/src/main/java/com/demo/app/domain/OrderItem.java"));
+        assertTrue(entries.containsKey("apps/api/src/main/java/com/demo/app/domain/PaymentIdem.java"));
+        String sql = entries.get("db/migration/V1__init.sql");
+        assertTrue(sql.contains("shop"));
+        assertTrue(sql.contains("dish"));
+        assertTrue(sql.contains("rider"));
+        assertTrue(sql.contains("order_item"));
+        assertTrue(sql.contains("payment_idem"));
+        assertTrue(entries.get("apps/web/src/App.vue").contains("进店"));
+        assertTrue(entries.get("apps/web/src/App.vue").contains("骑手"));
+        assertTrue(entries.get("docs/api.md").contains("demo-token"));
+    }
+
+    @Test
+    void aiServiceBundleHasConversationAndGuard() throws Exception {
+        String token = login("demo", "demo123");
+        MvcResult res = mockMvc.perform(get("/api/v1/camps/ai-customer-service-camp/assets/bundle")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn();
+        Map<String, String> entries = unzip(res.getResponse().getContentAsByteArray());
+        String svc = entries.get("apps/api/src/main/java/com/demo/app/domain/FaqEntryService.java");
+        assertTrue(svc != null && svc.contains("SafetyGuard"));
+        assertTrue(svc.contains("Conversation"));
+        assertTrue(entries.containsKey("apps/api/src/main/java/com/demo/app/domain/Conversation.java"));
+        assertTrue(entries.get("apps/api/src/main/java/com/demo/app/domain/FaqEntryController.java")
+                .contains("SseEmitter"));
+        assertTrue(entries.get("db/migration/V1__init.sql").contains("conversation"));
+        assertTrue(entries.get("apps/web/src/App.vue").contains("SSE"));
+    }
+
+    @Test
+    void wmsBundleHasCompleteFulfillment() throws Exception {
         String token = login("demo", "demo123");
         MvcResult res = mockMvc.perform(get("/api/v1/camps/wms-fulfillment-camp/assets/bundle")
                         .header("Authorization", "Bearer " + token))
@@ -124,7 +199,14 @@ class CampAssetBundleTest {
         Map<String, String> entries = unzip(res.getResponse().getContentAsByteArray());
         String svc = entries.get("apps/api/src/main/java/com/demo/app/domain/StockItemService.java");
         assertTrue(svc != null && svc.contains("移库"));
+        assertTrue(svc.contains("NotifyService"));
+        assertTrue(entries.containsKey("apps/api/src/main/java/com/demo/app/domain/LocationBinService.java"));
+        assertTrue(entries.containsKey("apps/api/src/main/java/com/demo/app/domain/StockMove.java"));
+        assertTrue(entries.containsKey("apps/api/src/main/java/com/demo/app/common/DemoAuthFilter.java"));
         assertTrue(entries.get("db/migration/V1__init.sql").contains("stock_item"));
+        assertTrue(entries.get("db/migration/V1__init.sql").contains("location_bin"));
+        assertTrue(entries.get("docs/api.md").contains("demo-token"));
+        assertTrue(entries.get("apps/web/src/App.vue").contains("通知"));
     }
 
     private Map<String, Long> assetIdsByKind(String token) throws Exception {
