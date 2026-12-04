@@ -1,0 +1,658 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CodePath · 学习路线总览 · 静态稿</title>
+<style>
+/* ============================================================
+   CodePath /path 学习路线总览 — 静态稿
+   令牌与 apps/web/src/styles/main.css 一一对应，未新增品牌色。
+   字体走系统栈（静态稿不拉 Google Fonts）：
+   实际实现用 --font-sans(Plus Jakarta Sans) / --font-mono(JetBrains Mono)。
+
+   字重约定（细节见视觉规范 §3）：
+   中文只用 400/600/700。500 依平台而变 —— macOS 的 PingFang 有 Medium(500)，
+   Windows 的微软雅黑只有 400/700，500 会折成 400、600 会折成 700。
+   本文件所有截图在 Windows/Edge 下出，看到的是 Windows 那条路径；
+   在 Mac 上打开会比截图更轻一档，属预期，不要为了对齐截图去改字重。
+   ============================================================ */
+:root{
+  --bg:#fbfbfd; --bg-elevated:#ffffff; --panel:#ffffff;
+  --ink:#0d1017; --ink2:#39404e; --muted:#6a7180; --faint:#8d94a3;
+  --line:#e8eaf0; --line-soft:#f1f3f7;
+  --surface-input:#ffffff; --surface-muted:#fcfcfe; --surface-soft:#f6f7fa;
+  --brand:#1677ff; --brand-ink:#0958d9; --brand-soft:#eef2fe;
+  --warn:#b8730d; --warn-soft:#fff8ea; --ok:#1f8a5b;
+  --solid-bg:#0d1017; --solid-bg-hover:#22262f; --solid-ink:#ffffff;
+  --radius:12px; --radius-sm:9px;
+  --ease:cubic-bezier(.2,.7,.3,1);
+  --topbar-h:60px; --subnav-h:48px;
+  --rail-w:260px; --rail-gutter:28px;
+  --rail-top:calc(var(--topbar-h) + var(--subnav-h) + 24px);
+  --rail-max:calc(100vh - var(--topbar-h) - var(--subnav-h) - 48px);
+  --rail-head-bg:var(--bg);
+  --shadow-lg:0 30px 60px -40px rgba(10,12,20,.35);
+  --font-sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --font-mono:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  color-scheme:light;
+}
+html[data-theme="dark"]{
+  --bg:#04060b; --bg-elevated:#070b12; --panel:#0a0f18;
+  --ink:#eef1f8; --ink2:#bcc4d3; --muted:#8892a6; --faint:#7a8395;
+  --line:rgba(255,255,255,.08); --line-soft:rgba(255,255,255,.045);
+  --surface-input:#0c1119; --surface-muted:#0e141d; --surface-soft:#111823;
+  --brand:#6b86f5; --brand-ink:#93a8ff; --brand-soft:rgba(107,134,245,.14);
+  --warn:#d4a017; --warn-soft:#1e180f; --ok:#3cb87a;
+  --solid-bg:#4e63d8; --solid-bg-hover:#5569de; --solid-ink:#ffffff;
+  --rail-head-bg:rgba(4,6,11,.86);
+  --shadow-lg:0 30px 60px -36px rgba(0,0,0,.7);
+  --glass-card-bg:rgba(11,17,27,.76);
+  --glass-hairline:rgba(255,255,255,.11);
+  --glass-ink2:#b6becd;
+  --glass-elev-1:inset 0 1px 0 rgba(255,255,255,.05),0 14px 30px -26px rgba(0,0,0,.55);
+  --glass-blur-card:blur(16px) saturate(1.15) brightness(.96);
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+html,body{min-height:100%}
+body{
+  margin:0; color:var(--ink); font-family:var(--font-sans);
+  font-size:13px; line-height:1.6; background:var(--bg);
+  -webkit-font-smoothing:antialiased;
+}
+html[data-theme="dark"] body{
+  background-color:var(--bg);
+  background-image:
+    radial-gradient(1100px 620px at 50% -12%, rgba(107,134,245,.10), transparent 62%),
+    radial-gradient(820px 520px at 96% 2%, rgba(143,212,255,.055), transparent 60%);
+  background-repeat:no-repeat; background-attachment:fixed;
+}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{
+  border:1px solid transparent; border-radius:999px;
+  background-color:color-mix(in srgb,var(--ink) 30%,transparent); background-clip:padding-box;
+}
+
+/* ——— 顶栏 / 二级导航（静态稿只为还原粘性偏移，非本次设计范围） ——— */
+.topbar{
+  display:flex; align-items:center; gap:20px; height:var(--topbar-h); padding:0 24px;
+  border-bottom:1px solid var(--line); position:sticky; top:0; z-index:40;
+  background:color-mix(in srgb,var(--bg) 92%,transparent);
+  backdrop-filter:blur(16px) saturate(150%);
+}
+.brand{display:inline-flex; align-items:center; gap:8px; font-size:15px; font-weight:700; letter-spacing:-.4px; color:var(--ink)}
+.brand .mark{width:24px;height:24px;border-radius:7px;background:var(--solid-bg);color:var(--solid-ink);
+  display:grid;place-items:center;font-family:var(--font-mono);font-size:11px;font-weight:700}
+.top-search{flex:1;max-width:420px;margin:0 auto;display:flex;align-items:center;gap:8px;
+  height:32px;padding:0 12px;border:1px solid var(--line);border-radius:999px;
+  background:var(--bg);color:var(--faint);font-size:12.5px}
+.top-actions{display:flex;align-items:center;gap:10px}
+.nav-pill{height:28px;display:inline-flex;align-items:center;padding:0 12px;border-radius:999px;
+  font-size:12.5px;font-weight:500;color:var(--muted);text-decoration:none;white-space:nowrap;flex:none;
+  transition:background 160ms var(--ease),color 160ms var(--ease)}
+.nav-pill:hover{color:var(--ink);background:var(--line-soft)}
+.nav-pill.on{color:var(--solid-ink);background:var(--solid-bg)}
+.subnav{display:flex;align-items:center;gap:6px;height:var(--subnav-h);padding:0 24px;
+  border-bottom:1px solid var(--line);position:sticky;top:var(--topbar-h);z-index:30;
+  overflow-x:auto; scrollbar-width:none;
+  background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(16px) saturate(150%)}
+.subnav::-webkit-scrollbar{display:none}
+
+/* ——— 主题切换 ——— */
+.theme-switch{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:2px;background:var(--surface-input)}
+.theme-switch button{
+  appearance:none;border:0;background:transparent;cursor:pointer;height:24px;padding:0 11px;
+  border-radius:999px;font:inherit;font-size:11.5px;font-weight:500;color:var(--muted);
+  transition:background 160ms var(--ease),color 160ms var(--ease);
+}
+.theme-switch button:hover{color:var(--ink)}
+.theme-switch button[aria-pressed="true"]{background:var(--solid-bg);color:var(--solid-ink)}
+
+/* ——— 页面外壳 ——— */
+.page{max-width:1200px;margin:0 auto;padding:40px 24px 64px}
+.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap;margin-bottom:26px}
+.page-head h1{margin:0;font-size:28px;line-height:1.18;letter-spacing:-.9px;font-weight:700;color:var(--ink)}
+.page-head .sub{margin:9px 0 0;max-width:54em;font-size:13.5px;line-height:1.72;color:var(--muted)}
+.page-head .sub b{font-weight:600;color:var(--ink2)}
+/* 「目录」只在 <900 出现：宽屏左栏本身可见，再放一个目录按钮是无意义的重复入口 */
+.page-head__acts{display:none}
+.btn{
+  appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  height:36px;padding:0 16px;border:1px solid var(--solid-bg);border-radius:var(--radius-sm);
+  background:var(--solid-bg);color:var(--solid-ink);font:inherit;font-size:13px;font-weight:600;
+  line-height:1;white-space:nowrap;cursor:pointer;text-decoration:none;
+  transition:background 180ms var(--ease),border-color 180ms var(--ease),transform 180ms var(--ease);
+}
+.btn:hover{background:var(--solid-bg-hover);border-color:var(--solid-bg-hover)}
+.btn:active{transform:translateY(1px)}
+.btn.ghost{background:var(--surface-input);border-color:var(--line);color:var(--ink)}
+.btn.ghost:hover{background:var(--surface-soft);border-color:var(--line)}
+.btn.sm{height:30px;padding:0 12px;font-size:12.5px;border-radius:8px}
+/* 禁用态：底走 --surface-soft、字走 --muted（浅 4.56:1 / 深 5.69:1）。
+   main.css 默认的 --faint on --line-soft 只有约 2.9:1，禁用不等于不可读。 */
+.btn:disabled,.btn[disabled]{background:var(--surface-soft);border-color:var(--line);color:var(--muted);cursor:not-allowed}
+/* 「保存中…」是瞬态，不是不可用：保留实底白字，只换 cursor */
+.btn[aria-busy="true"]{cursor:progress;opacity:1}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+/* 只播报不显示（main.css:612 同款），给「当前路线」补读屏线索 */
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;
+  clip-path:inset(50%);white-space:nowrap;border:0}
+
+/* ——— 两栏栅格：左侧目录 260 + 28 沟 + 右侧 864（1200 容器 − 48 padding） ——— */
+.rm-layout{
+  display:grid;
+  grid-template-columns:var(--rail-w) minmax(0,1fr);
+  column-gap:var(--rail-gutter);
+  align-items:start;
+  position:relative;
+}
+/* 栏间细线挂在容器上，不挂在 rail 上：
+   rail 是 sticky + 高度自适应，border-right 会停在目录最后一行（约 560px），
+   而右栏有 800px，那条竖线就成了悬在半空的短线。 */
+.rm-layout::before{
+  content:""; position:absolute; top:0; bottom:0; left:var(--rail-w);
+  width:1px; background:var(--line); pointer-events:none;
+}
+
+/* ===== 左：路线目录 ===== */
+.rm-rail{
+  position:sticky; top:var(--rail-top);
+  max-height:var(--rail-max);
+  display:flex; flex-direction:column;
+  padding-right:20px; min-height:0;
+}
+.rm-rail__head{
+  flex:none; display:flex; align-items:center; justify-content:space-between; gap:8px;
+  /* 顶部 20px 让标签基线贴住详情卡的 kicker 行（卡片 hero 是 24px 顶距），
+     不要两边都写 0：那样标签会比卡片首行高 12px，看上去像错位。 */
+  padding:20px 10px 10px;
+  font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted);
+}
+.rm-rail__list{overflow-y:auto; overscroll-behavior:contain; padding-bottom:8px; margin-right:-8px; padding-right:8px}
+
+/* 一级：路线组 */
+.rm-group{margin-bottom:2px}
+.rm-group + .rm-group{margin-top:6px} /* 组间 8px（含 margin-bottom 2），否则 1.8 与「二、」会挤成一行 */
+.rm-group__head{
+  position:sticky; top:0; z-index:1;
+  width:100%; display:flex; align-items:center; gap:8px;
+  height:34px; padding:0 10px; border:0; border-radius:8px;
+  background:var(--rail-head-bg); color:var(--ink); font:inherit; font-size:13px; font-weight:600;
+  letter-spacing:-.1px; text-align:left; cursor:pointer;
+  transition:background 160ms var(--ease),box-shadow 160ms var(--ease);
+}
+html[data-theme="dark"] .rm-group__head{backdrop-filter:blur(10px)}
+.rm-group__head:hover{background:var(--line-soft)}
+/* 序数用 500：中文在 600 下会比路线名还重，读起来像粗体装饰 */
+.rm-group__head .idx{flex:none; color:var(--muted); font-weight:400}
+.rm-group__head .nm{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+/* 折叠箭头：复刻 main.css .disclosure 的等宽描边 chevron */
+.rm-chev{
+  flex:none; width:5px; height:5px; margin-right:2px;
+  border-right:1.6px solid currentColor; border-bottom:1.6px solid currentColor;
+  transform:rotate(-45deg); transform-origin:50% 50%;
+  transition:transform 160ms var(--ease); color:var(--muted);
+}
+.rm-group:not(.is-collapsed) .rm-chev{transform:rotate(45deg); color:var(--ink2)}
+/* 当前路线：只换字色（--ink → --brand-ink 6.16:1），不加横条、不加底色。
+   通栏 2px 竖条会被 8px 圆角切出「[」的括号感；短刻度又像「– 一、」的破折号。
+   底色这一路视觉只留给当前章节，两态用「字色 vs 底色」两种机制区分，不打架。 */
+.rm-group.is-active > .rm-group__head{color:var(--brand-ink)}
+
+/* 折叠：0fr → 1fr，高度自然回落 */
+.rm-group__body{display:grid; grid-template-rows:1fr; transition:grid-template-rows 160ms var(--ease)}
+.rm-group__body > .inner{overflow:hidden; min-height:0; padding:2px 0 0}
+.rm-group.is-collapsed .rm-group__body{grid-template-rows:0fr}
+.rm-group.is-collapsed .rm-group__body > .inner{padding-top:0}
+
+/* 二级：章节 */
+.rm-item{
+  width:100%; display:flex; align-items:baseline; gap:9px;
+  height:30px; padding:0 10px 0 22px; border:0; border-radius:8px;
+  background:transparent; color:var(--ink2); font:inherit; font-size:13px; font-weight:400;
+  letter-spacing:-.05px; text-align:left; cursor:pointer;
+  transition:background 160ms var(--ease),color 160ms var(--ease);
+}
+.rm-item .n{
+  flex:none; width:30px; font-family:var(--font-mono); font-size:11px; font-weight:500;
+  font-variant-numeric:tabular-nums; letter-spacing:0; color:var(--muted);
+  transition:color 160ms var(--ease);
+}
+.rm-item .t{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.rm-item:hover{background:var(--line-soft); color:var(--ink)}
+.rm-item:hover .n{color:var(--ink2)}
+/* 当前章节：品牌浅底 + 品牌墨字（浅色 5.50:1 / 深色 7.20:1），不用琥珀 */
+.rm-item.is-current{background:var(--brand-soft); color:var(--brand-ink); font-weight:600}
+.rm-item.is-current .n{color:var(--brand-ink); font-weight:600}
+.rm-item.is-current:hover{background:color-mix(in srgb,var(--brand) 8%,var(--brand-soft))}
+
+/* ===== 右：路线详情 ===== */
+.rm-detail{
+  background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
+  overflow:hidden;
+}
+html[data-theme="dark"] .rm-detail{
+  background-color:var(--glass-card-bg);
+  background-image:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,0) 96px);
+  -webkit-backdrop-filter:var(--glass-blur-card); backdrop-filter:var(--glass-blur-card);
+  border-color:var(--glass-hairline); box-shadow:var(--glass-elev-1);
+  --muted:var(--glass-ink2);
+}
+
+.rm-hero{padding:24px 20px 18px}
+.rm-kicker{
+  display:flex; align-items:center; gap:7px; margin:0 0 8px;
+  font-size:11px; font-weight:400; letter-spacing:.05em; color:var(--muted);
+}
+.rm-kicker b{font-family:var(--font-mono); font-weight:500; letter-spacing:0; color:var(--ink2)}
+.rm-hero h2{margin:0 0 8px; font-size:22px; line-height:1.3; letter-spacing:-.5px; font-weight:700; color:var(--ink)}
+.rm-lede{margin:0; max-width:52em; font-size:13.5px; line-height:1.72; color:var(--muted)}
+
+/* 元信息条：沿用首页 .kpis 的竖分隔语言 */
+.rm-meta{
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr));
+  border-top:1px solid var(--line); border-bottom:1px solid var(--line);
+}
+.rm-meta > div{position:relative; padding:11px 0 12px 18px; min-width:0}
+.rm-meta > div:first-child{padding-left:20px}
+.rm-meta > div + div::before{content:""; position:absolute; left:0; top:12px; bottom:12px; width:1px; background:var(--line)}
+.rm-meta .k{display:block; margin-bottom:3px; font-size:11px; letter-spacing:.04em; color:var(--muted)}
+.rm-meta .v{display:block; font-size:13px; font-weight:600; line-height:1.35; color:var(--ink);
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.rm-meta .v .num{font-family:var(--font-mono); font-variant-numeric:tabular-nums}
+
+/* 章节列表 */
+.rm-chapters{padding:4px 0 0}
+.rm-ch{
+  display:grid; grid-template-columns:40px minmax(0,1fr) 64px; column-gap:14px;
+  padding:14px 20px; border-top:1px solid var(--line-soft);
+  transition:background 160ms var(--ease);
+}
+.rm-ch:first-child{border-top:0}
+.rm-ch:hover{background:var(--surface-soft)}
+.rm-ch:first-child:hover{border-radius:0}
+.rm-ch__n{
+  padding-top:2px; font-family:var(--font-mono); font-size:11px; font-weight:500;
+  font-variant-numeric:tabular-nums; color:var(--muted);
+}
+.rm-ch h3{margin:0 0 6px; font-size:14px; line-height:1.45; letter-spacing:-.15px; font-weight:600; color:var(--ink)}
+.rm-points{margin:0; padding:0; list-style:none; display:grid; gap:3px}
+.rm-points li{position:relative; padding-left:13px; font-size:12px; line-height:1.7; color:var(--muted)}
+.rm-points li::before{
+  content:""; position:absolute; left:2px; top:8.5px; width:3px; height:3px;
+  border-radius:50%; background:var(--line); border:1px solid color-mix(in srgb,var(--ink) 22%,transparent);
+}
+.rm-ch__go{
+  align-self:start; justify-self:end; padding-top:1px;
+  font-size:12px; font-weight:400; color:var(--brand-ink); text-decoration:none; white-space:nowrap;
+  transition:color 160ms var(--ease);
+}
+.rm-ch__go:hover{color:var(--brand)}
+.rm-ch__go span{display:inline-block; transition:transform 160ms var(--ease)}
+.rm-ch__go:hover span{transform:translateX(2px)}
+/* 详情内的当前章节：只留一道左缘细条，不重复浅底（浅底是左栏的语汇） */
+.rm-ch.is-current{box-shadow:inset 2px 0 0 var(--brand)}
+.rm-ch.is-current .rm-ch__n{color:var(--brand-ink); font-weight:600}
+.rm-ch.is-current h3::after{
+  content:"当前"; margin-left:8px; padding:0 5px; height:16px; line-height:15px;
+  display:inline-block; vertical-align:1px; border-radius:4px;
+  border:1px solid color-mix(in srgb,var(--brand) 24%,transparent);
+  background:var(--brand-soft); color:var(--brand-ink);
+  font-family:var(--font-sans); font-size:10.5px; font-weight:400; letter-spacing:0;
+}
+.rm-more{
+  display:flex; align-items:center; gap:10px;
+  padding:10px 20px 14px 74px; border-top:1px solid var(--line-soft);
+  font-size:12px; color:var(--muted);
+}
+.rm-more .bar{flex:1; height:1px; background:var(--line-soft)}
+
+/* 底部确认区 */
+.rm-confirm{
+  display:flex; align-items:flex-end; gap:14px; flex-wrap:wrap;
+  padding:16px 20px 18px; border-top:1px solid var(--line); background:var(--surface-soft);
+}
+.field{display:grid; gap:6px}
+.field--role{flex:1 1 240px}
+.field--weeks{flex:0 0 128px}
+.field > label{font-size:12px; font-weight:600; color:var(--ink2)}
+.input{
+  width:100%; height:36px; padding:0 12px; border:1px solid var(--line); border-radius:var(--radius-sm);
+  background:var(--surface-input); color:var(--ink); font:inherit; font-size:13px;
+  transition:border-color 160ms var(--ease),box-shadow 160ms var(--ease);
+}
+.input:focus{outline:none; border-color:color-mix(in srgb,var(--brand) 55%,var(--line));
+  box-shadow:0 0 0 4px color-mix(in srgb,var(--brand) 12%,transparent)}
+.field--weeks .input{font-family:var(--font-mono); font-variant-numeric:tabular-nums}
+/* placeholder 是唯一的填写示例，覆盖 main.css 的 --faint(3.05:1) */
+.input::placeholder{color:var(--muted); opacity:1}
+.rm-confirm__acts{margin-left:auto; display:flex; align-items:center; gap:12px}
+.rm-confirm__hint{font-size:12px; color:var(--muted)}
+
+/* 遮罩只在 <900 存在；宽屏下必须 display:none，否则会变成一个占位的栅格子项 */
+.rm-scrim{display:none}
+
+@media (max-width:1180px){
+  .page{padding:36px 20px 56px}
+  /* 目录宽度不跟着断点缩：260 是「1.7 Java 高阶学习（架构方向）」不被截断的下限。
+     要让位就收沟宽（28→24）和页面内边距（24→20）。 */
+  :root{--rail-gutter:24px}
+  .page-head h1{font-size:26px; letter-spacing:-.8px}
+  .rm-meta > div{padding-left:14px}
+  .rm-meta > div:first-child{padding-left:20px}
+}
+@media (max-width:1080px){
+  /* 元信息条在窄列里 4 列会把「Java 后端 / 全栈工程师」挤成省略号，提前退成 2×2 */
+  .rm-meta{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .rm-meta > div:nth-child(3),.rm-meta > div:nth-child(4){border-top:1px solid var(--line)}
+  .rm-meta > div:nth-child(3){padding-left:20px}
+  .rm-meta > div:nth-child(3)::before{display:none}
+}
+@media (max-width:900px){
+  .page{padding:30px 18px 48px}
+  .page-head h1{font-size:23px; letter-spacing:-.7px}
+  .page-head__acts{display:block}
+  /* 抽屉的必要配件：没有遮罩就点不到外部去关闭，只能靠 Esc（触屏没有 Esc） */
+  .rm-scrim{
+    display:block; position:fixed; inset:calc(var(--topbar-h) + var(--subnav-h)) 0 0 0; z-index:34;
+    /* 用 --ink 而不是 --bg：浅色 --bg(#fbfbfd) 叠在同为近白的页面上，251→251，
+       亮度一点没降，结果是"发雾"不是"变暗"。--ink 只压面板（#fff→#676767），
+       正文因此掉到 3.46:1 进"不可读档"，而 #fff 抽屉仍是画面最亮块。 */
+    background:color-mix(in srgb,var(--ink) 62%,transparent);
+    border:0; padding:0; cursor:pointer; opacity:0; pointer-events:none;
+    transition:opacity 200ms var(--ease);
+  }
+  /* 深色写显式黑：与 --bg 62% 观感等价（正文都压到 ≈#5a5d61），
+     但将来有人调 --bg 时遮罩不会跟着一起坏。 */
+  html[data-theme="dark"] .rm-scrim{background:rgba(0,0,0,.62)}
+  .rm-scrim.on{opacity:1; pointer-events:auto}
+  .rm-layout{grid-template-columns:minmax(0,1fr)}
+  .rm-layout::before{display:none}
+  /* <900：目录退回抽屉，复用 main.css 里 .sidebar 的同一条规则（不是新造一套浮层） */
+  .rm-rail{
+    position:fixed; inset:calc(var(--topbar-h) + var(--subnav-h)) auto 0 0;
+    width:min(86vw,320px); max-height:none; z-index:35;
+    padding:18px 14px 18px; border-right:1px solid var(--line); border-bottom:0;
+    background:var(--bg-elevated); box-shadow:var(--shadow-lg);
+    transform:translateX(-105%); transition:transform 200ms var(--ease);
+  }
+  .rm-rail__head{padding:0 10px 10px}
+  /* 抽屉底色是 --bg-elevated(#fff)，粘性组头必须跟着换，否则每一组都会出现一条 #fbfbfd 的灰带 */
+  .rm-rail .rm-group__head{background:var(--bg-elevated)}
+  .rm-rail.open{transform:translateX(0)}
+  .rm-rail__list{overflow-y:auto; margin-right:0; padding-right:0}
+  .rm-meta > div:nth-child(4){padding-left:14px}
+  .rm-ch{grid-template-columns:34px minmax(0,1fr); padding:13px 16px}
+  .rm-ch__go{grid-column:2; justify-self:start; margin-top:8px}
+  .rm-confirm{padding:14px 16px 16px}
+  .rm-confirm__acts{margin-left:0; width:100%; justify-content:space-between}
+  .rm-hero{padding:20px 16px 16px}
+  .rm-more{padding-left:64px}
+}
+@media (max-width:680px){
+  /* 静态稿的假顶栏只为还原粘性偏移，窄屏不必完整 */
+  .topbar{padding:0 14px; gap:10px}
+  .top-search{display:none}
+  .subnav{padding:0 14px}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <span class="brand"><span class="mark">CP</span>CodePath</span>
+  <span class="top-search">搜索课程、题目、知识点、社区…</span>
+  <div class="top-actions">
+    <div class="theme-switch" role="group" aria-label="主题">
+      <button type="button" data-theme-btn="light" aria-pressed="true">浅色</button>
+      <button type="button" data-theme-btn="dark" aria-pressed="false">深色</button>
+    </div>
+    <a class="nav-pill on" href="#">登录</a>
+  </div>
+</header>
+
+<nav class="subnav">
+  <a class="nav-pill" href="#">全部</a>
+  <a class="nav-pill" href="#">学习站</a>
+  <a class="nav-pill" href="#">题库</a>
+  <a class="nav-pill" href="#">AI 面试</a>
+  <a class="nav-pill on" href="#">学习路线</a>
+  <a class="nav-pill" href="#">学习计划</a>
+  <a class="nav-pill" href="#">社区</a>
+</nav>
+
+<main class="page">
+  <header class="page-head">
+    <div>
+      <h1>学习路线</h1>
+      <p class="sub">五条主线、<b>34 个章节</b>。先看清全局，再决定把时间投在哪条线上。</p>
+    </div>
+    <div class="page-head__acts">
+      <button class="btn ghost" type="button" id="railToggle" aria-expanded="false" aria-controls="rail">目录</button>
+    </div>
+  </header>
+
+  <div class="rm-layout">
+    <button class="rm-scrim" id="railScrim" type="button" tabindex="-1" aria-hidden="true" aria-label="关闭目录"></button>
+    <!-- ============ 左：路线目录 ============ -->
+    <aside class="rm-rail" id="rail" aria-label="学习路线总览">
+      <div class="rm-rail__head"><span>学习路线总览</span></div>
+      <div class="rm-rail__list">
+
+        <div class="rm-group is-active">
+          <button class="rm-group__head" type="button" aria-expanded="true">
+            <span class="idx">一、</span><span class="nm">Java 全栈学习路线</span><span class="sr-only">（正在查看）</span><i class="rm-chev" aria-hidden="true"></i>
+          </button>
+          <div class="rm-group__body"><div class="inner">
+            <button class="rm-item" type="button"><span class="n">1.1</span><span class="t">开发环境与工具</span></button>
+            <button class="rm-item" type="button"><span class="n">1.2</span><span class="t">Java 基础</span></button>
+            <button class="rm-item is-current" type="button" aria-current="true"><span class="n">1.3</span><span class="t">Java Web 与数据库</span></button>
+            <button class="rm-item" type="button"><span class="n">1.4</span><span class="t">主流框架学习</span></button>
+            <button class="rm-item" type="button"><span class="n">1.5</span><span class="t">前后端分离与微服务</span></button>
+            <button class="rm-item" type="button"><span class="n">1.6</span><span class="t">项目实战</span></button>
+            <button class="rm-item" type="button"><span class="n">1.7</span><span class="t">Java 高阶学习（架构方向）</span></button>
+            <button class="rm-item" type="button"><span class="n">1.8</span><span class="t">Java 学习目录参考</span></button>
+          </div></div>
+        </div>
+
+        <div class="rm-group">
+          <button class="rm-group__head" type="button" aria-expanded="true">
+            <span class="idx">二、</span><span class="nm">前端学习路线</span><i class="rm-chev" aria-hidden="true"></i>
+          </button>
+          <div class="rm-group__body"><div class="inner">
+            <button class="rm-item" type="button"><span class="n">2.1</span><span class="t">前端三件套</span></button>
+            <button class="rm-item" type="button"><span class="n">2.2</span><span class="t">前端框架</span></button>
+            <button class="rm-item" type="button"><span class="n">2.3</span><span class="t">Web UI 框架</span></button>
+            <button class="rm-item" type="button"><span class="n">2.4</span><span class="t">开发工具</span></button>
+            <button class="rm-item" type="button"><span class="n">2.5</span><span class="t">小程序 UI 组件库</span></button>
+          </div></div>
+        </div>
+
+        <div class="rm-group is-collapsed">
+          <button class="rm-group__head" type="button" aria-expanded="false">
+            <span class="idx">三、</span><span class="nm">Python 全栈学习路线</span><i class="rm-chev" aria-hidden="true"></i>
+          </button>
+          <div class="rm-group__body"><div class="inner">
+            <button class="rm-item" type="button"><span class="n">3.1</span><span class="t">开发环境</span></button>
+            <button class="rm-item" type="button"><span class="n">3.2</span><span class="t">Python 基础语法</span></button>
+            <button class="rm-item" type="button"><span class="n">3.3</span><span class="t">面向对象与并发编程</span></button>
+            <button class="rm-item" type="button"><span class="n">3.4</span><span class="t">数据结构与算法</span></button>
+            <button class="rm-item" type="button"><span class="n">3.5</span><span class="t">前端基础（Python 全栈方向）</span></button>
+            <button class="rm-item" type="button"><span class="n">3.6</span><span class="t">数据库与 ORM</span></button>
+            <button class="rm-item" type="button"><span class="n">3.7</span><span class="t">Web 框架</span></button>
+            <button class="rm-item" type="button"><span class="n">3.8</span><span class="t">数据分析与可视化</span></button>
+            <button class="rm-item" type="button"><span class="n">3.9</span><span class="t">爬虫与数据采集</span></button>
+            <button class="rm-item" type="button"><span class="n">3.10</span><span class="t">架构设计与优化</span></button>
+            <button class="rm-item" type="button"><span class="n">3.11</span><span class="t">项目实战</span></button>
+          </div></div>
+        </div>
+
+        <div class="rm-group is-collapsed">
+          <button class="rm-group__head" type="button" aria-expanded="false">
+            <span class="idx">四、</span><span class="nm">Python 爬虫与逆向学习路线</span><i class="rm-chev" aria-hidden="true"></i>
+          </button>
+          <div class="rm-group__body"><div class="inner">
+            <button class="rm-item" type="button"><span class="n">4.1</span><span class="t">基础与工具</span></button>
+            <button class="rm-item" type="button"><span class="n">4.2</span><span class="t">加解密算法</span></button>
+            <button class="rm-item" type="button"><span class="n">4.3</span><span class="t">验证码与风控</span></button>
+            <button class="rm-item" type="button"><span class="n">4.4</span><span class="t">补环境</span></button>
+            <button class="rm-item" type="button"><span class="n">4.5</span><span class="t">多端逆向</span></button>
+          </div></div>
+        </div>
+
+        <div class="rm-group is-collapsed">
+          <button class="rm-group__head" type="button" aria-expanded="false">
+            <span class="idx">五、</span><span class="nm">大模型与 AI 智能体学习路线</span><i class="rm-chev" aria-hidden="true"></i>
+          </button>
+          <div class="rm-group__body"><div class="inner">
+            <button class="rm-item" type="button"><span class="n">5.1</span><span class="t">AI 编程模型</span></button>
+            <button class="rm-item" type="button"><span class="n">5.2</span><span class="t">AI 编程工具</span></button>
+            <button class="rm-item" type="button"><span class="n">5.3</span><span class="t">AI 原型设计提示词</span></button>
+            <button class="rm-item" type="button"><span class="n">5.4</span><span class="t">完整项目开发提示词模板</span></button>
+            <button class="rm-item" type="button"><span class="n">5.5</span><span class="t">AI 智能体技术栈</span></button>
+          </div></div>
+        </div>
+
+      </div>
+    </aside>
+
+    <!-- ============ 右：路线详情 ============ -->
+    <section class="rm-detail" aria-labelledby="rm-title">
+      <header class="rm-hero">
+        <p class="rm-kicker">路线 <b>01</b> / <b>05</b> · 全栈方向</p>
+        <h2 id="rm-title">Java 全栈学习路线</h2>
+        <p class="rm-lede">
+          从 JDK 装到能上线的微服务：八个阶段按「能跑起来 → 能讲清楚 → 能扛住量」推进，
+          每个阶段都留一个可交付的小项目，不做无产出的纯理论学习。
+        </p>
+      </header>
+
+      <div class="rm-meta">
+        <div><span class="k">目标岗位</span><span class="v">Java 后端 / 全栈工程师</span></div>
+        <div><span class="k">建议周期</span><span class="v"><span class="num">12</span> 周</span></div>
+        <div><span class="k">章节数</span><span class="v"><span class="num">8</span> 个</span></div>
+        <div><span class="k">难度</span><span class="v">入门 → 进阶</span></div>
+      </div>
+
+      <div class="rm-chapters">
+        <article class="rm-ch">
+          <span class="rm-ch__n">1.1</span>
+          <div>
+            <h3>开发环境与工具</h3>
+            <ul class="rm-points">
+              <li>JDK 21 安装与多版本切换：SDKMAN / jenv 的选择与坑</li>
+              <li>IDEA 必装插件、调试器断点条件与远程调试</li>
+              <li>Maven 依赖仲裁、多模块工程与本地私服</li>
+            </ul>
+          </div>
+          <a class="rm-ch__go" href="#">去学习 <span>→</span></a>
+        </article>
+
+        <article class="rm-ch">
+          <span class="rm-ch__n">1.2</span>
+          <div>
+            <h3>Java 基础</h3>
+            <ul class="rm-points">
+              <li>集合与泛型：ArrayList / HashMap 扩容与并发陷阱</li>
+              <li>异常体系、try-with-resources 与自定义异常边界</li>
+              <li>IO / NIO、反射与注解：框架读代码的三种方式</li>
+            </ul>
+          </div>
+          <a class="rm-ch__go" href="#">去学习 <span>→</span></a>
+        </article>
+
+        <article class="rm-ch is-current">
+          <span class="rm-ch__n">1.3</span>
+          <div>
+            <h3>Java Web 与数据库</h3>
+            <ul class="rm-points">
+              <li>HTTP 语义、会话与 Servlet 生命周期</li>
+              <li>JDBC / 连接池 / 事务边界：@Transactional 失效的四种场景</li>
+              <li>MySQL 索引、执行计划与慢查询定位</li>
+            </ul>
+          </div>
+          <a class="rm-ch__go" href="#">去学习 <span>→</span></a>
+        </article>
+
+        <div class="rm-more"><span>还有 5 个章节</span><i class="bar"></i><button class="btn ghost sm" type="button">展开全部</button></div>
+      </div>
+
+      <div class="rm-confirm">
+        <div class="field field--role">
+          <label for="role">目标岗位</label>
+          <input class="input" id="role" value="Java 后端工程师" />
+        </div>
+        <div class="field field--weeks">
+          <label for="weeks">准备周期（周）</label>
+          <input class="input" id="weeks" type="number" value="12" min="1" />
+        </div>
+        <div class="rm-confirm__acts">
+          <span class="rm-confirm__hint">确认后按该路线生成学习计划</span>
+          <button class="btn" type="button">确认这条路线</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+/* 主题切换 */
+(function () {
+  var root = document.documentElement;
+  var btns = document.querySelectorAll('[data-theme-btn]');
+  function apply(t) {
+    root.setAttribute('data-theme', t);
+    btns.forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.getAttribute('data-theme-btn') === t));
+    });
+  }
+  btns.forEach(function (b) {
+    b.addEventListener('click', function () { apply(b.getAttribute('data-theme-btn')); });
+  });
+})();
+
+/* 折叠：一级路由组。
+   0fr 只改高度，不隐藏可聚焦性 —— 折叠组的内层必须挂 inert，
+   否则键盘用户会 Tab 进一条看不见的章节。 */
+function syncInert(group) {
+  var body = group.querySelector('.rm-group__body');
+  if (!body) return;
+  if (group.classList.contains('is-collapsed')) body.setAttribute('inert', '');
+  else body.removeAttribute('inert');
+}
+document.querySelectorAll('.rm-group').forEach(syncInert);
+document.querySelectorAll('.rm-group__head').forEach(function (head) {
+  head.addEventListener('click', function () {
+    var g = head.parentElement;
+    var collapsed = g.classList.toggle('is-collapsed');
+    head.setAttribute('aria-expanded', String(!collapsed));
+    syncInert(g);
+  });
+});
+
+/* <900 抽屉：切换 / Esc 关闭 / 选完条目关闭 */
+(function () {
+  var rail = document.getElementById('rail');
+  var toggle = document.getElementById('railToggle');
+  var scrim = document.getElementById('railScrim');
+  if (!rail || !toggle) return;
+  function setOpen(open) {
+    rail.classList.toggle('open', open);
+    if (scrim) scrim.classList.toggle('on', open);
+    toggle.setAttribute('aria-expanded', String(open));
+  }
+  toggle.addEventListener('click', function () { setOpen(!rail.classList.contains('open')); });
+  if (scrim) scrim.addEventListener('click', function () { setOpen(false); });
+  rail.addEventListener('click', function (e) {
+    if (e.target.closest('.rm-item')) setOpen(false);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') setOpen(false);
+  });
+})();
+</script>
+</body>
+</html>

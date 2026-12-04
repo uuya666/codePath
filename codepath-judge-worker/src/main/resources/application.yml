@@ -29,7 +29,8 @@ codepath:
     host: ${CODEPATH_REDIS_HOST:127.0.0.1}
     port: ${CODEPATH_REDIS_PORT:6379}
   judge:
-    # Worker 默认 auto：有镜像用 docker，否则 mock（可用 CODEPATH_JUDGE_EXECUTOR=docker 强制）
+    # auto（默认：Docker → 本机运行时 → mock）| docker | local | mock
+    # local 仅用于本机开发/演示：直接运行 python/node/java，无网络与资源隔离
     executor: ${CODEPATH_JUDGE_EXECUTOR:auto}
     sandbox:
       image: ${CODEPATH_SANDBOX_IMAGE:codepath/sandbox:0.1}

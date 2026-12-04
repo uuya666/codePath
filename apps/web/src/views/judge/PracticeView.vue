@@ -167,12 +167,42 @@
               <div v-else class="pp-desc" v-html="problemHtml" />
               <div v-if="problem.hintMd || problem.solutionMd" class="pp-help">
                 <details v-if="problem.hintMd" class="pp-help__box">
-                  <summary>提示（仅思路）</summary>
+                  <summary>
+                    <span class="hp-ic" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M9 18h6" /><path d="M10 22h4" />
+                        <path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2V17h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2Z" />
+                      </svg>
+                    </span>
+                    <span>提示 · 仅思路不给代码</span>
+                    <span class="hp-chev" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="m9 6 6 6-6 6" />
+                      </svg>
+                    </span>
+                  </summary>
                   <div class="pp-desc" v-html="renderProblemMd(problem.hintMd)" />
                 </details>
                 <details v-if="problem.solutionMd" class="pp-help__box">
-                  <summary>参考答案</summary>
-                  <div class="pp-desc" v-html="renderProblemMd(problem.solutionMd)" />
+                  <summary>
+                    <span class="hp-ic" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="m7 8-4 4 4 4" /><path d="m17 8 4 4-4 4" /><path d="M14 5l-4 14" />
+                      </svg>
+                    </span>
+                    <span>参考答案 · 完整代码</span>
+                    <span class="hp-chev" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="m9 6 6 6-6 6" />
+                      </svg>
+                    </span>
+                  </summary>
+                  <p v-if="!solutionHasLang" class="pp-note">参考答案暂未提供 {{ languageChipLabel }} 版本，下面是已提供的语言。</p>
+                  <div class="pp-desc">
+                    <div v-if="solutionIntroHtml" v-html="solutionIntroHtml" />
+                    <span v-if="solutionCur" class="cp-cur-lang">当前语言 · {{ languageChipLabel }}</span>
+                    <div v-html="solutionHtml" />
+                  </div>
                 </details>
               </div>
               <div v-if="problem.samples?.length" class="pp-samples">
@@ -570,6 +600,7 @@ import JudgeTabs from '../../components/judge/JudgeTabs.vue'
 import { RouterLink } from 'vue-router'
 import { http } from '../../api/http'
 import { normalizeBreaks, renderProblemMd } from '../../utils/problemMd'
+import { splitSolution } from '../../utils/solution'
 import {
   GLASS_THEME,
   formatByLanguage,
@@ -656,6 +687,14 @@ const languageChipLabel = computed(() => {
 const canRunCurrent = computed(() =>
   plugins.runnableLanguages.some((p) => p.language === language.value),
 )
+
+/* 参考答案只渲染当前沙箱语言那一份（题目页浮窗用同一套 utils/solution.ts） */
+const solution = computed(() => splitSolution(problem.value?.solutionMd || ''))
+const solutionCur = computed(() => solution.value.parts.find((p) => p.lang === language.value) || null)
+const solutionParts = computed(() => (solutionCur.value ? [solutionCur.value] : solution.value.parts))
+const solutionHasLang = computed(() => !!solutionCur.value)
+const solutionIntroHtml = computed(() => renderProblemMd(solution.value.intro))
+const solutionHtml = computed(() => solutionParts.value.map((p) => renderProblemMd(p.md)).join(''))
 
 function loadDrafts(): Record<string, DraftBag> {
   try {
@@ -2362,7 +2401,19 @@ onUnmounted(() => {
 .pp-help__box {
   border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; background: var(--surface-soft, transparent);
 }
-.pp-help__box summary { cursor: pointer; font-size: 12.5px; color: var(--ink2); font-weight: 600; }
+.pp-help__box summary {
+  cursor: pointer; font-size: 12.5px; color: var(--ink2); font-weight: 600;
+  display: flex; align-items: center; gap: 6px;
+  list-style: none;
+}
+.pp-help__box summary::-webkit-details-marker { display: none; }
+.pp-help__box .hp-ic { display: inline-flex; flex: none; color: var(--muted); transition: color 0.15s ease; }
+.pp-help__box[open] .hp-ic { color: var(--brand-ink); }
+.pp-help__box .hp-chev { display: inline-flex; flex: none; margin-left: auto; color: var(--faint); transition: transform 0.18s ease; }
+.pp-help__box[open] .hp-chev { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) {
+  .pp-help__box .hp-ic, .pp-help__box .hp-chev { transition: none; }
+}
 .pp-search {
   width: 100%;
   height: 32px;
@@ -2441,6 +2492,18 @@ onUnmounted(() => {
   overflow: auto;
 }
 .pp-desc :deep(pre code) { padding: 0; background: none; }
+/* 参考答案只保留当前沙箱语言那一份，胶囊标签说明「为什么只有这一种」 */
+.pp-desc :deep(.cp-cur-lang) {
+  display: inline-block;
+  margin: 2px 0 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--brand-ink);
+}
 .pp-samples { display: flex; flex-direction: column; gap: 8px; margin-top: 2px; }
 .pp-sample { padding: 8px 10px; border: 1px solid var(--line-soft); border-radius: 8px; }
 .pp-sample__label { font-size: 11px; color: var(--faint); }
@@ -2456,6 +2519,16 @@ onUnmounted(() => {
 }
 .pp-hint { margin: 0; font-size: 12px; color: var(--muted); }
 .pp-hint--err { color: var(--danger, #c0392f); }
+/* 当前语言没有答案时的说明条（与题目页浮窗的 .hp-note 同一语义） */
+.pp-note {
+  margin: 0 0 6px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: var(--surface-soft);
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--muted);
+}
 .pp-empty {
   display: flex;
   flex-direction: column;

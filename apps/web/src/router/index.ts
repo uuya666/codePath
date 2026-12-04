@@ -2,7 +2,7 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 
 const routes: RouteRecordRaw[] = [
   { path: '/', component: () => import('../views/HomeView.vue'), meta: { title: '首页' } },
-  { path: '/path', component: () => import('../views/auth/PathSelectView.vue'), meta: { title: '学习路线' } },
+  { path: '/path', component: () => import('../views/learning/RoadmapView.vue'), meta: { title: '学习路线' } },
   { path: '/plan', component: () => import('../views/learning/LearningPlanView.vue'), meta: { title: '学习计划' } },
   { path: '/login', component: () => import('../views/auth/LoginView.vue'), meta: { title: '登录' } },
   { path: '/register', component: () => import('../views/auth/RegisterView.vue'), meta: { title: '注册' } },

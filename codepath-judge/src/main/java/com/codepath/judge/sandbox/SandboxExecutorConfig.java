@@ -8,11 +8,15 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * mock | docker | auto（默认）：auto 在 Docker+镜像可用时用沙箱，否则降级 mock。
+ * mock | local | docker | auto（默认）。
+ *
+ * <p>auto 选择顺序：Docker + 镜像可用 → docker；否则本机存在 python/node/java → local；
+ * 都没有 → mock。local 是无隔离的本机执行器，仅用于开发 / 演示。
  */
 @Configuration
 public class SandboxExecutorConfig {
@@ -22,6 +26,11 @@ public class SandboxExecutorConfig {
     @Bean
     public MockSandboxExecutor mockSandboxExecutor() {
         return new MockSandboxExecutor();
+    }
+
+    @Bean
+    public LocalProcessExecutor localProcessExecutor() {
+        return new LocalProcessExecutor();
     }
 
     @Bean
@@ -45,6 +54,7 @@ public class SandboxExecutorConfig {
     @Primary
     public SandboxExecutor sandboxExecutor(
             MockSandboxExecutor mock,
+            LocalProcessExecutor local,
             DockerSandboxExecutor docker,
             @Value("${codepath.judge.executor:auto}") String configured,
             @Value("${codepath.judge.sandbox.image:codepath/sandbox:0.1}") String image,
@@ -62,6 +72,22 @@ public class SandboxExecutorConfig {
             log.info("judge sandbox: mock (configured)");
             return wrap(mock, status);
         }
+        if ("local".equals(mode)) {
+            List<String> runtimes = LocalProcessExecutor.availableRuntimes();
+            status.setActive("local");
+            status.setDockerAvailable(false);
+            if (runtimes.isEmpty()) {
+                status.setDegraded(true);
+                status.setReason("显式 local，但本机未发现 python/node/java 运行时；题库判题将返回 SYSTEM_ERROR");
+                log.warn("judge sandbox: local configured but no runtime found");
+            } else {
+                status.setDegraded(false);
+                status.setReason("显式使用本机运行时：" + String.join("/", runtimes) + "（无隔离，仅限本机开发）");
+                log.info("judge sandbox: local runtimes={}", runtimes);
+            }
+            SandboxRuntimeStatusHolder.set(status);
+            return wrap(local, status);
+        }
         if ("docker".equals(mode)) {
             DockerSandboxProbe.ProbeResult probe = DockerSandboxProbe.probe(dockerBin, image);
             status.setActive("docker");
@@ -77,7 +103,7 @@ public class SandboxExecutorConfig {
             return wrap(docker, status);
         }
 
-        // auto
+        // auto（未知取值也按 auto 处理）
         DockerSandboxProbe.ProbeResult probe = DockerSandboxProbe.probe(dockerBin, image);
         status.setDockerAvailable(probe.available());
         if (probe.available()) {
@@ -88,9 +114,19 @@ public class SandboxExecutorConfig {
             log.info("judge sandbox: auto → docker ({})", image);
             return wrap(docker, status);
         }
+        List<String> runtimes = LocalProcessExecutor.availableRuntimes();
+        if (!runtimes.isEmpty()) {
+            status.setActive("local");
+            status.setDegraded(true);
+            status.setReason("auto：未发现 Docker（" + probe.reason()
+                    + "），改用本机运行时（" + String.join("/", runtimes) + "）");
+            SandboxRuntimeStatusHolder.set(status);
+            log.warn("judge sandbox: auto → local ({})", runtimes);
+            return wrap(local, status);
+        }
         status.setActive("mock");
         status.setDegraded(true);
-        status.setReason("auto 降级 mock：" + probe.reason());
+        status.setReason("auto 降级 mock：未发现 Docker 与本机运行时（python/node/java）；" + probe.reason());
         SandboxRuntimeStatusHolder.set(status);
         log.warn("judge sandbox: auto → mock ({})", probe.reason());
         return wrap(mock, status);

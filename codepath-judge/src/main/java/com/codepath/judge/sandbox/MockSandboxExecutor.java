@@ -4,12 +4,17 @@ import com.codepath.judge.api.JudgeDtos;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /**
- * 本地模拟判题（测试 / auto 降级 / 显式 mock）。
+ * 本地模拟判题（测试 / 显式 mock）。
+ *
+ * <p>只用于练习沙箱演示：题库判题（expectedOutput != null）无法真实执行，
+ * 一律返回 SYSTEM_ERROR，绝不返回 AC，避免把错误答案判为正确。
  */
 public class MockSandboxExecutor implements SandboxExecutor {
+
+    private static final String NOT_REAL_SANDBOX =
+            "未启用真实沙箱，无法判定对错；请配置 Docker 沙箱或在支持的语言下使用本机判题";
 
     @Override
     public String name() {
@@ -23,10 +28,11 @@ public class MockSandboxExecutor implements SandboxExecutor {
         int i = 0;
         for (SandboxJob.SandboxCase c : job.getCases()) {
             i++;
+            int index = c.getIndex() > 0 ? c.getIndex() : i;
             // 练习沙箱：expectedOutput == null，不比对答案
             if (c.getExpectedOutput() == null) {
                 results.add(JudgeDtos.CaseResult.builder()
-                        .index(c.getIndex() > 0 ? c.getIndex() : i)
+                        .index(index)
                         .verdict("AC")
                         .timeMs(8 + i)
                         .memoryKb(1024)
@@ -36,16 +42,14 @@ public class MockSandboxExecutor implements SandboxExecutor {
                         .build());
                 continue;
             }
-            String expected = c.getExpectedOutput().trim();
-            boolean ok = code.contains(expected)
-                    || looksLikeCorrectSum(code, expected);
+            // 题库判题：mock 没有执行能力，不能给出 AC/WA，只能报告系统错误
             results.add(JudgeDtos.CaseResult.builder()
-                    .index(c.getIndex() > 0 ? c.getIndex() : i)
-                    .verdict(ok ? "AC" : "WA")
-                    .timeMs(5 + i)
-                    .memoryKb(1024)
+                    .index(index)
+                    .verdict("SYSTEM_ERROR")
+                    .timeMs(0)
+                    .memoryKb(null)
                     .sample(c.isSample())
-                    .message(ok ? null : "输出与期望不符")
+                    .message(NOT_REAL_SANDBOX)
                     .build());
         }
         return results;
@@ -59,14 +63,5 @@ public class MockSandboxExecutor implements SandboxExecutor {
         }
         sb.append("[mock] source lines=").append(code.split("\\R", -1).length).append('\n');
         return sb.toString();
-    }
-
-    private static boolean looksLikeCorrectSum(String code, String expected) {
-        String normalized = code.toLowerCase(Locale.ROOT);
-        return (normalized.contains("a+b")
-                || (normalized.contains("+") && normalized.contains("print"))
-                || normalized.contains("system.out")
-                || normalized.contains("cout"))
-                && !expected.isBlank();
     }
 }

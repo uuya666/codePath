@@ -66,7 +66,8 @@ codepath:
     cleanup-enabled: true
     cleanup-cron: "0 30 3 * * *"
   judge:
-    # auto（默认：Docker+镜像可用则沙箱，否则 mock）| mock | docker
+    # auto（默认：Docker → 本机运行时 → mock）| docker | local | mock
+    # local 仅用于本机开发/演示：直接运行 python/node/java，无网络与资源隔离
     executor: ${CODEPATH_JUDGE_EXECUTOR:auto}
     sandbox:
       image: ${CODEPATH_SANDBOX_IMAGE:codepath/sandbox:0.1}

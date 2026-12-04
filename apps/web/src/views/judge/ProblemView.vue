@@ -43,17 +43,6 @@
         <div class="desc prose-md" v-html="renderProblemMd(problem.descriptionMd || '')" />
       </section>
 
-      <section v-if="problem.hintMd || problem.solutionMd" class="block help-block">
-        <details v-if="problem.hintMd" class="panel panel--solid help-panel">
-          <summary>提示 · 仅思路不给代码</summary>
-          <div class="desc prose-md" v-html="renderProblemMd(problem.hintMd || '')" />
-        </details>
-        <details v-if="problem.solutionMd" class="panel panel--solid help-panel">
-          <summary>参考答案</summary>
-          <div class="desc prose-md" v-html="renderProblemMd(problem.solutionMd || '')" />
-        </details>
-      </section>
-
       <section class="block">
         <div class="section-head">
           <h2>示例</h2>
@@ -98,16 +87,46 @@
               />
               <button class="btn ghost" type="button" :disabled="!snippetId" @click="insertSnippet">插入片段</button>
             </div>
-            <span v-if="!auth.token" class="hint">登录后可提交</span>
-            <span v-else-if="dirty" class="hint draft">已存草稿</span>
+            <!-- 提示 / 参考答案：原来是左栏两个折叠面板，「已存草稿」那个位置换成两个入口图标 -->
+            <div v-if="problem.hintMd || problem.solutionMd" class="help-btns">
+              <button
+                v-if="problem.hintMd"
+                class="icon-btn"
+                type="button"
+                :aria-expanded="openHelp === 'hint'"
+                aria-haspopup="dialog"
+                aria-label="提示（仅思路，不给代码）"
+                title="提示（仅思路，不给代码）"
+                @click="toggleHelp('hint', $event)"
+              >
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M9 18h6" /><path d="M10 22h4" />
+                  <path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2V17h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2Z" />
+                </svg>
+              </button>
+              <button
+                v-if="problem.solutionMd"
+                class="icon-btn"
+                type="button"
+                :aria-expanded="openHelp === 'solution'"
+                aria-haspopup="dialog"
+                aria-label="参考答案（完整代码）"
+                title="参考答案（完整代码）"
+                @click="toggleHelp('solution', $event)"
+              >
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m7 8-4 4 4 4" /><path d="m17 8 4 4-4 4" /><path d="M14 5l-4 14" />
+                </svg>
+              </button>
+            </div>
             <button
               class="btn submit"
               type="button"
               :disabled="submitting || !auth.token"
-              title="Ctrl/⌘ + Enter"
+              :title="auth.token ? 'Ctrl/⌘ + Enter' : '登录后才能提交代码'"
               @click="submit"
             >
-              {{ submitting ? '提交中…' : '提交代码' }}
+              {{ auth.token ? (submitting ? '提交中…' : '提交代码') : '登录后提交' }}
               <kbd v-if="!submitting && auth.token" class="run-kbd" aria-hidden="true">
                 <span class="run-kbd__key">{{ modKey }}</span>
                 <span class="run-kbd__key">
@@ -128,6 +147,51 @@
           </div>
         </div>
       </section>
+
+      <Teleport to="body">
+        <Transition name="hp">
+          <div
+            v-if="openHelp"
+            ref="helpPopEl"
+            class="hp-pop"
+            :class="{ 'is-dragging': helpDragging }"
+            role="dialog"
+            aria-modal="false"
+            tabindex="-1"
+            :aria-label="openHelp === 'hint' ? '提示（仅思路，不给代码）' : '参考答案（完整代码）'"
+            :style="helpPopStyle"
+          >
+            <header class="hp-pop__head" title="按住拖动可移动窗口" @pointerdown="onHelpDragStart">
+              <span class="hp-pop__ic" :data-kind="openHelp" aria-hidden="true">
+                <svg v-if="openHelp === 'hint'" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M9 18h6" /><path d="M10 22h4" />
+                  <path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2V17h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2Z" />
+                </svg>
+                <svg v-else viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m7 8-4 4 4 4" /><path d="m17 8 4 4-4 4" /><path d="M14 5l-4 14" />
+                </svg>
+              </span>
+              <span class="hp-pop__t">{{ openHelp === 'hint' ? '提示 · 仅思路不给代码' : '参考答案 · 完整代码' }}</span>
+              <button class="hp-pop__x" type="button" aria-label="关闭" @click="closeHelp(true)">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
+            </header>
+            <div class="hp-pop__body prose-md">
+              <div v-if="openHelp === 'hint'" v-html="helpHtml" />
+              <template v-else>
+                <p v-if="!solutionHasLang" class="hp-note">
+                  参考答案暂未提供 {{ langLabel }} 版本，下面是已提供的语言。
+                </p>
+                <div v-if="solutionIntroHtml" v-html="solutionIntroHtml" />
+                <span v-if="solutionCur" class="cp-cur-lang">当前语言 · {{ langLabel }}</span>
+                <div v-html="solutionHtml" />
+              </template>
+            </div>
+          </div>
+        </Transition>
+      </Teleport>
 
       <section class="block">
         <div class="section-head">
@@ -189,7 +253,7 @@
               <span class="mono sep">·</span>内存 {{ status.maxMemoryKb }}KB
             </p>
             <ul v-if="status.cases?.length" class="cases">
-              <li v-for="c in status.cases" :key="c.index">
+              <li v-for="c in status.cases" :key="c.index" :class="{ 'msg-block': c.message?.includes('\n') }">
                 <span class="mono">用例 {{ c.index }}</span>
                 <span class="verdict">{{ c.verdict }}</span>
                 <span class="mono muted">{{ c.timeMs }}ms</span>
@@ -226,6 +290,7 @@ import { StatusTag } from '@codepath/ui'
 import { api } from '../../api/client'
 import { http } from '../../api/http'
 import { renderProblemMd } from '../../utils/problemMd'
+import { splitSolution } from '../../utils/solution'
 import { useAuthStore } from '../../stores/auth'
 import { usePluginsStore } from '../../stores/plugins'
 import { useThemeStore } from '../../stores/theme'
@@ -270,6 +335,209 @@ const language = ref(savedLang)
 let lastLang = language.value
 const linkCopied = ref(false)
 const dirty = ref(false)
+
+/* ============ 提示 / 参考答案浮层（工具栏图标触发） ============ */
+type HelpKind = 'hint' | 'solution'
+const openHelp = ref<'' | HelpKind>('')
+const helpPopEl = ref<HTMLElement | null>(null)
+let helpTriggerEl: HTMLElement | null = null
+let helpAnchor = { top: 0, right: 0, bottom: 0, left: 0 }
+
+/* 正文存在 ref 里而不是 computed：关窗时 openHelp 立刻置空，但离场过渡还有 140ms，
+   computed 会在这 140ms 里把内容清掉，看到「窗口先变空再淡出」。
+   参考答案不走这里——它要按当前语言切分，见下面的 solution 系列 computed */
+const helpHtml = ref('')
+watch(
+  [openHelp, () => problem.value?.hintMd],
+  () => {
+    if (openHelp.value !== 'hint') return
+    helpHtml.value = renderProblemMd(problem.value?.hintMd || '')
+  },
+)
+
+/**
+ * 贴按钮右边缘展开、再夹进视口。
+ * 用 fixed + Teleport 到 body：编辑器卡片有自己的层叠上下文，浮层留在里面会被 Monaco 盖住。
+ */
+const helpPos = ref({ top: 0, left: 0, width: 560 })
+/* 按「按钮下方可用空间」收高，0 = 还没量过，交给 CSS 的 min(62vh, 620px) */
+const helpMaxH = ref(0)
+/* 拖动后的自由位置；null = 还锚在按钮上。关窗即清空，下次打开重新贴按钮 */
+const dragPos = ref<{ x: number; y: number } | null>(null)
+const helpDragging = ref(false)
+const helpPopStyle = computed(() => {
+  const top = dragPos.value ? dragPos.value.y : helpPos.value.top
+  const left = dragPos.value ? dragPos.value.x : helpPos.value.left
+  const style: Record<string, string> = { top: `${top}px`, left: `${left}px`, width: `${helpPos.value.width}px` }
+  if (helpMaxH.value) style.maxHeight = `${helpMaxH.value}px`
+  return style
+})
+
+/**
+ * 摆位：优先贴在按钮下方，高度按「下方还能用多少」收；下方连最小高度都挤不出来才翻到上方。
+ * 不这么收高的话，参考答案有 500px 高、工具栏又在首屏偏下，窗口会盖住触发按钮本身。
+ */
+function measureHelp() {
+  const vw = window.innerWidth
+  const vh = window.innerHeight
+  const width = Math.min(560, vw - 24)
+  const left = Math.max(12, Math.min(helpAnchor.right - width, vw - width - 12))
+  const below = helpAnchor.bottom + 8
+  const spaceBelow = vh - 12 - below
+  const spaceAbove = helpAnchor.top - 20
+  const MIN = 220
+  const flip = spaceBelow < MIN && spaceAbove > spaceBelow
+  const avail = Math.max(MIN, Math.min(620, flip ? spaceAbove : spaceBelow))
+  helpMaxH.value = avail
+  /* 高度此刻可能还没按新的 max-height 重排（首帧），先夹一次，下一帧再量真值 */
+  const h = Math.min(helpPopEl.value?.offsetHeight ?? 0, avail)
+  const top = flip ? Math.max(12, helpAnchor.top - 8 - h) : below
+  helpPos.value = { top, left, width }
+}
+
+async function placeHelp() {
+  await nextTick()
+  measureHelp()
+  /* 代码块（`pre.md-code`）与字体可能晚一帧才定高，首帧量到的 h 偏小会让窗口往下压住工具栏，
+     隔一帧再量一次；这一帧内用户已经抓住窗口在拖就别改了 */
+  await new Promise<void>((r) => requestAnimationFrame(() => r()))
+  if (!openHelp.value || dragPos.value || helpDragging.value) return
+  measureHelp()
+}
+
+/* ---- 参考答案：只渲染当前沙箱语言那一份 ---- */
+const langLabel = computed(
+  () => languages.value.find((l) => l.id === language.value)?.label || language.value,
+)
+const solution = computed(() => splitSolution(problem.value?.solutionMd || ''))
+/* 命中当前语言就只留它；没命中（题库只提供 python/java/javascript）就把已提供的都列出来，配一行说明 */
+const solutionCur = computed(() => solution.value.parts.find((p) => p.lang === language.value) || null)
+const solutionParts = computed(() => (solutionCur.value ? [solutionCur.value] : solution.value.parts))
+const solutionHasLang = computed(() => !!solutionCur.value)
+const solutionIntroHtml = computed(() => renderProblemMd(solution.value.intro))
+const solutionHtml = computed(() => solutionParts.value.map((p) => renderProblemMd(p.md)).join(''))
+
+/**
+ * 拖头栏移动窗口。位置记在 dragPos 里（fixed 坐标），拖动时把窗口夹在视口内。
+ * 拖动用的是 window 上的 pointermove/pointerup：指针滑出窗口也要跟手，指针捕获反而会和关闭按钮抢。
+ */
+function onHelpDragStart(e: PointerEvent) {
+  if (e.button !== 0) return
+  const el = helpPopEl.value
+  if (!el) return
+  const t = e.target as HTMLElement | null
+  if (t?.closest('button, a, input')) return
+  e.preventDefault()
+  const rect = el.getBoundingClientRect()
+  const startX = e.clientX
+  const startY = e.clientY
+  const originX = rect.left
+  const originY = rect.top
+  let moved = false
+  const clampTo = (nx: number, ny: number) => ({
+    x: Math.min(Math.max(8, nx), Math.max(8, window.innerWidth - rect.width - 8)),
+    y: Math.min(Math.max(8, ny), Math.max(8, window.innerHeight - rect.height - 8)),
+  })
+  const onMove = (ev: PointerEvent) => {
+    const dx = ev.clientX - startX
+    const dy = ev.clientY - startY
+    /* 抖动阈值：手一抖就 passthrough 会让「点头栏」变成「移了 1px」，也挡掉尾随的 click */
+    if (!moved && Math.abs(dx) + Math.abs(dy) < 3) return
+    if (!moved) {
+      moved = true
+      helpDragging.value = true
+    }
+    dragPos.value = clampTo(originX + dx, originY + dy)
+  }
+  const onUp = () => {
+    helpDragging.value = false
+    window.removeEventListener('pointermove', onMove)
+    window.removeEventListener('pointerup', onUp)
+    window.removeEventListener('pointercancel', onUp)
+  }
+  window.addEventListener('pointermove', onMove)
+  window.addEventListener('pointerup', onUp)
+  window.addEventListener('pointercancel', onUp)
+}
+
+function toggleHelp(kind: HelpKind, e: MouseEvent) {
+  if (openHelp.value === kind) {
+    closeHelp(true)
+    return
+  }
+  const el = e.currentTarget as HTMLElement
+  const r = el.getBoundingClientRect()
+  helpTriggerEl = el
+  helpAnchor = { top: r.top, right: r.right, bottom: r.bottom, left: r.left }
+  dragPos.value = null
+  helpDragging.value = false
+  helpMaxH.value = 0
+  openHelp.value = kind
+  bindHelpDismiss(true)
+  void placeHelp().then(() => helpPopEl.value?.focus({ preventScroll: true }))
+}
+
+function closeHelp(restoreFocus = false) {
+  if (!openHelp.value) return
+  openHelp.value = ''
+  dragPos.value = null
+  helpDragging.value = false
+  bindHelpDismiss(false)
+  if (restoreFocus) helpTriggerEl?.focus({ preventScroll: true })
+}
+
+function onHelpKeydown(e: KeyboardEvent) {
+  if (e.key !== 'Escape') return
+  e.preventDefault()
+  closeHelp(true)
+}
+
+function onHelpPointerDown(e: Event) {
+  const t = e.target as Node | null
+  if (t && (helpPopEl.value?.contains(t) || helpTriggerEl?.contains(t))) return
+  closeHelp()
+}
+
+/**
+ * 窗口是「浮动窗」而不是「贴按钮的气泡」：页面滚动时留在原地，不跟着按钮跑，也不收起。
+ * 早期版本一滚就关，是为了省掉锚点失效的重算；现在窗口能被拖到别处，跟着锚点走反而更怪。
+ * 只处理视口尺寸变化——窗口可能被拖到右边缘外，得夹回来。
+ */
+function onHelpResize() {
+  if (!openHelp.value) return
+  if (!dragPos.value) {
+    /* 没拖过：视口一变可用空间就变了，重量一遍锚点再摆（按钮还在，量得到真值） */
+    if (helpTriggerEl) {
+      const r = helpTriggerEl.getBoundingClientRect()
+      helpAnchor = { top: r.top, right: r.right, bottom: r.bottom, left: r.left }
+    }
+    helpMaxH.value = 0
+    void placeHelp()
+    return
+  }
+  const el = helpPopEl.value
+  if (!el) return
+  const w = el.offsetWidth
+  const h = el.offsetHeight
+  dragPos.value = {
+    x: Math.min(Math.max(8, dragPos.value.x), Math.max(8, window.innerWidth - w - 8)),
+    y: Math.min(Math.max(8, dragPos.value.y), Math.max(8, window.innerHeight - h - 8)),
+  }
+}
+
+function bindHelpDismiss(on: boolean) {
+  if (on) {
+    document.addEventListener('keydown', onHelpKeydown, true)
+    document.addEventListener('pointerdown', onHelpPointerDown, true)
+    window.addEventListener('resize', onHelpResize)
+  } else {
+    document.removeEventListener('keydown', onHelpKeydown, true)
+    document.removeEventListener('pointerdown', onHelpPointerDown, true)
+    window.removeEventListener('resize', onHelpResize)
+  }
+}
+
+onUnmounted(() => bindHelpDismiss(false))
 
 function draftSlug() {
   return String(route.params.slug || '')
@@ -963,12 +1231,106 @@ onUnmounted(() => {
 
 .block { margin-top: 34px; }
 .block:first-of-type { margin-top: 0; }
-.help-block { display: grid; gap: 10px; }
-.help-panel { padding: 12px 14px; }
-.help-panel summary {
-  cursor: pointer; font-weight: 650; font-size: 0.95rem; color: var(--ink);
+/* 提示 / 参考答案入口：图标按钮贴着「提交代码」左侧，占掉原来「已存草稿」的位置 */
+.help-btns { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+/* 覆盖 .runbar .submit 的 auto 外边距，否则自由空间会在图标和按钮之间再分一次 */
+.help-btns + .submit { margin-left: 0; }
+.icon-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; padding: 0;
+  border: 1px solid transparent; border-radius: 8px;
+  background: transparent; color: var(--muted);
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
 }
-.help-panel .desc { margin-top: 10px; }
+.icon-btn:hover { color: var(--ink); background: var(--surface-soft, var(--surface-muted)); border-color: var(--line); }
+.icon-btn[aria-expanded="true"] { color: var(--brand-ink); background: var(--surface-soft, var(--surface-muted)); border-color: var(--line); }
+.icon-btn:focus-visible { outline: 2px solid var(--focus-border, var(--brand)); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .icon-btn { transition: none; } }
+
+/* 浮层本体：可拖动的玻璃浮窗（Teleport 到 body，详见 helpPopStyle 的注释）。
+   玻璃走「窗口档」令牌——浅色下 --glass-window-bg 就是 --panel、--glass-blur-window 是 none，
+   所以可以无条件写，深色才真的磨砂；不要在这里铺实底，实底会把玻璃整块挡回去。 */
+.hp-pop {
+  position: fixed; z-index: 1200;
+  display: flex; flex-direction: column;
+  max-height: min(62vh, 620px);
+  border: 1px solid var(--glass-hairline);
+  border-radius: 14px;
+  background: var(--glass-window-bg);
+  -webkit-backdrop-filter: var(--glass-blur-window);
+  backdrop-filter: var(--glass-blur-window);
+  box-shadow: var(--glass-elev-3);
+  outline: none;
+  overflow: hidden;
+}
+html[data-theme="dark"] .hp-pop {
+  /* 与 .fw / .out-win 同一档：掺 5% 白把底色抬半档，α 再乘 0.74（叠乘而非写死，
+     设置里的「窗口」透明度滑块继续线性生效） */
+  background-color: color-mix(in srgb, #fff 5%, color-mix(in srgb, var(--glass-window-bg) 74%, transparent));
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 42%);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+.hp-pop.is-dragging { user-select: none; }
+.hp-pop.is-dragging {
+  box-shadow: var(--shadow-lg), 0 36px 80px -36px rgba(10, 12, 20, 0.55);
+}
+.hp-pop__head {
+  flex: none;
+  display: flex; align-items: center; gap: 8px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--glass-hairline);
+  cursor: grab;
+  user-select: none;
+  /* 头栏专用：触屏上按住就拖，不要触发页面滚动 */
+  touch-action: none;
+}
+.hp-pop.is-dragging .hp-pop__head { cursor: grabbing; }
+.hp-pop__ic { display: inline-flex; flex: none; color: var(--brand-ink); }
+.hp-pop__t { font-size: 12.5px; font-weight: 600; color: var(--ink); }
+.hp-pop__x {
+  margin-left: auto; display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; padding: 0;
+  border: 0; border-radius: 6px; background: transparent;
+  color: var(--faint); cursor: pointer;
+}
+.hp-pop__x:hover { color: var(--ink); background: var(--surface-soft, var(--surface-muted)); }
+.hp-pop__body { overflow: auto; padding: 12px 14px; font-size: 13px; color: var(--ink2); }
+/* 「当前语言」标记：面板只保留当前沙箱语言那一份答案，胶囊标签说明「为什么只有这一种」 */
+.hp-pop__body :deep(.cp-cur-lang) {
+  display: inline-block;
+  margin: 0 0 7px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--brand-ink);
+}
+.hp-note {
+  margin: 0 0 10px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: var(--surface-soft, var(--surface-muted));
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+/* 玻璃在「降低透明度」下必须回落实底，别被上面那条 color-mix 又稀释一遍 */
+@media (prefers-reduced-transparency: reduce) {
+  html[data-theme="dark"] .hp-pop {
+    background-color: var(--surface-muted);
+    background-image: none;
+    border-color: var(--line);
+  }
+}
+.hp-enter-active, .hp-leave-active { transition: opacity 140ms ease, transform 160ms ease; }
+.hp-enter-from, .hp-leave-to { opacity: 0; transform: translateY(-4px) scale(0.99); }
+@media (prefers-reduced-motion: reduce) {
+  .hp-enter-active, .hp-leave-active { transition: none; }
+}
 .block-t {
   margin: 0;
   padding: 16px 18px 0;
@@ -1056,15 +1418,12 @@ onUnmounted(() => {
 }
 .runbar .snip :deep(.app-select),
 .runbar .snip > :first-child { width: min(140px, 36vw); }
-.runbar .hint { margin-left: auto; font-size: 12px; color: var(--faint); }
-.runbar .hint.draft { color: var(--muted); }
 .runbar .submit {
   margin-left: auto;
   display: inline-flex;
   align-items: center;
   gap: 8px;
 }
-.runbar .hint + .submit { margin-left: 0; }
 /* 快捷键徽标：拆成两个独立键帽，避免修饰键与回车挤在一起糊成一块 */
 .run-kbd {
   display: inline-flex;
@@ -1178,6 +1537,16 @@ onUnmounted(() => {
 }
 .cases .verdict { font-weight: 600; color: var(--ink); }
 .cases .msg { margin-left: auto; }
+/* 编译错误是多行的：挤在行尾会连成一条读不出结构，改为整段落到行下方并保留换行 */
+.cases li.msg-block { flex-wrap: wrap; align-items: flex-start; }
+.cases li.msg-block .msg {
+  flex: 1 1 100%;
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 1.65;
+}
 .mistake-act {
   margin-top: 12px;
   display: flex;
@@ -1194,7 +1563,7 @@ onUnmounted(() => {
   .runbar { padding: 10px 12px; }
   .runbar .lang { min-width: 0; flex: 1; }
   .runbar .submit { margin-left: 0; flex: 1; }
-  .runbar .hint { width: 100%; margin-left: 0; }
+  .runbar .help-btns { margin-left: 0; }
   .hist li { flex-wrap: wrap; gap: 6px 10px; }
   .hist .time { margin-left: 0; width: 100%; }
 }

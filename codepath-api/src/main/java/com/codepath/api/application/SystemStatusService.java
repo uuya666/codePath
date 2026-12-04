@@ -114,6 +114,9 @@ public class SystemStatusService {
         boolean degraded = Boolean.TRUE.equals(m.get("degraded"));
         if ("docker".equalsIgnoreCase(active) && !degraded) {
             m.put("note", "Docker Linux 沙箱：无网络 / 内存与 CPU 限制 / 只读 rootfs");
+        } else if ("local".equalsIgnoreCase(active)) {
+            m.put("note", "本机进程执行（开发/演示）：无网络与资源隔离，生产请使用 Docker 沙箱"
+                    + (degraded ? "；" + m.getOrDefault("reason", "缺少运行时") : ""));
         } else if (degraded) {
             m.put("note", "已降级 mock：" + m.getOrDefault("reason", "Docker 不可用")
                     + "。构建镜像：deploy/docker/sandbox");
