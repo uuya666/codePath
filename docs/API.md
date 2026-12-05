@@ -1395,11 +1395,11 @@ body 形如 `{"slugs":["a","b"]}`，多端同步时用这个接口。
 
 > AI 生成的项目实战营：任务打卡 + 资产（代码/资料）领取与打包下载。自有营可改可删，他人营只读。
 
-`project-camp-controller` · 共 14 个接口
+`project-camp-controller` · 共 16 个接口
 
 | 方法 | 路径 | 说明 | 鉴权 |
 | --- | --- | --- | --- |
-| GET | `/api/v1/camps` | 项目训练营列表 | 匿名可访问 |
+| GET | `/api/v1/camps` | 项目训练营列表（支持 category / source / page / size 过滤分页） | 匿名可访问 |
 | POST | `/api/v1/camps/generate` | AI 生成项目训练营 | 需登录（Bearer Token） |
 | DELETE | `/api/v1/camps/{slug}` | 删除自有训练营 | 需登录（Bearer Token） |
 | GET | `/api/v1/camps/{slug}` | 训练营详情（任务清单与资产） | 匿名可访问 |
@@ -1409,10 +1409,18 @@ body 形如 `{"slugs":["a","b"]}`，多端同步时用这个接口。
 | POST | `/api/v1/camps/{slug}/assets/claim` | 领取资产 | 需登录（Bearer Token） |
 | GET | `/api/v1/camps/{slug}/assets/{assetId}/content` | 预览资产内容 | 匿名可访问 |
 | GET | `/api/v1/camps/{slug}/assets/{assetId}/download` | 单文件下载（附件形式返回） | 需登录（Bearer Token） |
+| POST | `/api/v1/camps/{slug}/assets/refresh` | 刷新自有营物料正文到当前生成器版本（跳过人工锁） | 需登录（Bearer Token） |
+| PUT | `/api/v1/camps/{slug}/assets/{assetId}/lock` | 标记/取消物料人工锁（锁定后刷新不覆盖） | 需登录（Bearer Token） |
 | POST | `/api/v1/camps/{slug}/start` | 开始训练营 | 需登录（Bearer Token） |
 | POST | `/api/v1/camps/{slug}/tasks/complete` | 按 body.taskId 勾选任务完成 | 需登录（Bearer Token） |
 | POST | `/api/v1/camps/{slug}/tasks/{taskId}/complete` | 勾选任务完成，返回最新详情 | 需登录（Bearer Token） |
 | POST | `/api/v1/camps/{slug}/tasks/{taskId}/uncomplete` | 取消任务完成 | 需登录（Bearer Token） |
+
+> **错误约定**：业务异常统一返回 HTTP 200 + 业务码（`40000` 参数无效 / `40100` 未登录 /
+> `40300` 无权 / `40400` 不存在）；仅参数校验失败、请求体无法反序列化、鉴权失败使用对应 HTTP 状态码。
+>
+> **读接口无副作用**：物料列表 / 预览 / 打包均为纯读，不再改写物料正文。
+> 正文升级由启动期一次性回填与 `POST .../assets/refresh` 承担，`manual_locked` 的人工内容始终被跳过。
 
 ### `GET /api/v1/camps`
 

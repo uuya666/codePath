@@ -211,7 +211,8 @@
               >题目不可用</span>
             </div>
             <h3>{{ t.title }}</h3>
-            <p v-if="t.guideMd" class="guide">{{ t.guideMd }}</p>
+            <!-- guideMd 可能是完整 Markdown 方案（AI 营首阶段），按 Markdown 渲染而非纯文本 -->
+            <div v-if="t.guideMd" class="guide md-body" v-html="renderMarkdown(t.guideMd)"></div>
             <div class="acts">
               <RouterLink
                 v-if="t.taskType === 'PROBLEM' && t.problemAvailable && t.problemSlug"
@@ -291,11 +292,12 @@ import JudgeTabs from '../../components/judge/JudgeTabs.vue'
 import { http } from '../../api/http'
 import { useAuthStore } from '../../stores/auth'
 import { renderMarkdown } from '../../utils/markdown'
+import type { CampAsset, CampDetail, CampStage, CampTask } from '../../types/camp'
 
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
-const camp = ref<any>(null)
+const camp = ref<CampDetail | null>(null)
 const loading = ref(false)
 const error = ref('')
 const busy = ref(false)
@@ -304,7 +306,7 @@ const linkCopied = ref(false)
 const editing = ref(false)
 const editTitle = ref('')
 const editSummary = ref('')
-const assets = ref<any[]>([])
+const assets = ref<CampAsset[]>([])
 const assetsLoading = ref(false)
 const assetBusy = ref(false)
 const selectedAssetIds = ref<number[]>([])
@@ -355,11 +357,11 @@ function typeLabel(t?: string) {
   return t || '任务'
 }
 
-function stageDoneCount(stage: any) {
-  return (stage?.tasks || []).filter((t: any) => t.done).length
+function stageDoneCount(stage: CampStage) {
+  return (stage?.tasks || []).filter((t) => t.done).length
 }
 
-function stagePercent(stage: any) {
+function stagePercent(stage: CampStage) {
   const total = stage?.tasks?.length || 0
   if (!total) return 0
   return Math.round((100 * stageDoneCount(stage)) / total)
@@ -406,7 +408,7 @@ function lessonTo(courseSlug: string, lessonSlug: string) {
   return { path: `/learn/${courseSlug}/${lessonSlug}`, query: { fromCamp: campSlug() } }
 }
 
-function taskHref(t: any) {
+function taskHref(t: CampTask) {
   if (t.taskType === 'PROBLEM' && t.problemAvailable && t.problemSlug) return problemTo(t.problemSlug)
   if (t.taskType === 'LESSON' && t.courseSlug && t.lessonSlug) return lessonTo(t.courseSlug, t.lessonSlug)
   if (t.taskType === 'GUIDE') return '/community'
@@ -868,6 +870,12 @@ onUnmounted(() => {
   line-height: 1.65;
   color: var(--muted);
 }
+/* 任务说明内的 Markdown 标题/列表沿用弹窗排版，但整体字号跟随 .guide */
+.guide.md-body :deep(h1) { font-size: 15px; margin: 4px 0 8px; }
+.guide.md-body :deep(h2) { font-size: 14px; margin: 12px 0 6px; }
+.guide.md-body :deep(h3) { font-size: 13px; margin: 10px 0 4px; }
+.guide.md-body :deep(h4) { font-size: 13px; margin: 8px 0 4px; }
+.guide.md-body :deep(.md-code) { max-height: 260px; overflow: auto; }
 .acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .hint { font-size: 12.5px; color: var(--faint); }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
