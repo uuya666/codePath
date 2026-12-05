@@ -817,6 +817,8 @@ flowchart TB
 
 **迁移脚本约定**：结构与种子数据变更一律走 Flyway（`codepath-api/src/main/resources/db/migration`），文件名 `V{序号}__{描述}.sql`，序号只增不改；已应用过的脚本视为不可变，写错请追加新版本而不是回头改。种子数据必须用 `WHERE NOT EXISTS` 写成幂等语句，保证在已有库上重复执行不产生重复行。另外 `application.yml` 已设 `spring.flyway.placeholder-replacement: false`——课程正文是真实代码示例，JS 模板字符串 `${id}`、shell 变量 `${HOME}` 都写在 SQL 字面量里，开启占位符替换会让 Flyway 解析失败（`No value provided for placeholder`）直接阻断启动；因此迁移脚本中也不得依赖 Flyway 占位符做环境替换。
 
+**改号/改名后必须全量重建**：IDE 的资源同步是增量复制，**不会删除孤儿产物**——源码里已经只剩一份 `V101__align_…`，编译器输出目录里可能还留着旧名字的 `V101__camp_hardening.sql`，Flyway 照样报 `Found more than one migration with version 101`。所以撞号报错时不要只看源码：同时检查 `codepath-api/target/classes/db/migration` 与 IDE 缓存（IDEA 系：`%LOCALAPPDATA%\<vendor>\cache\<hash>\build\java-build\...\classes\db\migration`），删掉旧名文件、确认每个版本号只有一份，再执行 `Build → Rebuild Project` 后重启。判据是启动日志里的 `Successfully validated N migrations` 与 `Current version of schema "public": <最大号>`。
+
 建议使用四类角色：
 
 | 角色 | 权限 |
@@ -1150,3 +1152,4 @@ codepath/
 | 2026-12-04 | 将 `docs/prompts/project-spec-prompt.md` 纳入项目规范：README 新增「项目定义与开发规范」（七份文档 + 接口契约硬原则 + 执行顺序）；`.cursor/rules/project-spec.mdc`；`docs/prompts/README.md` 索引；与集训营「业务场景项目方案规范」分工标明 | 用户要求把 project-spec-prompt.md 添加到项目规范 |
 | 2026-12-04 | 官方五营均升为完整可跑项目：ERP / WMS / AI 客服 / 完整外卖系统 / CRM（线索去重·跟进·漏斗）；物料与 ZIP 同源；`CampAssetBundleTest` 覆盖各营 | 用户要求按规范将集训营逐个改为完整项目 |
 | 2026-12-05 | 修复 Flyway「Found more than one migration with version 101」：合并 `origin/backed` 后 `V101__camp_hardening.sql`（b59e2da）与 `feat/frontend` 的 `V101__align_learning_paths_to_roadmaps.sql` 同时存在，Flyway 拒绝启动。按「序号只增不改、已应用脚本不可变」——开发库 `flyway_schema_history` 里 101 是 align learning paths（camp_hardening 从未执行）——把 camp_hardening 改号为 `V104`；该脚本只动 `project_camp_asset/stage/task` 与 `user_camp_progress/user_camp_task_done`，与 V102/V103 的题目内容无关。**多人/多分支并行时先查一次现有最大版本号再起号**，合并后要复核有没有撞号 | 用户在 IDE 里启动应用报 Flyway 版本冲突 |
+| 2026-12-05 | 清掉改号后的 IDE 增量构建残留：`git mv` 后源码只剩一份 V101，但 IDEA 系缓存 `cache/<hash>/build/java-build/_root/out/com.codepath.codepath-api/classes/db/migration/` 里同时躺着 `V101__camp_hardening.sql` 与 `V104__camp_hardening.sql`（同为 4879 字节），Flyway 仍报撞号。删除旧名文件、核对 `state/main-resources.json` 已无旧路径引用（计数 0）后重新打包启动：`Successfully validated 104 migrations` / `Current version of schema "public": 104` / `/api/v1/camps` 200。约定补入「改号/改名后必须全量重建」 | 用户重复发送同一 Flyway 冲突截图 |
