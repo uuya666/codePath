@@ -1,4 +1,4 @@
-﻿package com.codepath.api;
+package com.codepath.api;
 
 import com.codepath.ai.infrastructure.LiveKitProperties;
 import com.codepath.ai.infrastructure.LiveKitTokenService;
