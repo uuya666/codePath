@@ -27,7 +27,10 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.HexFormat;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -51,6 +54,9 @@ public class JudgeService {
     private final ObjectStorage objectStorage;
     private final ObjectProvider<GrowthAwarder> growthAwarder;
     private final Map<Long, String> codeStore = new ConcurrentHashMap<>();
+
+    /** 批量删除单次上限：够用且能挡住误传的超大 id 列表 */
+    private static final int BATCH_DELETE_LIMIT = 100;
 
     public List<JudgeDtos.ProblemSummary> listPublished(String difficulty) {
         LambdaQueryWrapper<Problem> q = new LambdaQueryWrapper<Problem>()
@@ -213,6 +219,99 @@ public class JudgeService {
                         .createdAt(rs.getTimestamp("created_at").toLocalDateTime().toString())
                         .build(),
                 userId, lim);
+    }
+
+    /**
+     * 删除本人一条提交记录。
+     * <p>只删自己的、只删判题结束的；判题明细一起删，错题本里的「最后一次提交」指针摘空，
+     * 否则错题卡会从已删除的 submission 读代码。
+     * <p>注意：集训营任务完成度是按 AC 提交实时算的，删掉 AC 后对应任务会重新变为未完成。
+     */
+    @Transactional
+    public void deleteSubmission(Long userId, Long submissionId) {
+        if (userId == null) {
+            throw new BizException(ErrorCode.UNAUTHORIZED);
+        }
+        if (submissionId == null) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "缺少提交 id");
+        }
+        Submission s = submissionMapper.selectById(submissionId);
+        if (s == null || !userId.equals(s.getUserId())) {
+            throw new BizException(ErrorCode.NOT_FOUND, "提交记录不存在");
+        }
+        String st = s.getStatus() == null ? "" : s.getStatus().toUpperCase(Locale.ROOT);
+        if ("PENDING".equals(st) || "QUEUED".equals(st) || "RUNNING".equals(st)) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "判题进行中，稍后再删");
+        }
+        jdbcTemplate.update(
+                "UPDATE mistake SET last_submission_id = NULL, last_code_hash = NULL"
+                        + " WHERE user_id = ? AND last_submission_id = ?",
+                userId, submissionId);
+        jdbcTemplate.update("DELETE FROM judge_result WHERE submission_id = ?", submissionId);
+        submissionMapper.deleteById(submissionId);
+    }
+
+    /**
+     * 批量删除本人提交记录。
+     * <p>与单条删除同规则，但「跳过」而不是抛错：不是本人的、判题中的（PENDING/QUEUED/RUNNING）放进
+     * skipped 回传，调用方按 deleted/skipped 给出结果提示。一条脏 id 不该让整批回滚。
+     * <p>判题明细与错题本指针同样一起清理；AC 提交删掉后集训营任务完成度会重新变回未完成。
+     */
+    @Transactional
+    public JudgeDtos.BatchDeleteResult deleteSubmissions(Long userId, List<Long> ids) {
+        if (userId == null) {
+            throw new BizException(ErrorCode.UNAUTHORIZED);
+        }
+        if (ids == null || ids.isEmpty()) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "未选择要删除的记录");
+        }
+        LinkedHashSet<Long> unique = new LinkedHashSet<>();
+        for (Long id : ids) {
+            if (id != null) unique.add(id);
+        }
+        if (unique.isEmpty()) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "未选择要删除的记录");
+        }
+        if (unique.size() > BATCH_DELETE_LIMIT) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "一次最多删除 " + BATCH_DELETE_LIMIT + " 条");
+        }
+
+        Map<Long, Submission> owned = new HashMap<>();
+        for (Submission s : submissionMapper.selectBatchIds(unique)) {
+            if (userId.equals(s.getUserId())) owned.put(s.getId(), s);
+        }
+
+        List<Long> deletable = new ArrayList<>();
+        List<Long> skipped = new ArrayList<>();
+        for (Long id : unique) {
+            Submission s = owned.get(id);
+            if (s == null) {
+                skipped.add(id);
+                continue;
+            }
+            String st = s.getStatus() == null ? "" : s.getStatus().toUpperCase(Locale.ROOT);
+            if ("PENDING".equals(st) || "QUEUED".equals(st) || "RUNNING".equals(st)) {
+                skipped.add(id);
+                continue;
+            }
+            deletable.add(id);
+        }
+
+        if (!deletable.isEmpty()) {
+            String marks = String.join(",", Collections.nCopies(deletable.size(), "?"));
+            List<Object> mistakeArgs = new ArrayList<>(deletable.size() + 1);
+            mistakeArgs.add(userId);
+            mistakeArgs.addAll(deletable);
+            jdbcTemplate.update("UPDATE mistake SET last_submission_id = NULL, last_code_hash = NULL"
+                    + " WHERE user_id = ? AND last_submission_id IN (" + marks + ")", mistakeArgs.toArray());
+            jdbcTemplate.update("DELETE FROM judge_result WHERE submission_id IN (" + marks + ")",
+                    deletable.toArray());
+            submissionMapper.deleteBatchIds(deletable);
+        }
+        return JudgeDtos.BatchDeleteResult.builder()
+                .deleted(deletable.size())
+                .skipped(skipped)
+                .build();
     }
 
     @Transactional

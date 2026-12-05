@@ -119,6 +119,22 @@ public final class JudgeDtos {
         private String sandbox;
     }
 
+    /** 批量删除入参：一次提交的 id 列表 */
+    @Data
+    public static class BatchDeleteRequest {
+        private List<Long> ids;
+    }
+
+    /** 批量删除结果：删掉了几条、哪些因为「不是本人 / 判题中」被跳过 */
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class BatchDeleteResult {
+        private int deleted;
+        private List<Long> skipped;
+    }
+
     @Data
     @Builder
     @NoArgsConstructor

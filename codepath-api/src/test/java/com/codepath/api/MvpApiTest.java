@@ -11,6 +11,7 @@ import org.springframework.test.web.servlet.MvcResult;
 
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -23,6 +24,9 @@ class MvpApiTest {
 
     @Autowired
     MockMvc mockMvc;
+
+    @Autowired
+    org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
     @Test
     void categoriesIncludeInterviewGuide() throws Exception {
@@ -458,6 +462,104 @@ class MvpApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data").isArray());
+    }
+
+    @Test
+    void deleteOwnSubmissionRemovesRecord() throws Exception {
+        String token = login("demo", "demo123");
+        Long demoId = jdbcTemplate.queryForObject(
+                "SELECT id FROM cp_user WHERE username = 'demo'", Long.class);
+        /* 直接落一条已判完的记录：判题是否跑通不是这条用例的验证点，避免依赖异步 worker */
+        jdbcTemplate.update(
+                "INSERT INTO submission (user_id, problem_id, language, code_object_key, code_hash, status, source_code)"
+                        + " VALUES (?, 1, 'java', 'test/delete-me', 'hash-delete-me', 'COMPLETED', '// to be deleted')",
+                demoId);
+        Long submissionId = jdbcTemplate.queryForObject(
+                "SELECT MAX(id) FROM submission WHERE user_id = ?", Long.class, demoId);
+
+        mockMvc.perform(delete("/api/v1/submissions/" + submissionId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0));
+
+        // 删干净的证据：再查这条提交应当是 404，同时列表里不再出现
+        mockMvc.perform(get("/api/v1/submissions/" + submissionId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$.code").value(40400));
+        mockMvc.perform(get("/api/v1/submissions").header("Authorization", "Bearer " + token)
+                        .param("problemId", "1")
+                        .param("limit", "100"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[?(@.submissionId==" + submissionId + ")]", hasSize(0)));
+
+        // 别人的提交不能删：留着原记录并返回 404，不泄露存在性
+        jdbcTemplate.update(
+                "INSERT INTO submission (user_id, problem_id, language, code_object_key, code_hash, status)"
+                        + " VALUES (?, 1, 'java', 'test/other-user', 'hash-other', 'COMPLETED')",
+                demoId + 999_999);
+        Long foreignId = jdbcTemplate.queryForObject(
+                "SELECT MAX(id) FROM submission WHERE user_id = ?", Long.class, demoId + 999_999);
+        mockMvc.perform(delete("/api/v1/submissions/" + foreignId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$.code").value(40400));
+        Integer still = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM submission WHERE id = ?", Integer.class, foreignId);
+        org.junit.jupiter.api.Assertions.assertEquals(1, still);
+        jdbcTemplate.update("DELETE FROM submission WHERE id = ?", foreignId);
+    }
+
+    @Test
+    void batchDeleteSkipsPendingAndForeign() throws Exception {
+        String token = login("demo", "demo123");
+        Long demoId = jdbcTemplate.queryForObject(
+                "SELECT id FROM cp_user WHERE username = 'demo'", Long.class);
+        Long otherId = demoId + 999_999;
+        /* 三条本人已判完 + 一条本人判题中 + 一条别人的，验证「删该删的、跳过该跳过的」 */
+        jdbcTemplate.update(
+                "INSERT INTO submission (user_id, problem_id, language, code_object_key, code_hash, status)"
+                        + " VALUES (?, 1, 'java', 'test/batch-a', 'hash-batch-a', 'COMPLETED')", demoId);
+        Long a = jdbcTemplate.queryForObject(
+                "SELECT MAX(id) FROM submission WHERE user_id = ?", Long.class, demoId);
+        jdbcTemplate.update(
+                "INSERT INTO submission (user_id, problem_id, language, code_object_key, code_hash, status)"
+                        + " VALUES (?, 1, 'java', 'test/batch-b', 'hash-batch-b', 'COMPLETED')", demoId);
+        Long b = jdbcTemplate.queryForObject(
+                "SELECT MAX(id) FROM submission WHERE user_id = ?", Long.class, demoId);
+        jdbcTemplate.update(
+                "INSERT INTO submission (user_id, problem_id, language, code_object_key, code_hash, status)"
+                        + " VALUES (?, 1, 'java', 'test/batch-pending', 'hash-batch-pending', 'PENDING')", demoId);
+        Long pending = jdbcTemplate.queryForObject(
+                "SELECT MAX(id) FROM submission WHERE user_id = ?", Long.class, demoId);
+        jdbcTemplate.update(
+                "INSERT INTO submission (user_id, problem_id, language, code_object_key, code_hash, status)"
+                        + " VALUES (?, 1, 'java', 'test/batch-other', 'hash-batch-other', 'COMPLETED')", otherId);
+        Long foreign = jdbcTemplate.queryForObject(
+                "SELECT MAX(id) FROM submission WHERE user_id = ?", Long.class, otherId);
+
+        mockMvc.perform(post("/api/v1/submissions/batch-delete")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ids\":[" + a + "," + b + "," + pending + "," + foreign + "]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.deleted").value(2))
+                .andExpect(jsonPath("$.data.skipped.length()").value(2));
+
+        org.junit.jupiter.api.Assertions.assertEquals(0, jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM submission WHERE id IN (?, ?)", Integer.class, a, b));
+        org.junit.jupiter.api.Assertions.assertEquals(1, jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM submission WHERE id = ?", Integer.class, pending));
+        org.junit.jupiter.api.Assertions.assertEquals(1, jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM submission WHERE id = ?", Integer.class, foreign));
+
+        // 空 ids 直接拒绝，不能变成「删掉全部」
+        mockMvc.perform(post("/api/v1/submissions/batch-delete")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ids\":[]}"))
+                .andExpect(jsonPath("$.code").value(40000));
+
+        jdbcTemplate.update("DELETE FROM submission WHERE id IN (?, ?)", pending, foreign);
     }
 
     private String login(String username, String password) throws Exception {

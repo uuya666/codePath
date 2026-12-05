@@ -53,3 +53,4 @@ export type IconName =
   | 'user'
   | 'whitespace'
   | 'zoom'
+  | 'github'

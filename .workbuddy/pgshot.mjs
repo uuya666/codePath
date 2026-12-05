@@ -55,6 +55,15 @@ const send = (method, params = {}) =>
 const ev = async (x) =>
   (await send('Runtime.evaluate', { expression: x, returnByValue: true, awaitPromise: true })).result?.value
 
+/* 需要点「删除」这类会弹 window.confirm 的按钮时，自动确认，否则截图会卡在对话框上 */
+ws.addEventListener('message', (e) => {
+  const m = JSON.parse(e.data)
+  if (m.method === 'Page.javascriptDialogOpening') {
+    console.log('dialog:', m.params.message)
+    send('Page.handleJavaScriptDialog', { accept: true }).catch(() => {})
+  }
+})
+
 await send('Page.enable')
 await send('Runtime.enable')
 
@@ -65,15 +74,29 @@ for (const t of targets) {
   await send('Emulation.setEmulatedMedia', {
     features: [{ name: 'prefers-color-scheme', value: t.theme || 'light' }],
   })
+  /* 需要登录态的页面：先在同源下写 localStorage，再进目标地址，store 初始化时就能读到 */
+  if (t.login) {
+    const origin = new URL(t.url).origin
+    await send('Page.navigate', { url: `${origin}/` })
+    await sleep(1500)
+    await ev(`localStorage.setItem('cp_token', ${JSON.stringify(t.login)});
+      localStorage.setItem('cp_profile', ${JSON.stringify(JSON.stringify({ displayName: 'demo', userId: 1 }))}); 1`)
+    await sleep(200)
+  }
   await send('Page.navigate', { url: t.url })
   await sleep(t.wait || 2200)
-  if (t.scrollTo) {
-    await ev(`(() => { const el = document.querySelector('${t.scrollTo}'); if (el) el.scrollIntoView({block:'start'}); window.scrollBy(0, -70); return 1 })()`)
-    await sleep(700)
-  }
+  /* 先点击再滚动：很多批量/展开态是点出来才有的，先滚会找不到目标元素 */
   if (t.click) {
-    await ev(`(() => { const el = document.querySelector(${JSON.stringify(t.click)}); if (el) el.click(); return 1 })()`)
-    await sleep(t.clickWait || 800)
+    const sels = Array.isArray(t.click) ? t.click : [t.click]
+    for (const sel of sels) {
+      await ev(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (el) el.click(); return 1 })()`)
+      await sleep(t.clickWait || 800)
+    }
+  }
+  if (t.scrollTo) {
+    const pad = t.scrollPad ?? 70
+    await ev(`(() => { const el = document.querySelector('${t.scrollTo}'); if (el) el.scrollIntoView({block:'start'}); window.scrollBy(0, -${pad}); return 1 })()`)
+    await sleep(700)
   }
   const metrics = await ev(`(() => {
     const de = document.documentElement

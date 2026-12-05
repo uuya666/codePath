@@ -19,13 +19,8 @@
       <form class="panel form" @submit.prevent="submit">
         <label class="field">
           <span>分类</span>
-          <select class="input" v-model="category">
-            <option value="BUG">缺陷 / 报错</option>
-            <option value="FEATURE">功能建议</option>
-            <option value="CONTENT">内容问题</option>
-            <option value="ACCOUNT">账号相关</option>
-            <option value="OTHER">其它</option>
-          </select>
+          <!-- 与其他页面统一用自绘下拉：原生 select 的展开列表由系统渲染，深色主题下会露出白底灰条 -->
+          <AppSelect v-model="category" :options="categoryOptions" aria-label="分类" />
         </label>
         <label class="field">
           <span>标题</span>
@@ -33,7 +28,7 @@
         </label>
         <label class="field">
           <span>详细说明</span>
-          <textarea class="input ta" v-model="body" rows="6" required placeholder="复现步骤、期望结果、实际结果…" />
+          <textarea class="input" v-model="body" rows="6" required placeholder="复现步骤、期望结果、实际结果…" />
         </label>
         <label class="field">
           <span>联系方式（可选）</span>
@@ -65,6 +60,7 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import AppSelect from '../../components/AppSelect.vue'
 import { http } from '../../api/http'
 import { useAuthStore } from '../../stores/auth'
 
@@ -79,6 +75,13 @@ type FeedbackItem = {
 
 const auth = useAuthStore()
 const category = ref('BUG')
+const categoryOptions = [
+  { value: 'BUG', label: '缺陷 / 报错' },
+  { value: 'FEATURE', label: '功能建议' },
+  { value: 'CONTENT', label: '内容问题' },
+  { value: 'ACCOUNT', label: '账号相关' },
+  { value: 'OTHER', label: '其它' },
+]
 const title = ref('')
 const body = ref('')
 const contact = ref('')
@@ -147,13 +150,10 @@ onMounted(() => {
 
 <style scoped>
 .form { display: grid; gap: 12px; padding: 18px; }
-.field { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
-.input {
-  width: 100%; height: 36px; padding: 0 10px;
-  border: 1px solid var(--line); border-radius: 9px;
-  background: var(--panel); color: var(--ink); font: inherit;
-}
-.ta { height: auto; padding: 10px; resize: vertical; line-height: 1.5; }
+/* 输入框/下拉统一走全局 .input / .textarea 与 AppSelect 的同一套令牌（36px 高、--surface-input、9px 圆角），
+   这里不再覆写背景色，避免下拉触发器与旁边输入框深浅不一。 */
+.field { display: grid; gap: 6px; }
+.field > span { font-size: 12.5px; font-weight: 600; color: var(--ink2); }
 .list { margin-top: 16px; padding: 18px; }
 .block-title { margin: 0 0 12px; font-size: 1rem; }
 .items { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }

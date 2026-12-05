@@ -96,6 +96,24 @@ public class JudgeController {
         return ApiResponse.ok(judgeService.status(WebConfig.currentUserId(), id));
     }
 
+    /** 删除本人一条提交记录（判题中不允许删） */
+    @DeleteMapping("/submissions/{id}")
+    public ApiResponse<Void> deleteSubmission(@PathVariable("id") Long id) {
+        judgeService.deleteSubmission(WebConfig.currentUserId(), id);
+        return ApiResponse.ok(null);
+    }
+
+    /**
+     * 批量删除本人提交记录。
+     * <p>用 POST 而不是 DELETE：DELETE 带 body 在部分代理/网关上会被丢掉。
+     * <p>判题中的记录跳过不删，结果里回传 skipped，前端据此提示。
+     */
+    @PostMapping("/submissions/batch-delete")
+    public ApiResponse<JudgeDtos.BatchDeleteResult> deleteSubmissions(
+            @RequestBody JudgeDtos.BatchDeleteRequest req) {
+        return ApiResponse.ok(judgeService.deleteSubmissions(WebConfig.currentUserId(), req.getIds()));
+    }
+
     /** 优先 SSE 推送判题状态；断线后前端用 GET /submissions/{id} 轮询补查 */
     @GetMapping(path = "/submissions/{id}/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter events(@PathVariable("id") Long id) throws IOException {

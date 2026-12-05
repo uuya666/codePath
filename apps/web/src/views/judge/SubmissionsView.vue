@@ -7,6 +7,15 @@
         <h1>我的提交</h1>
       </div>
       <div class="page-actions">
+        <button
+          v-if="filtered.length && !batchMode"
+          class="btn ghost"
+          type="button"
+          :disabled="batchDeleting"
+          @click="toggleBatch"
+        >
+          批量删除
+        </button>
         <button class="btn ghost" type="button" :disabled="loading" @click="load">
           {{ loading ? '加载中…' : '刷新' }}
         </button>
@@ -33,22 +42,52 @@
         <button type="button" class="chip" :class="{ on: verdictFilter === 'fail' }" @click="setVerdict('fail')">未通过</button>
         <button type="button" class="chip" :class="{ on: verdictFilter === 'pending' }" @click="setVerdict('pending')">判题中</button>
       </div>
+      <BatchBar
+        v-if="batchMode && filtered.length"
+        :total="filtered.length"
+        :selectable="selectableItems.length"
+        :selected="checkedIds.length"
+        :busy="batchDeleting"
+        @select-all="selectAll"
+        @delete="removeChecked"
+        @exit="toggleBatch"
+      />
       <div v-if="filtered.length" class="list">
         <article v-for="s in filtered" :key="s.submissionId" class="panel item">
-          <div class="top">
-            <div>
-              <h2>
-                <RouterLink :to="problemLink(s)">{{ s.problemTitle || s.problemSlug }}</RouterLink>
-              </h2>
-              <p class="meta mono">
-                #{{ s.submissionId }} · {{ s.language || '—' }} · {{ s.createdAt || '—' }}
-              </p>
+          <label v-if="batchMode" class="pick" :title="isPending(verdictKey(s)) ? '判题进行中，暂不可删' : ''">
+            <input
+              v-model="checkedIds"
+              type="checkbox"
+              :value="s.submissionId"
+              :disabled="isPending(verdictKey(s)) || batchDeleting"
+              :aria-label="`选择提交 #${s.submissionId}`"
+            />
+          </label>
+          <div class="item-body">
+            <div class="top">
+              <div>
+                <h2>
+                  <RouterLink :to="problemLink(s)">{{ s.problemTitle || s.problemSlug }}</RouterLink>
+                </h2>
+                <p class="meta mono">
+                  #{{ s.submissionId }} · {{ s.language || '—' }} · {{ s.createdAt || '—' }}
+                </p>
+              </div>
+              <span class="verdict" :data-v="verdictKey(s)">{{ verdictLabel(s) }}</span>
             </div>
-            <span class="verdict" :data-v="verdictKey(s)">{{ verdictLabel(s) }}</span>
-          </div>
-          <div class="actions">
-            <RouterLink class="btn sm" :to="problemLink(s)">查看结果</RouterLink>
-            <RouterLink class="btn ghost sm" :to="`/problems/${s.problemSlug}`">重练此题</RouterLink>
+            <div class="actions">
+              <RouterLink class="btn sm" :to="problemLink(s)">查看结果</RouterLink>
+              <RouterLink class="btn ghost sm" :to="`/problems/${s.problemSlug}`">重练此题</RouterLink>
+              <button
+                class="btn ghost sm del"
+                type="button"
+                :disabled="deletingId === s.submissionId"
+                :title="isPending(verdictKey(s)) ? '判题进行中，稍后可删' : `删除提交 #${s.submissionId}`"
+                @click="removeSubmission(s)"
+              >
+                {{ deletingId === s.submissionId ? '删除中…' : '删除' }}
+              </button>
+            </div>
           </div>
         </article>
       </div>
@@ -75,6 +114,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { SubmissionSummary } from '@codepath/api'
 import JudgeTabs from '../../components/judge/JudgeTabs.vue'
+import BatchBar from '../../components/judge/BatchBar.vue'
 import { api } from '../../api/client'
 import { useAuthStore } from '../../stores/auth'
 
@@ -86,6 +126,12 @@ const router = useRouter()
 const items = ref<SubmissionSummary[]>([])
 const loading = ref(false)
 const error = ref('')
+/** 正在删除的提交 id，避免同一行连点重复请求 */
+const deletingId = ref<number | null>(null)
+/** 批量删除：进入批量态才显示勾选框 */
+const batchMode = ref(false)
+const batchDeleting = ref(false)
+const checkedIds = ref<number[]>([])
 const verdictRaw = typeof route.query.verdict === 'string' ? route.query.verdict : 'all'
 const verdictFilter = ref<VerdictFilter>(
   verdictRaw === 'ac' || verdictRaw === 'fail' || verdictRaw === 'pending' ? verdictRaw : 'all',
@@ -93,6 +139,8 @@ const verdictFilter = ref<VerdictFilter>(
 
 function setVerdict(v: VerdictFilter) {
   verdictFilter.value = v
+  /* 换筛选后列表变了，之前的勾选不再对应得上 */
+  checkedIds.value = []
   void router.replace({ query: v === 'all' ? {} : { verdict: v } })
 }
 
@@ -137,6 +185,26 @@ function verdictLabel(s: SubmissionSummary) {
   return s.verdictSummary || s.status || '—'
 }
 
+async function removeSubmission(s: SubmissionSummary) {
+  if (!auth.token || deletingId.value != null) return
+  if (isPending(verdictKey(s))) {
+    error.value = '这条提交还在判题，稍后再删'
+    return
+  }
+  const label = `#${s.submissionId}（${s.language || '—'}）`
+  if (!window.confirm(`确定删除提交 ${label}？删除后不可恢复。`)) return
+  deletingId.value = s.submissionId
+  error.value = ''
+  try {
+    await api.deleteSubmission(s.submissionId)
+    items.value = items.value.filter((x) => x.submissionId !== s.submissionId)
+  } catch (e: any) {
+    error.value = e?.message || '删除失败'
+  } finally {
+    deletingId.value = null
+  }
+}
+
 async function load() {
   if (!auth.token) {
     items.value = []
@@ -144,6 +212,7 @@ async function load() {
   }
   loading.value = true
   error.value = ''
+  checkedIds.value = []
   try {
     const data = await api.listSubmissions({ limit: 50 })
     items.value = Array.isArray(data) ? data : []
@@ -151,6 +220,42 @@ async function load() {
     error.value = e?.message || '加载失败'
   } finally {
     loading.value = false
+  }
+}
+
+/** 批量态下能勾的：判题中的卡片复选框是禁用的 */
+const selectableItems = computed(() => filtered.value.filter((s) => !isPending(verdictKey(s))))
+
+function toggleBatch() {
+  batchMode.value = !batchMode.value
+  if (!batchMode.value) checkedIds.value = []
+}
+
+function selectAll(next: boolean) {
+  checkedIds.value = next ? selectableItems.value.map((s) => s.submissionId) : []
+}
+
+async function removeChecked() {
+  if (!auth.token || batchDeleting.value) return
+  const ids = [...checkedIds.value]
+  if (!ids.length) return
+  if (!window.confirm(`确定删除选中的 ${ids.length} 条提交记录？删除后不可恢复。`)) return
+  batchDeleting.value = true
+  error.value = ''
+  try {
+    const res = await api.deleteSubmissions(ids)
+    const skipped = new Set(res.skipped || [])
+    const gone = new Set(ids.filter((id) => !skipped.has(id)))
+    items.value = items.value.filter((x) => !gone.has(x.submissionId))
+    checkedIds.value = []
+    if (skipped.size) {
+      error.value = `${gone.size} 条已删除，${skipped.size} 条判题中的记录被跳过`
+    }
+    if (!filtered.value.length) batchMode.value = false
+  } catch (e: any) {
+    error.value = e?.message || '批量删除失败'
+  } finally {
+    batchDeleting.value = false
   }
 }
 
@@ -196,7 +301,22 @@ onMounted(load)
 }
 .empty a:hover { text-decoration: underline; }
 .list { display: grid; gap: 10px; }
-.item { padding: 14px 16px; }
+.item { padding: 14px 16px; display: flex; align-items: flex-start; gap: 12px; }
+.item-body { flex: 1 1 auto; min-width: 0; }
+.pick {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding-top: 3px;
+}
+.pick input {
+  accent-color: var(--brand);
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  cursor: pointer;
+}
+.pick input:disabled { cursor: not-allowed; opacity: 0.45; }
 .top {
   display: flex;
   align-items: flex-start;
@@ -238,6 +358,10 @@ onMounted(load)
   background: color-mix(in srgb, var(--danger) 8%, transparent);
 }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.del:hover:not(:disabled) {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 32%, var(--line));
+}
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .linkish {
   appearance: none;

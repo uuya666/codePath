@@ -196,8 +196,29 @@
       <section class="block">
         <div class="section-head">
           <h2>我的提交记录</h2>
-          <button class="btn ghost sm" type="button" :disabled="!auth.token" @click="loadHistory">刷新</button>
+          <div class="head-actions">
+            <button
+              v-if="history.length && !batchMode"
+              class="btn ghost sm"
+              type="button"
+              :disabled="batchDeleting"
+              @click="toggleBatch"
+            >
+              批量删除
+            </button>
+            <button class="btn ghost sm" type="button" :disabled="!auth.token" @click="loadHistory">刷新</button>
+          </div>
         </div>
+        <BatchBar
+          v-if="batchMode && history.length"
+          :total="history.length"
+          :selectable="selectableHistory.length"
+          :selected="checkedIds.length"
+          :busy="batchDeleting"
+          @select-all="selectAllHistory"
+          @delete="removeChecked"
+          @exit="toggleBatch"
+        />
         <div class="panel panel--solid history">
           <p v-if="!auth.token" class="empty">
             <RouterLink :to="{ path: '/login', query: { redirect: route.fullPath } }">登录</RouterLink>
@@ -209,15 +230,33 @@
               :key="h.submissionId"
               class="hist-row"
               :class="{ on: status?.submissionId === h.submissionId }"
-              role="button"
-              tabindex="0"
-              @click="openSubmission(h.submissionId)"
-              @keydown.enter.prevent="openSubmission(h.submissionId)"
             >
-              <span class="mono id">#{{ h.submissionId }}</span>
-              <span class="mono">{{ h.language }}</span>
-              <span class="verdict" :data-v="histVerdictKey(h)">{{ histVerdictLabel(h) }}</span>
-              <span class="mono time">{{ h.createdAt }}</span>
+              <label v-if="batchMode" class="hist-pick" :title="histPending(h) ? '判题进行中，暂不可删' : ''">
+                <input
+                  v-model="checkedIds"
+                  type="checkbox"
+                  :value="h.submissionId"
+                  :disabled="histPending(h) || batchDeleting"
+                  :aria-label="`选择提交 #${h.submissionId}`"
+                  @click.stop
+                />
+              </label>
+              <button class="hist-main" type="button" @click="openSubmission(h.submissionId)">
+                <span class="mono id">#{{ h.submissionId }}</span>
+                <span class="mono">{{ h.language }}</span>
+                <span class="verdict" :data-v="histVerdictKey(h)">{{ histVerdictLabel(h) }}</span>
+                <span class="mono time">{{ h.createdAt }}</span>
+              </button>
+              <button
+                class="hist-del"
+                type="button"
+                :disabled="deletingId === h.submissionId"
+                :aria-label="`删除提交 #${h.submissionId}`"
+                :title="histPending(h) ? '判题进行中，稍后可删' : `删除提交 #${h.submissionId}`"
+                @click="removeSubmission(h)"
+              >
+                <AppIcon name="trash" :size="14" />
+              </button>
             </li>
           </ul>
           <p v-else class="empty">
@@ -283,6 +322,7 @@ import { storeToRefs } from 'pinia'
 import AppIcon from '../../components/AppIcon.vue'
 import AppSelect from '../../components/AppSelect.vue'
 import JudgeTabs from '../../components/judge/JudgeTabs.vue'
+import BatchBar from '../../components/judge/BatchBar.vue'
 import { useRoute, useRouter } from 'vue-router'
 import type * as Monaco from 'monaco-editor'
 import type { LanguageMeta, ProblemDetail, SubmissionStatus, SubmissionSummary } from '@codepath/api'
@@ -661,6 +701,79 @@ function histVerdictLabel(h: SubmissionSummary) {
   return h.verdictSummary || h.status || '—'
 }
 
+/** 判题中/排队中的记录不让删：判题线程回写明细时会把已删的行再写回来 */
+function histPending(h: SubmissionSummary) {
+  const v = histVerdictKey(h)
+  return v === 'PENDING' || v === 'RUNNING' || v === 'QUEUED'
+}
+
+async function removeSubmission(h: SubmissionSummary) {
+  if (!auth.token || deletingId.value != null) return
+  if (histPending(h)) {
+    error.value = '这条提交还在判题，稍后再删'
+    return
+  }
+  if (!window.confirm(`确定删除提交 #${h.submissionId}？删除后不可恢复。`)) return
+  deletingId.value = h.submissionId
+  error.value = ''
+  try {
+    await api.deleteSubmission(h.submissionId)
+    history.value = history.value.filter((x) => x.submissionId !== h.submissionId)
+    /* 删的正是当前展开的那条：结果面板与 ?submissionId 一起收掉，否则会停在已删除的详情上 */
+    if (status.value?.submissionId === h.submissionId) {
+      stopWatch()
+      status.value = null
+      syncSubmissionQuery(null)
+    }
+  } catch (e: any) {
+    error.value = e?.message || '删除失败'
+  } finally {
+    deletingId.value = null
+  }
+}
+
+/** 批量态下真正能勾的：判题中的行复选框是禁用的 */
+const selectableHistory = computed(() => history.value.filter((h) => !histPending(h)))
+
+function toggleBatch() {
+  batchMode.value = !batchMode.value
+  if (!batchMode.value) checkedIds.value = []
+}
+
+function selectAllHistory(next: boolean) {
+  checkedIds.value = next ? selectableHistory.value.map((h) => h.submissionId) : []
+}
+
+async function removeChecked() {
+  if (!auth.token || batchDeleting.value) return
+  const ids = [...checkedIds.value]
+  if (!ids.length) return
+  if (!window.confirm(`确定删除选中的 ${ids.length} 条提交记录？删除后不可恢复。`)) return
+  batchDeleting.value = true
+  error.value = ''
+  try {
+    const res = await api.deleteSubmissions(ids)
+    const skipped = new Set(res.skipped || [])
+    const gone = new Set(ids.filter((id) => !skipped.has(id)))
+    history.value = history.value.filter((x) => !gone.has(x.submissionId))
+    checkedIds.value = []
+    /* 当前展开的那条被删掉了，结果面板与 URL 一起收掉 */
+    if (status.value?.submissionId != null && gone.has(status.value.submissionId)) {
+      stopWatch()
+      status.value = null
+      syncSubmissionQuery(null)
+    }
+    if (skipped.size) {
+      error.value = `${gone.size} 条已删除，${skipped.size} 条判题中的记录被跳过`
+    }
+    if (!history.value.length) batchMode.value = false
+  } catch (e: any) {
+    error.value = e?.message || '批量删除失败'
+  } finally {
+    batchDeleting.value = false
+  }
+}
+
 function commentBlock(lang: string, lines: string[]): string {
   if (lang === 'python') {
     return lines.map((l) => `# ${l}`).join('\n')
@@ -820,6 +933,12 @@ function maybeAutoAddMistake() {
 }
 
 const history = ref<SubmissionSummary[]>([])
+/** 正在删除的提交 id，避免连点重复请求 */
+const deletingId = ref<number | null>(null)
+/** 批量删除：进入批量态后才显示勾选框，平时列表保持轻量 */
+const batchMode = ref(false)
+const batchDeleting = ref(false)
+const checkedIds = ref<number[]>([])
 let lastSubmitAt = 0
 const editorEl = ref<HTMLElement | null>(null)
 let editor: Monaco.editor.IStandaloneCodeEditor | null = null
@@ -1469,23 +1588,70 @@ html[data-theme="dark"] .hp-pop {
 .submit-err { margin-top: 10px; }
 
 .history { padding: 4px 0; }
+.head-actions { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+/* 批量态才出现的勾选框：占位窄一点，行内容不跟着抖 */
+.hist-pick {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding-left: 14px;
+}
+.hist-pick input {
+  accent-color: var(--brand);
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  cursor: pointer;
+}
+.hist-pick input:disabled { cursor: not-allowed; opacity: 0.45; }
+.hist-row:has(.hist-pick) .hist-main { padding-left: 10px; }
 .history .empty { padding: 14px 18px; }
 .hist { list-style: none; margin: 0; padding: 0; }
 .hist li, .hist-row {
   display: flex;
-  align-items: baseline;
-  gap: 12px;
-  padding: 11px 18px;
+  align-items: stretch;
   border-bottom: 1px solid var(--line-soft);
   font-size: 12.5px;
   color: var(--ink2);
 }
 .hist-row {
   width: 100%;
-  cursor: pointer;
   transition: background 140ms var(--ease);
 }
-.hist-row:hover, .hist-row:focus-visible { background: var(--surface-muted, var(--line-soft)); outline: none; }
+/* 整行可点开详情，尾部单独一个删除按钮：两个都做成 button，避免按钮嵌套进 role=button */
+.hist-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 11px 10px 11px 18px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.hist-main:focus-visible { outline: none; }
+.hist-row:hover, .hist-row:focus-within { background: var(--surface-muted, var(--line-soft)); }
+.hist-del {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  opacity: 0.8;
+  cursor: pointer;
+  transition: color 140ms var(--ease), opacity 140ms var(--ease), background 140ms var(--ease);
+}
+.hist-row:hover .hist-del, .hist-del:focus-visible { opacity: 1; }
+.hist-del:hover { color: var(--danger); background: color-mix(in srgb, var(--danger) 8%, transparent); }
+.hist-del:disabled { opacity: 0.28; cursor: progress; }
+.hist-del:disabled:hover { color: var(--muted); background: transparent; }
 .hist-row.on { background: var(--brand-soft, var(--line-soft)); }
 .hist li:last-child, .hist-row:last-child { border-bottom: 0; }
 .hist .id { color: var(--faint); }
@@ -1564,7 +1730,9 @@ html[data-theme="dark"] .hp-pop {
   .runbar .lang { min-width: 0; flex: 1; }
   .runbar .submit { margin-left: 0; flex: 1; }
   .runbar .help-btns { margin-left: 0; }
-  .hist li { flex-wrap: wrap; gap: 6px 10px; }
+  /* 换行发生在行内容里，删除按钮仍留在行尾；写成 .hist li 会把删除按钮挤到下一行 */
+  .hist-main { flex-wrap: wrap; gap: 6px 10px; padding-right: 4px; }
   .hist .time { margin-left: 0; width: 100%; }
+  .hist-del { align-self: center; }
 }
 </style>

@@ -28,6 +28,9 @@ export interface CodePathApi {
     code: string
   }) => Promise<{ submissionId: number; status: string }>
   getSubmission: (id: number) => Promise<SubmissionStatus>
+  deleteSubmission: (id: number) => Promise<void>
+  /** 批量删除；判题中的会被跳过，skipped 里回传 id */
+  deleteSubmissions: (ids: number[]) => Promise<{ deleted: number; skipped: number[] }>
   listSubmissions: (opts?: { problemId?: number; limit?: number }) => Promise<SubmissionSummary[]>
   getAiStatus: () => Promise<AiProviderStatus>
 }
@@ -80,6 +83,17 @@ export function createApiClient(opts: CreateApiClientOptions = {}): CodePathApi 
     },
     async getSubmission(id) {
       return unwrap(await raw.get<ApiResponse<SubmissionStatus>>(`/submissions/${id}`))
+    },
+    async deleteSubmission(id) {
+      unwrap(await raw.delete<ApiResponse<null>>(`/submissions/${id}`))
+    },
+    async deleteSubmissions(ids) {
+      return unwrap(
+        await raw.post<ApiResponse<{ deleted: number; skipped: number[] }>>(
+          '/submissions/batch-delete',
+          { ids },
+        ),
+      )
     },
     async listSubmissions(opts) {
       return unwrap(

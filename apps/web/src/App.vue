@@ -25,6 +25,16 @@
       </form>
 
       <div class="top-actions">
+        <a
+          class="icon-btn"
+          :href="REPO_URL"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="GitHub 仓库"
+          aria-label="GitHub 仓库（新标签页打开）"
+        >
+          <AppIcon name="github" :size="16" />
+        </a>
         <RouterLink class="icon-btn" to="/practice" title="练习沙箱" aria-label="练习沙箱">
           <AppIcon name="code" :size="16" />
         </RouterLink>
@@ -118,6 +128,9 @@ const settings = useSettingsStore()
 const router = useRouter()
 const route = useRoute()
 const q = ref('')
+
+/* 源码仓库入口：顶栏 GitHub 图标指向这里，换仓库只改这一行 */
+const REPO_URL = 'https://github.com/uuya666/codePath'
 
 /* 首页自带页脚（要传课程总数），认证页保持纯净，其余页面统一挂同一个页脚 */
 const AUTH_PATHS = ['/login', '/register']

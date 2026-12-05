@@ -2,7 +2,7 @@
 
 > 供后续对话 / Agent 接续使用。产品边界以根目录 `README.md` 为准；本文件只记录**实现进度与运行事实**，不新增产品需求。
 >
-> 更新日期：2026-12-04（官方营 ERP 升为完整进销存项目）
+> 更新日期：2026-12-05（提交记录删除 + 批量删除）
 
 ---
 
@@ -27,6 +27,8 @@
 
 ## 3. 本轮变更
 
+- 提交记录删除：`DELETE /api/v1/submissions/{id}`（`JudgeService.deleteSubmission`）只删本人、判题中（PENDING/QUEUED/RUNNING）拒绝、连带删 `judge_result` 并摘空 `mistake.last_submission_id/last_code_hash`；`packages/api` 增 `deleteSubmission`；题目页历史行改 `button.hist-main` + 行尾垃圾桶（删除当前展开那条时清结果面板与 `?submissionId`），`/submissions` 卡片加「删除」；移动端换行规则从 `.hist li` 移到 `.hist-main` 避免按钮换行；`MvpApiTest.deleteOwnSubmissionRemovesRecord`（直接插 COMPLETED 行，不依赖异步判题）覆盖本人可删 / 他人 404 / 列表消失
+- 提交记录批量删除：`POST /api/v1/submissions/batch-delete`（`JudgeService.deleteSubmissions`）body `{ids:[...]}`，去重后最多 100 条；只删本人，判题中（PENDING/QUEUED/RUNNING）跳过并在 `skipped` 回传（单条脏 id 不让整批回滚），同一事务里连带删 `judge_result`、摘空 `mistake` 指针；空 ids / 超上限返回 40000。`packages/api` 增 `deleteSubmissions`。新增共用组件 `components/judge/BatchBar.vue`（全选 + 已选计数 + 退出 + 删除选中），题目页与 `/submissions` 复用，进入批量态才渲染勾选框、判题中的勾选框禁用；`MvpApiTest.batchDeleteSkipsPendingAndForeign` 覆盖「删两条 / 跳过 pending 与他人 / 空 ids 拒绝」。配套改 `.workbuddy/pgshot.mjs`：`click` 支持选择器数组、新增 `scrollPad`，并把「先点击再滚动」的顺序修正（批量态是点出来的，先滚会滚不到）
 - 落地桌面 `11.md`：模型列表与沙箱快切、本地导题、题提示/答案（V87）、社区审核脱敏、问题反馈（用户端+运营后台）、头像默认小人与自适应框
 - 续做 `11.md`：V88 灌 6 道已发布演示题（含提示/答案/用例）；运营建题支持 hint/solution；插件「显示空白」「滚轮缩放」；`scripts/verify-sandbox.ps1` + ops-stack 说明
 - 社区审核加固：`ContentModeration` 扩词表、去空白绕过、长词优先脱敏；反馈入库同步 mask；`ContentModerationTest`；README 变更记录补 `11.md` 收口

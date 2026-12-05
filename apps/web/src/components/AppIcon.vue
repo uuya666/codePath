@@ -4,13 +4,30 @@
  * 所有界面图标都从这里取，避免再用 ★ → ← ✓ 之类的字体符号——那些会随字体
  * 回退改变粗细与基线位置，也无法统一颜色和尺寸。
  */
+import { computed } from 'vue'
 import type { IconName } from './iconNames'
 
-withDefaults(defineProps<{ name: IconName; size?: number; stroke?: number; filled?: boolean }>(), {
-  size: 16,
-  stroke: 1.8,
-  filled: false,
-})
+const props = withDefaults(
+  defineProps<{ name: IconName; size?: number; stroke?: number; filled?: boolean }>(),
+  {
+    size: 16,
+    stroke: 1.8,
+    filled: false,
+  },
+)
+
+/**
+ * 品牌标志单独一组：GitHub 这类 mark 本身就是实心剪影，按描边画会把
+ * 章鱼尾巴、手臂这些细部糊成一团（16px 下尤其明显），所以整组强制
+ * fill: currentColor + 不描边，调用方不用记着传 :stroke="0"。
+ */
+const SOLID: IconName[] = ['github']
+const solid = computed(() => SOLID.includes(props.name))
+
+/* 个别图标来自外部图集、网格不是 24（GitHub 是 Octicons 的 16 网格）。
+   在这里登记各自的原生 viewBox，路径就能一比一照抄，不用手工换算坐标 */
+const VIEWBOX: Partial<Record<IconName, string>> = { github: '0 0 16 16' }
+const viewBox = computed(() => VIEWBOX[props.name] ?? '0 0 24 24')
 
 const PATHS: Record<IconName, string[]> = {
   /* 搜索：放大镜，圆心偏左上留出把手空间 */
@@ -219,6 +236,14 @@ const PATHS: Record<IconName, string[]> = {
     'M8.4 3.8h7.2l-.9 4.4 3.1 3.2v1.4H6.2v-1.4l3.1-3.2-.9-4.4Z',
     'M12 12.8v7',
   ],
+  /* GitHub：Octicons 的 mark-github-16 原始路径（16 网格）。
+     别换成 Simple Icons / Font Awesome 那版——它们画的是「圆盘挖空猫」，
+     16px 下圆盘糊成一个点、猫只剩一条缝，认不出是 GitHub；
+     Octicons 这版是实心猫剪影，耳朵和手臂在 16px 就够看清。
+     网格不同，所以下面 VIEWBOX 里单独给它登记 16 网格。 */
+  github: [
+    'M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656',
+  ],
   /* 默认头像：小人（头 + 肩） */
   user: [
     'M12 12.2a3.6 3.6 0 1 0 0-7.2 3.6 3.6 0 0 0 0 7.2Z',
@@ -251,10 +276,10 @@ const PATHS: Record<IconName, string[]> = {
     class="app-icon"
     :width="size"
     :height="size"
-    viewBox="0 0 24 24"
-    :fill="filled ? 'currentColor' : 'none'"
-    stroke="currentColor"
-    :stroke-width="stroke"
+    :viewBox="viewBox"
+    :fill="solid || filled ? 'currentColor' : 'none'"
+    :stroke="solid ? 'none' : 'currentColor'"
+    :stroke-width="solid ? 0 : stroke"
     stroke-linecap="round"
     stroke-linejoin="round"
     aria-hidden="true"
