@@ -109,10 +109,13 @@ public class ProjectCampCraftService {
             throw new BizException(ErrorCode.BAD_REQUEST, "修订时需要上一版方案（previousPlanJson）");
         }
 
-        // CREATE：若带了已确认方案，直接落库，不再调模型
+        // CREATE：若带了已确认方案，直接落库，不再调模型。
+        // 信任边界：confirmedPlanJson 由客户端回传，因此不信任其中的 templateResult，
+        // 一律以方案自身的 _template 标记（服务端生成时写入）为准。
         if (ACTION_CREATE.equals(action) && StringUtils.hasText(req.getConfirmedPlanJson())) {
             JsonNode plan = parsePlanJson(req.getConfirmedPlanJson());
-            return persistPlan(userId, plan, goal, Boolean.TRUE.equals(req.getTemplateResult()));
+            boolean templateResult = plan.path("_template").asBoolean(false);
+            return persistPlan(userId, plan, goal, templateResult);
         }
 
         boolean[] degraded = {false};
@@ -652,9 +655,47 @@ public class ProjectCampCraftService {
         }
     }
 
+    /** 确认方案落库前的结构校验上限（客户端回传，需防止超大载荷）。 */
+    private static final int MAX_STAGES = 12;
+    private static final int MAX_TASKS_PER_STAGE = 20;
+
+    /**
+     * 解析客户端回传的确认方案。
+     *
+     * <p>该 JSON 完全由客户端控制，因此这里做与模型输出同级的结构校验，
+     * 并限制阶段/任务规模，避免超大载荷落库。非法输入一律返回 400。
+     */
     private JsonNode parsePlanJson(String json) {
+        if (json != null && json.length() > 200_000) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "确认方案过大，请重新预览");
+        }
         try {
             JsonNode node = objectMapper.readTree(json);
+            if (node == null || !node.isObject()) {
+                throw new BizException(ErrorCode.BAD_REQUEST, "确认方案 JSON 无效");
+            }
+            if (!node.path("title").isTextual() || node.path("title").asText("").isBlank()) {
+                throw new BizException(ErrorCode.BAD_REQUEST, "确认方案缺少 title，请重新预览");
+            }
+            if (!node.has("stages") || !node.get("stages").isArray() || node.get("stages").isEmpty()) {
+                throw new BizException(ErrorCode.BAD_REQUEST, "确认方案缺少 stages，请重新预览");
+            }
+            if (node.get("stages").size() > MAX_STAGES) {
+                throw new BizException(ErrorCode.BAD_REQUEST,
+                        "确认方案阶段数超过上限（" + MAX_STAGES + "），请重新预览");
+            }
+            for (JsonNode s : node.get("stages")) {
+                if (!s.path("title").isTextual() || s.path("title").asText("").isBlank()) {
+                    throw new BizException(ErrorCode.BAD_REQUEST, "确认方案存在缺少标题的阶段，请重新预览");
+                }
+                if (!s.has("tasks") || !s.get("tasks").isArray() || s.get("tasks").isEmpty()) {
+                    throw new BizException(ErrorCode.BAD_REQUEST, "确认方案存在空阶段，请重新预览");
+                }
+                if (s.get("tasks").size() > MAX_TASKS_PER_STAGE) {
+                    throw new BizException(ErrorCode.BAD_REQUEST,
+                            "确认方案单阶段任务数超过上限（" + MAX_TASKS_PER_STAGE + "），请重新预览");
+                }
+            }
             ensureArray(node, "directoryTree");
             ensureArray(node, "modules");
             ensureArray(node, "keyConfigs");
@@ -663,9 +704,6 @@ public class ProjectCampCraftService {
             ensureArray(node, "assumptions");
             ensureArray(node, "painPoints");
             ensureArray(node, "outOfScope");
-            if (!node.has("stages") || !node.get("stages").isArray() || node.get("stages").isEmpty()) {
-                throw new BizException(ErrorCode.BAD_REQUEST, "确认方案缺少 stages，请重新预览");
-            }
             if (node instanceof ObjectNode on) {
                 JsonNode normalizedScaffold = projectCampScaffoldService.normalizeScaffold(on.get("scaffold"));
                 if (normalizedScaffold != null) {
@@ -686,7 +724,8 @@ public class ProjectCampCraftService {
         try {
             ObjectNode copy = node.deepCopy();
             copy.remove("traceId");
-            copy.remove("_template");
+            // 保留 _template：CREATE 确认路径需要由服务端据此判定是否模板降级，
+            // 不再信任客户端单独回传的 templateResult 字段。
             return objectMapper.writeValueAsString(copy);
         } catch (Exception e) {
             return "{}";

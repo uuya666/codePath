@@ -438,13 +438,14 @@ import AppSelect from '../../components/AppSelect.vue'
 import JudgeTabs from '../../components/judge/JudgeTabs.vue'
 import { http } from '../../api/http'
 import { useAuthStore } from '../../stores/auth'
+import type { CampSummary } from '../../types/camp'
 
 type CampFilter = 'all' | 'official' | 'mine' | 'active'
 const GEN_KEY = 'codepath.camp.generateForm'
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
-const camps = ref<any[]>([])
+const camps = ref<CampSummary[]>([])
 const loading = ref(false)
 const error = ref('')
 const ok = ref('')
@@ -561,7 +562,7 @@ const focusOptions = [
 
 const mineCount = computed(() => camps.value.filter((c) => c.mine).length)
 
-function sortCamps(list: any[]) {
+function sortCamps(list: CampSummary[]) {
   return [...list].sort((a, b) => {
     const am = a.mine ? 1 : 0
     const bm = b.mine ? 1 : 0
@@ -855,7 +856,7 @@ function clearPreview() {
   genTips.value = []
 }
 
-async function removeCamp(c: any) {
+async function removeCamp(c: CampSummary) {
   if (!c?.slug || !c.mine) return
   if (!window.confirm(`确定删除「${c.title}」？进度将一并清除。`)) return
   deleting.value = c.slug
@@ -915,8 +916,10 @@ onMounted(async () => {
   await load()
   await prefillRole()
   if (route.hash === '#ai-camp' || window.location.hash === '#ai-camp') {
+    // 显式深链：无论是否登录都打开（未登录会在提交时提示登录）
     await openAiCampPanel()
-  } else if (!camps.value.length) {
+  } else if (!camps.value.length && auth.token) {
+    // 无营时自动引导生成；但匿名用户不应被强制弹面板（官方营对匿名可见）
     await openAiCampPanel()
   }
 })

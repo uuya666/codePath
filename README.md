@@ -262,6 +262,41 @@ LiveKit 语音面试为**已落地可选组件**（默认关闭，见 `docs/ops-
 
 文首固定两块：【方案摘要】（≤150 字：做什么、给谁、多久、关键取舍）与【假设与待确认】（如有：假设 / 依据 / 假设错误时的方案影响）。
 
+### 项目定义与开发规范
+
+为**仓库级立项 / 补规范 / 接手无文档项目**时使用：产出可判定的工程定义文档，而不是提案 PPT。与上节「业务场景项目方案规范」分工不同——上节定「集训营业务方案 11 章」；本节定「代码库怎么立规矩」。完整 Agent 提示词见 [`docs/prompts/project-spec-prompt.md`](docs/prompts/project-spec-prompt.md)（可整段作 system prompt）；Cursor 规则见 [`.cursor/rules/project-spec.mdc`](.cursor/rules/project-spec.mdc)。
+
+**铁律：**
+
+1. **每条规范可判定**——能被 CI、Code Review 或测试引用；否则删掉或改写。
+2. **写「为什么」**——没有理由的规范会在第一个 deadline 被绕过。
+
+**产出拆成七份（各司其职，交叉引用，单文件建议 &lt;300 行）：**
+
+| 文件 | 只回答 |
+| --- | --- |
+| `docs/00-vision.md` | 问题、用户、闭环、非目标（≥3）、成功指标、风险 |
+| `docs/01-architecture.md` | 模块职责与不负责、依赖方向、分层、≥3 条取舍、数据边界 |
+| `docs/02-domain.md` | 实体、关系、状态机、不变量 |
+| `docs/03-api.md` | 接口契约（见下） |
+| `docs/04-conventions.md` | 命名、异常、日志、测试、Git、CI、依赖门槛 |
+| `docs/05-delivery.md` | 里程碑可验收产物、DoD、环境差异、发布回滚 |
+| `docs/06-decisions/` | ADR：背景 / 选项 / 决定 / 代价；事后不改写，变更另开 |
+
+**接口契约（`03-api.md`）硬原则：代码即契约，文档是渲染产物。**
+
+- 单一真源：注解/路由 → 运行时 OpenAPI；禁止另维护一份「权威」手写 yaml。
+- 快照进仓库：如 `openapi/openapi.generated.json`，契约变更必须在 PR diff 里可见；CI 对未声明的快照 diff 失败。
+- 路径：复数资源、kebab-case、`/api/v1`；破坏性变更才升版本。
+- 信封：`{ code, message, data, traceId }`，`code = 0` 成功；错误码来自枚举并分段（400xx / 401·403 / 404·409 / 422 / 5xxxx）；写清 400 vs 422。
+- 分页统一 `page`+`size`；创建类 POST 幂等或明确 409；可编辑资源乐观锁。
+- 鉴权：Bearer JWT；SSE 等例外写进文档；角色 × 接口矩阵；默认拒绝。
+- 每个接口文档须回答：谁可调、传什么、返回什么、如何失败、有何坑。
+
+**执行顺序（Agent）：** S1 盘点现状与冲突 → S2 骨架确认 → S3 按 00→02→01→03→04→05 填内容 → S4 从代码反推约定并标「现状 vs 建议」、不擅自改代码 → S5 对照提示词自检清单。
+
+**与 CodePath 现状对齐时：** 冲突处只标注，不直接改实现；本仓库产品边界仍以本文 MVP / 明确不做条款为准。集训营业务方案继续走上一节 11 章规范，不要用本节七份文档替代。
+
 ### 集训营可选物料包规范
 
 营内向学员提供**接口文档、基础框架、前端、后端、数据库**等实战代码/契约草稿：列表可见、**在线预览**、**勾选后获取并下载**，可按需组合，不强绑整包；勾选组合可**一键打包为多文件可运行脚手架 ZIP**（`ProjectCampScaffoldService` 按营类别生成）。与「业务场景项目方案规范」配套——方案定范围，物料给动手草稿。入口：集训营详情 `/camps/{slug}` →「项目物料（可选获取）」。
@@ -317,7 +352,7 @@ LiveKit 语音面试为**已落地可选组件**（默认关闭，见 `docs/ops-
 | `project_camp_asset` | `camp_id`、`code`、`kind`、`title`、`summary`、`content_md`、`filename`、`sort_order` | 营删则物料级联删 |
 | `user_camp_asset_claim` | `(user_id, asset_id)`、`claimed_at` | 物料删则领取记录级联删 |
 
-官方 slug：`erp-inventory-camp`、`wms-fulfillment-camp`、`ai-customer-service-camp`、`food-delivery-camp`、`crm-lead-camp`。服务实现：`ProjectCampAssetService`（领取/预览/打包）+ `ProjectCampScaffoldService`（按类别生成多文件工程：ERP 商品库存 / WMS 库位移库 / AI 客服 FAQ 匹配 / 外卖订单状态机 / CRM 线索阶段 / 通用资源）；控制器挂在 `ProjectCampController`。
+官方 slug：`erp-inventory-camp`、`wms-fulfillment-camp`、`ai-customer-service-camp`、`food-delivery-camp`、`crm-lead-camp`。服务实现：`ProjectCampAssetService`（领取/预览/打包；物料正文与脚手架生成器同源刷新）+ `ProjectCampScaffoldService`（按类别生成多文件工程：**五营均为完整可跑项目**；未注册类别回落通用 Resource）；控制器挂在 `ProjectCampController`。
 
 #### API 与前端
 
@@ -629,43 +664,6 @@ LiveKit 语音面试为**已落地可选组件**（默认关闭，见 `docs/ops-
 - 面试宝典中的面试经验必须记录提供者授权状态并做匿名化处理；不得公开姓名、联系方式、公司内部未公开信息或未经授权的面试原文。面试题与题解须注明来源与适用岗位。
 - AI 对课程内容的补充解释必须引用已审核的课程片段；没有足够资料时明确提示“资料未覆盖”。
 
-### 题库题面规范（提示与参考答案）
-
-题目页与练习沙箱里有两个折叠面板：**提示**和**参考答案**。两者职责不同，不能互相替代，也不能都写成一句思路。
-
-**提示（`hint_md`）—— 只给思路，不给代码**
-
-- 一句话方向和需要自己想到的关键点（例如“先判断 15 的倍数，再分别判断 3 和 5”），**不得出现可直接粘贴提交的完整代码**。放代码等于把题目做完了。
-- 面板标题固定为「提示 · 仅思路不给代码」，标题本身就是约定，改内容时不要顺手把代码塞进去。
-
-**参考答案（`solution_md`）—— 必须给完整可运行代码**
-
-- 结构固定：一句思路 + 每种受支持语言一份**完整源码**（含 `import`、`main`、类定义，不是片段）。面板标题为「参考答案 · 完整代码」。
-- 语言覆盖：至少 `python` / `java` / `javascript` 三种（本机执行器支持的语言，用户点开就能粘进沙箱跑）。新增语言支持时同步补该语言的答案。
-- 代码块必须用围栏包裹并标注语言（```` ```python ```` / ```` ```java ```` / ```` ```javascript ````），前端 `renderProblemMd()` 靠它生成 `pre.md-code`；**不要写成缩进代码块或纯文本**，否则会渲染成一坨。
-- Java 答案的类名必须是 `Main`、文件名对应 `Main.java`，与方法名/包名无关的判题约定保持一致；不要写 `package` 声明。
-- 答案代码必须**在当前判题链路上真的 AC**：交付前按该题全部用例（含隐藏用例）实跑一次，不是“看起来对”。改完题目数据同样要重跑。
-- 只写一句思路、或只贴片段、或只给一种语言，都算不合格；宁可先不填 `solution_md`（面板不渲染），也不要放半成品。
-
-**入口与外观**：两个入口的位置不同，不要混用。
-
-- **题目页（`ProblemView`）—— 工具栏图标 + 可拖动玻璃浮窗**。工具栏右侧常驻两个 32×32 图标按钮（灯泡 = 提示、代码尖括号 = 参考答案，17px 内联 SVG、`stroke: currentColor`）。点开在按钮**下方**弹出浮窗；下方空间不够就连最小高度都挤不出来时才翻到上方。浮窗用 `Teleport to="body"` + `fixed` 定位——编辑器卡片自带层叠上下文，留在里面会被 Monaco 盖住。宽度 `min(560px, 100vw - 32px)`，高度**按「下方还能用多少」收**（`maxHeight` 由 JS 量出来，兜底 `min(62vh, 620px)`）——参考答案有 500px 高、工具栏又在首屏偏下，不收高窗口会正好盖住触发按钮，连点第二次都点不到。头（图标 + 标题 + 关闭）× 体两段，体部复用 `.prose-md` 渲染，代码块仍是 `pre.md-code`，超高时体部自己滚。**头栏可按住拖动**：`cursor: grab` / 拖动中 `grabbing`，位移超过 3px 才算拖（挡掉手抖和随后补发的 click），夹在视口 8px 内，关窗即清空拖动位置、下次打开重新贴按钮。关闭路径四条：Esc、浮窗外 `pointerdown`、关闭按钮、再点同一按钮；**页面滚动不再关窗**（窗口是浮动的、不跟锚点走，一滚就关等于读不了长题面），窗口内正文滚动同样不关。打开时把焦点移进浮窗（`preventScroll`），读屏与 Esc 才都有着落。不要在这两个按钮旁再放「已存草稿」「登录后可提交」之类的文字提示——工具栏会折行；提交态信息一律并入提交按钮标签（`登录后提交` / `提交代码` / `提交中…`）。
-- **练习沙箱（`PracticeView`）—— 就地 `<details>` 折叠**。沙箱没有工具栏位置，两块仍嵌在左侧题目栏里，点标题即展开／收起。`<summary>` 是 flex 三件式：左图标 · 标题 · 右箭头（`margin-left: auto` 推到最右），展开时箭头 `rotate(90deg)`；原生三角标记（`::-webkit-details-marker` / `list-style: none`）两条都要写，否则会出现「图标 + 三角」两个指示器并存。
-
-两处共用同一套图标语义与状态色：**提示 = 灯泡**、**参考答案 = 代码尖括号**；收起 `--muted`、展开 `--brand-ink`。图标一律内联 SVG，不引第三方图标库，并补 `prefers-reduced-motion` 降级。题目页的浮窗走**窗口档玻璃令牌**（`--glass-window-bg` / `--glass-blur-window` / `--glass-hairline` / `--glass-elev-3`，与课时页「阅读笔记 / 目录问答」、`FloatWindow` 同一档），深色下同样掺 5% 白抬半档、α 叠乘 0.74，并补 `prefers-reduced-transparency` 回落实底；练习沙箱的两块是就地折叠，仍用面板底色，不玻璃化。新增这类入口时照抄这两条路径，不要另造第三种交互。
-
-**只显示当前语言那一份**：题面数据仍然要求三份语言齐全（见上），但面板**不能把三份全列出来**——工具栏选的是 Java，下面却先排着 Python，等于没答。
-
-- 渲染前用 `utils/solution.ts` 的 `splitSolution()` 把 `solution_md` 拆成「一句思路 + 每种语言一段（标签 + 围栏代码块）」。切分只认**行首的围栏**，与 `renderProblemMd()` 的判定保持一致（代码里出现的 ``` 不算结束）；第一段还要把紧邻思路的那个短标签（`**Python**`，结尾无句读、长度 ≤32）从思路里剥出来，否则「Python」会挂在思路句屁股后面。
-- 只渲染「当前沙箱语言」那一段，前面配一枚胶囊标签「当前语言 · Java 17」——它解释的是「为什么只有一份」，不是「哪一份是当前」。
-- **不要用 CSS 隐藏其余代码块**：代码块藏了，上一种语言的标签（`**Python**`、`**Java**（类名必须是 Main）`）会孤零零留在正文里，读者会以为这段代码属于上面那个标签。必须真的切分。
-- 当前语言没有答案时（题库只提供 python / java / javascript）不许静默：显示「参考答案暂未提供 C++ 版本，下面是已提供的语言。」并把已提供的**都**列出来 —— 此时是兜底，不是常态，所以不再挂胶囊标签（挂了就是指错）。
-- 两个入口共用 `splitSolution()`，各自只负责渲染；练习沙箱同样只显示一份，且因为内容变短不需要滚动，`<details>` 就地展开即可。
-
-**落地位置**：题目内容一律走 Flyway 迁移（`problem.description_md` / `hint_md` / `solution_md`），已应用的迁移不可修改，改内容请新增脚本按 `slug` 更新；脚本里多行代码用**真实换行**写在单引号字面量内（迁移脚本已全局关闭 `${}` 占位符替换），不要用 `\n` 转义，也不要在代码里引入反斜杠字面量，避免 `MODE=MySQL` 与 H2/MySQL 的转义差异。
-
-**测试用例（`test_case`）的换行同样必须是真实换行**：开发库是 H2（`MODE=MySQL`），**它不解析反斜杠转义**，写 `'1 2\n'` 落库就是「反斜杠 + n」两个字符——判题时程序读到的是 `1 2\n` 这 4 个字符，`input().split()` 直接抛 `ValueError`，全部用例必然 RE（正是这一点让演示题长期只有 mock 判题能「全 AC」）。MySQL 上 `'\n'` 又是真换行，两边语义不一致，所以：**新写用例一律用真实换行**；需要跨引擎做字面量替换时，搜索串用 `CONCAT(CHAR(92), 'n')` 拼，不要直接写 `'\n'`。V103 已把历史数据里的 `\r\n` / `\n` / `\t` 字面量统一修正。
-
 ---
 
 ## 五、AI 能力设计
@@ -865,7 +863,7 @@ flowchart TB
   - **卡片档** `--glass-card-bg`（默认 α=.76，壁纸下 .84）：`.panel`（未加 `.panel--solid` / `.table-wrap`）、`.row-item`，以及 `.course-card` / `.pcard` / `.path-card` / `.post` / `.mcard` / `.rec` / `.rel` / 首页 `.hp .card` 这类卡片网格里的独立卡片。配 `--glass-blur-card`（16px）、细亮边 `--glass-hairline`、顶部 3.5% 白受光与 `--glass-elev-1`。
   - **窗口档** `--glass-window-bg`（默认 α=.88）：设置弹窗 `.sp-panel`、认证卡 `.auth-card`、**练习沙箱 `.sandbox` 与题目页编辑卡 `.editor-card`**。正文密度最高，所以自带 `--glass-blur-window`（22px）与更重的 `--glass-elev-3`（编辑器窗口用 `--glass-elev-2`，它贴在页面流里，太重会浮起来）。
   - **浮层档** `--glass-flyout-bg`（α=.90）：下拉、菜单等贴着触发器的浮层，**不开放调节**——它必须随时压住底下的任何东西。
-  - **浮动窗（阅读笔记 / 目录问答 / 运行输出窗 `.out-win` / `FloatWindow` / 题目页提示浮窗 `.hp-pop`）**：同样走窗口档令牌，但底色再掺 5% 白、α 再乘 0.74（默认 ≈.65），并用 `color-mix()` 叠乘而不是写死数值——这样设置里的「窗口」滑块对它依然线性生效（拖到 100% 也不会变成实底）。**底色抬半档是必须的**：`--panel`(#0a0f18) 与阅读页底(#04060b) 几乎同亮度，不抬就分不出窗口边界，细边也立不住；实测算上顶部那道 5% 斜光后窗口面 ≈ #1c2129，与页面有 20 级左右的差。这几个窗口内部**一律不再铺实底**（铺了就等于把玻璃整块挡回去），层级改用 3~5% 白 + hairline 表达；同时**禁止再套第二层 `backdrop-filter`**（气泡原本在深色下各自 blur(10px)，窗口已经模糊过一遍，叠上去只多开合成层）。
+  - **浮动窗（阅读笔记 / 目录问答 / 运行输出窗 `.out-win` / `FloatWindow`）**：同样走窗口档令牌，但底色再掺 5% 白、α 再乘 0.74（默认 ≈.65），并用 `color-mix()` 叠乘而不是写死数值——这样设置里的「窗口」滑块对它依然线性生效（拖到 100% 也不会变成实底）。**底色抬半档是必须的**：`--panel`(#0a0f18) 与阅读页底(#04060b) 几乎同亮度，不抬就分不出窗口边界，细边也立不住；实测算上顶部那道 5% 斜光后窗口面 ≈ #1c2129，与页面有 20 级左右的差。这三个窗口内部**一律不再铺实底**（铺了就等于把玻璃整块挡回去），层级改用 3~5% 白 + hairline 表达；同时**禁止再套第二层 `backdrop-filter`**（气泡原本在深色下各自 blur(10px)，窗口已经模糊过一遍，叠上去只多开合成层）。
   - **玻璃禁止嵌套**：窗口里的卡片一律回落实底 `--surface-muted`（`backdrop-filter: none`），两层模糊既糊又贵；承载长文正文的容器（`.reader-body`、表格、报告块）不玻璃化。编辑器窗口、浮动窗是例外，规则见下一条。
   - **整窗一层玻璃（练习沙箱 `.sandbox`，三栏同面）**：抬白与斜光只挂在 `.sandbox::before` 上 —— **不能挂单栏**（`.io-pane` 曾经单独抬 2.2% 白，窗体中间就多出一条纵向色差，看起来像「一块玻璃旁边贴了一块更亮的板」），**也不能挂 `.sandbox` 自身**（`::before` 是负 z-index 的玻璃层，元素自己的底色会被它盖掉）。深色取 `color-mix(#fff 2.4%, color-mix(in srgb, var(--panel) calc(var(--glass-window-alpha) * 100%), transparent))` + `linear-gradient(180deg, rgba(255,255,255,.035), transparent 22%)`；**渐变必须铺满整窗**，只铺 40px 标题栏会在其下沿留一条硬边。三栏因此共用同一张面，只靠 hairline 分栏：`.runbar` / `.pp-head` / `.code-head` 底边与 `.pane-split` 都走 `--glass-hairline`。栏内控件（`.sel`、`.stdin-inline`、`.btn.ghost`、`.pp-search`）不用 `--surface-input` 实底（比抬亮后的窗口更黑，一排就是几块「挖空的黑片」），改 4.5% 白 + hairline + 顶部内高光，hover 7%；输入卡 4.5% 白、`ctx-chip` 5%、工具按钮 hover 7% / 展开 9%；用户气泡混 `transparent` 而不是 `--panel`。**分隔线禁止用 `--ink`**：浅色下那是一条贯穿全高的近黑线，会把白窗切成两半，静息只给与左栏 `border-right` 同档的 `--line`（深色 `--glass-hairline`），「这里能拖」交给 22% 正文色的短抓手与 hover / 拖动时的 2px 品牌色表达。降级（`prefers-reduced-transparency`）时整窗回 `--surface-muted`、控件回 `--surface-input`、输入卡回实底，并撤掉模糊。
   - **编辑器窗口的玻璃实现（踩过的坑，改前必读）**：三步缺一不可 ——
@@ -876,7 +874,6 @@ flowchart TB
   - **浅色主题不参与卡片玻璃**：`--glass-*-bg` 等于 `--panel` 实底，两个滑块在浅色下置灰。**唯一例外是编辑器窗口**：`.sandbox` / `.editor-card` 用 `color-mix(… var(--glass-window-alpha) …)` 自己算底色，浅色下 `--panel` 是白、透出来的仍是白底，观感接近原来的实底；好处是同一套代码不用写深浅两份。新增组件时必须浅色 / 深色各截图一次。
   - **降级优先于滑块**：不支持 `backdrop-filter`、或系统开启「降低透明度」（`prefers-reduced-transparency`）时，所有玻璃令牌回落 `--surface-muted` / `--surface-chip` 实底、blur 归零；这条在令牌层生效，**不能因为用户把 α 调低就跳过降级**。
   - **禁止事项**：① 在组件里直接写 `rgba(11,17,27,.x)` 或在卡片上叠白底/渐变（会发灰、把星场糊成脏背景）；② 给玻璃卡再写 `box-shadow`（会整条覆盖 `--glass-elev-*`）；③ 把长文正文容器（`.reader-body`、表格、报告块）做成玻璃；④ 新增卡片类名不登记进 `main.css` 的分组选择器（悬停规则要同步登记）；⑤ 把 `backdrop-filter` 写在带 Monaco 的容器上，或给编辑器窗口的子元素抬 `z-index`（见上一条的②③）。
-- **可拖动浮窗规范**：浮窗一律「贴按钮弹出 + 头栏可拖」，拖动只改 `left` / `top` 两个 `fixed` 坐标，不写 CSS `transition`（位置一变就带缓动会拖出橡皮筋手感；`top/left` 的过渡还会让「跟手」彻底失效）。五条纪律：① **拖动判定要带阈值**——`pointerdown` 后位移累计超过 3px 才算拖，否则「点头栏」会变成「窗口移了 1px」，并顺手挡掉尾随的 `click`；② 位移监听挂在 `window` 上而不是元素上（指针滑出窗口也要跟手），`pointerup` / `pointercancel` 都要解绑；③ 拖动时把窗口**夹在视口 8px 内**，`window resize` 再夹一次（窗口可能正好贴着右边缘、视口一缩就跑到界外）；④ **关窗即清空拖动位置**：下次打开必须重新贴按钮，不能继承上一次被拖到角落的坐标；⑤ 头栏加 `touch-action: none`（触屏上按住就拖、别触发页面滚动），但**不要加在整窗上**——那会把正文的触屏滚动一起禁掉；拖动中给整窗 `user-select: none`，否则会顺手选中标题文字。另外：浮窗一旦允许拖动，就**不能再沿用「页面一滚就关」**的气泡策略（滚动等于把人刚打开的窗口收走，长题面根本读不下去），滚动只做视口夹取；但浮窗**内部**滚动永远不能关闭自己——早期 `window.addEventListener('scroll', …, true)` 会连 `.hp-pop__body` 的滚动一起捕获，正文一滚窗口就没了。
 - **深色实底控件规范**：深色主题里**禁止用 `--ink` 当实底**（深色下它是近白色，会变成一块刺眼的白块，白字还会直接消失）。实底按钮 / 头像用 `--solid-bg` / `--solid-bg-hover` / `--solid-ink` / `--solid-border`（深色 = 靛蓝 `#4e63d8` + 细亮边 `#6479e9`）；导航 / 分段 / 目录的选中态用 `--select-bg` / `--select-ink` / `--select-border`（深色 = 7.5% 白 + 内描边，安静地压在深空上）；浮层玻璃卡用 `--glass-bg` / `--glass-border`。浅色主题下这些令牌仍等于墨色实底（`--solid-bg: var(--ink)`），视觉零变化。同理：**禁止硬编码 `#fff` / `#f*` 底色与 `color:#fff`**——首页曾把搜索按钮写成 `background: var(--hp-ink); color:#fff`，深色下就是「白底白字」。焦点环统一走 `--focus-border` / `--focus-ring`，不许再写 `#c3cdf5` + `rgba(22,119,255,…)` 这类浅色值。深色下需要「融进底图」的容器反过来要**去掉实底**：首页方向墙的胶囊（`.pill` / `.pill--ghost`）在深色里 `background: transparent`，只留 `--line` 细边和 4.5% 白的悬停反馈，否则一排灰块会把星场挡成补丁；浅色主题仍是白底 + 细边。
 - **滚动条规范（曲型细条）**：全站统一 8px 宽、滑块做胶囊圆角，定义在 `styles/main.css` 顶部（`::-webkit-scrollbar` / `-thumb` / `-corner`），颜色从 `--ink` 派生（静止 30% / hover 42% / active 56%），浅色近黑、深色近白，不写死 rgba。三条纪律：① **不要在元素上写 `scrollbar-width` / `scrollbar-color`** —— Chrome 一旦读到这两个属性，会把 `::-webkit-scrollbar` 那套自定义样式整体禁用，滑块立刻退回直角宽条；只有 `.subnav` / `.judge-tabs` 这种要彻底隐藏滚动条的地方才用 `scrollbar-width: none`；② Firefox 没有 `::-webkit-scrollbar`，用 `@supports not selector(::-webkit-scrollbar)` 兜底成 `thin`（原生不支持圆角，接受）；③ **Monaco 是自绘滚动条**（`.monaco-scrollable-element > .scrollbar > .slider`，不是原生滚动条），圆角只能在 CSS 里补，粗细由 `stores/plugins.ts` 的 `editorOptions().scrollbar` 统一给 8px，还必须把它默认的 6px 透明内缩边框收掉，否则 8px 滚动条里的滑块会被 border 挤成一条线。
 - **表单下拉框规范**：所有下拉一律用 `components/AppSelect.vue`，**不再使用原生 `<select>`**——它的展开列表由系统渲染，圆角、间距、悬停高亮、选中条都改不了（Windows 上就是一条灰选中条 + 直角白底），与站点视觉语言对不上。
@@ -1139,7 +1136,7 @@ codepath/
 | 2026-12-03 | 练习沙箱整窗统一为一块玻璃：抬白与斜光从 `.io-pane` 上移到 `.sandbox::before`（`color-mix(#fff 2.4%, …)` + 铺满整窗的 3.5% 斜光），三栏之间那条纵向色差消失（实测三栏同为 `rgb(15,19,27)`，此前左/中 `rgb(9,13,22)`、右 `rgb(14,18,27)`）；`.runbar` / `.pp-head` / `.code-head` 底边与 `.pane-split` 线换 `--glass-hairline`；工具栏 `.sel` / `.stdin-inline` / `.btn.ghost` / `.pp-search` 由 `--surface-input` 实底改 4.5% 白 + hairline + 顶部内高光（hover 7%）；`registerGlassThemes()` 把 `editorOverviewRuler.border` 设为透明——默认 1px 亮线与分隔手柄并排就是两条；补 `prefers-reduced-transparency` 降级（窗口回 `--surface-muted`、控件回 `--surface-input`、输入卡回实底） | 用户要求「整个窗口都改为这种样式」：上一轮只改了右侧 AI 栏，三栏之间因此有色差 |
 | 2026-12-03 | 去掉练习沙箱代码区与 AI 栏之间的黑线：`.pane-split::before` 由 `var(--ink)`（浅色下 #0d1017、贯穿全高）改为 `var(--line)`，与左栏 `.problem-pane` 的 `border-right` 同档；短抓手由 `--ink` @.55 改 `color-mix(in srgb, var(--ink) 22%, transparent)`；悬停 / 拖动仍是 2px 品牌色（深浅两版实测 `rgb(22,119,255)`）。深色分隔线沿用 `--glass-hairline` | 用户截图圈出浅色下这根黑线，要求「去掉这个黑线」 |
 | 2026-12-03 | 练习沙箱进入页面不再自动弹出「输出」浮窗：`onMounted` 只从 `sessionStorage` 恢复上一次 `result`（保留「解释输出」等上下文），删掉 `outputOpen.value = true` 与随后那次 `placeOutputWindow()`；窗口默认关闭，要看得点工具栏「输出窗口」或重新运行一次（`run()` 里的 `openOutputWindow()` 不变，点运行仍然立刻出窗）。实测带缓存进入 `open:false`，点按钮后照常打开并显示上次输出 | 用户截图指出每次进练习沙箱都会被输出浮窗挡住，要求「运行窗口默认关闭」 |
-| 2026-12-03 | 落地桌面 `11.md` 待做：设置「模型列表」本机保存 + 练习沙箱 AI 栏快切；沙箱导题支持题库 / 本地 `.md` `.txt`；题库 `hint_md`/`solution_md`（V87）与题页/沙箱折叠提示答案；社区硬违规拦截 + `*` 脱敏（`ContentModeration`，含去空白绕过检测与单测）；问题反馈用户端 `/feedback` + 运营后台仅管理员；头像默认小人图标与自适应框；V88 再灌 6 道演示题；插件「显示空白」「滚轮缩放」；`scripts/verify-sandbox.ps1`（可选 `-Smoke`） | 用户提供 `11.md` 清单并要求写入 CONTEXT 后继续落地 |
+| 2026-12-03 | 落地桌面 `11.md` 待做：设置「模型列表」本机保存 + 练习沙箱 AI 栏快切；沙箱导题支持题库/本地 `.md|.txt`；题库 `hint_md`/`solution_md`（V87）与题页/沙箱折叠提示答案；社区硬违规拦截 + `*` 脱敏（`ContentModeration`，含去空白绕过检测与单测）；问题反馈用户端 `/feedback` + 运营后台仅管理员；头像默认小人图标与自适应框；V88 再灌 6 道演示题；插件「显示空白」「滚轮缩放」；`scripts/verify-sandbox.ps1`（可选 `-Smoke`） | 用户提供 `11.md` 清单并要求写入 CONTEXT 后继续落地 |
 | 2026-12-03 | 社区违规改为「关键词 + 向量相似度」双通道：`ContentModeration` 维护违规原型库，对发帖/评论/反馈做哈希向量与汉字 n-gram 向量检索，最高余弦 ≥ 0.58 直接拦截（提示「与违规样本高度相似」）；`HashTextEmbedding.cosine` 复用；单测覆盖改写句拦截与正常帖放行 | 用户要求违规内容使用向量相似度检索，相似度高的直接拦截 |
 | 2026-12-03 | 「Vue 组件与状态入门」由导学短课扩为完整大纲（Flyway V89）：8 章 18 节 80 块；复用既有 `vue-sfc-props` / `vue-reactivity-basics`；数据源 `.workbuddy/data_vue_component.py`，经 `gen_course.py` 生成；覆盖 Props/Emit、响应式、组合式、插槽、路由、Vite 与面试自测 | CONTEXT 剩余短课扩容优先 Vue |
 | 2026-12-03 | 「TypeScript 前端基础」扩为完整大纲（Flyway V90）：8 章 16 节 62 块；复用 `ts-primitives-union` / `ts-props-typing`；数据源 `.workbuddy/data_typescript_frontend.py`；覆盖联合/收窄、Vue props、泛型工具类型、API 边界与 tsconfig | CONTEXT 短课扩容续做 TS |
@@ -1150,15 +1147,5 @@ codepath/
 | 2026-12-03 | Flyway V100 清理无课时空章节；CONTEXT 4.1–4.3 表内待办清空 | 用户继续 CONTEXT 任务 |
 | 2026-12-03 | 明确不做微信（uni-app / 小程序）与比赛（contest）：代码与入口此前已删；CONTEXT 从「暂缓」改为「已移除、勿恢复」 | 用户要求删除「微信 / 比赛」、不做该功能 |
 | 2026-12-03 | LiveKit 语音面试收口为可启用能力：`scripts/dev-livekit.ps1`、ops-stack 专节、`LiveKitTokenServiceTest`、面试页 RTC 通道提示；CONTEXT/README 去掉 LiveKit 暂缓；默认仍 `CODEPATH_LIVEKIT_ENABLED=false` | 用户「完成这个任务」（完成原暂缓的 LiveKit） |
-| 2026-12-04 | 修复「答案错误也判为正确」：`MockSandboxExecutor` 删掉 `looksLikeCorrectSum()`（只要代码里有 `System.out`/`cout` 且含 `+` 就放行）与 `code.contains(expected)` 两条假判定，题库判题（`expectedOutput != null`）一律返回 `SYSTEM_ERROR` 并提示「未接入真实执行器」，练习沙箱（无期望输出）才保留 AC；新增 `LocalProcessExecutor`（`name()="local"`，本机进程执行，支持 python/node/java，其余语言 `SYSTEM_ERROR` + 「本机未安装 X 运行时」），临时目录编译一次跑多用例、`descendants()` 先快照再强杀、stdout/stderr 并发读 + 1MB 上限、逐行归一化比对、超时取 `timeLimitMs+1000`、编译 15s、`pb.environment().clear()` 后 Windows 只保留 SYSTEMROOT/WINDIR/COMSPEC/PATHEXT/SYSTEMDRIVE；`SandboxExecutorConfig` 的 `auto` 降级链改为 Docker → local → mock（生产仍须 Docker，local 无 cgroup/网络隔离）；`application.yml` 与 worker 同名文件补四值说明，`SystemStatusService` 在 `active=local` 时显示「本机进程执行」 | 用户反馈「解决题目判题逻辑，现在答案错误也会判为正确」 |
-| 2026-12-04 | 学习路线页重做：`/path` 由 `views/auth/PathSelectView.vue` 换成 `views/learning/RoadmapView.vue`（后者删除），新增 `data/roadmaps.ts`（5 条主线 / 34 章：Java 全栈 8、前端 5、Python 全栈 11、爬虫与逆向 5、大模型与 AI 智能体 5；`courseSlug` 留空待接课程）；左 rail 260px sticky + 右详情，五态高亮（当前章节 `--brand-soft`，当前路线只换字色），折叠用 `grid-template-rows: 1fr ↔ 0fr` + `inert`；滚动联动用 **pinned 当前项**（`pinChapter` / `releasePin`，rAF 两帧确认静止后释放）解决「激活线 `132 + max(80, 0.25×(vh−132))` 与章节行高 115~140 结构性冲突导致点 3.2 高亮 3.3」——pinned 期间 `scheduleRecompute` 一律不接管（`showAll` 重建列表后 IntersectionObserver 必定回调一次、程序化滚动也会补发 scroll，这些迟到信号会把刚钉好的项冲掉），释放只认显式意图 `wheel` / `touchstart` / `keydown` / `pointerdown`；深链用 `initialFromHash` 让 `#python-3-10` 胜过 `/auth/me`；历史导航改成**每个历史条目自带滚动位置**：`stampLocation()` 把 `{ cp: { y } }` spread 进 `history.state`（`queueChapterHash` 原本写 `replaceState(null, …)`，第一个参数 `null` 会把 state 清空，必须走同一入口），pushState 之后与滚动停稳 200ms 各盖一次章；`history.scrollRestoration='manual'` 由页面自管，`onPopState` 三分支——`history.length` 增长 = 新条目（地址栏改 hash 也会先发 popstate，事件类型分不出来）= 指令走 `goChapter(push:false, hold:true)`；`e.state.cp.y` 存在 = 遍历，切路线后按记录的 y 还原（含章内位置，不按章节号重定位，否则末尾章节会被底部夹取差一截）；都没有 = 老条目退回按 hash 定章节。遍历分支还要 `pinChapter(target.no)` 钉住条目里的章节——激活线 `132+¼vh` 比章节行高，光还原 y 会把高亮推到下一章；目标章节落在折叠区外时先 `showAll = true` 再钉，否则行没渲染、高亮直接消失。`popHandledHash` 去重浏览器紧随 popstate 补发的那次 hashchange（`holdScroll` 补 4 帧，路由的 `scrollBehavior:{top:0}` 会在定位后约 6ms 把页面顶回页首）；`<900` 抽屉 + `.rm-scrim`（浅色用 `--ink` 62%、深色 `rgba(0,0,0,.62)`，`--bg` 在浅色下近白，拿它做遮罩等于没遮）；Flyway `V101__align_learning_paths_to_roadmaps.sql` 把 1/2/3 号路线改成 Java 全栈 / 前端 / Python 全栈并新增 4、5 号，`learning_path_category` 五条重排 | 用户提供三张截图要求「学习路线参照这些」，经确认「结构+内容都照做」且「改造现有 /path」 |
-| 2026-12-04 | 修复判题结果「编译错误整段乱码」：`LocalProcessExecutor` 原先一律按 UTF-8 解子进程输出（`buffer.toString(StandardCharsets.UTF_8)`），而 `applyMinimalEnv` 清空环境后 `javac` 在中文 Windows 上按控制台代码页 GBK 输出诊断信息，中文全变成 U+FFFD；改为三级回退解码（严格 UTF-8 → `native.encoding` / `sun.jnu.encoding` / `defaultCharset` 严格解码 → 宽松 UTF-8），三处均去 BOM；同时让子进程主动吐 UTF-8（`PYTHONIOENCODING` / `PYTHONUTF8`，`javac` 与 `java` 的 `file.encoding`、`sun.stdout/stderr`、`stdout/stderr/stdin.encoding`），stdin 读中文输入的方向一并修好；`MAX_STREAM_BYTES` 按字节截断可能切碎多字节字符，命中上限时移除尾部 U+FFFD。前端 `ProblemView.vue` 把多行 message（编译错误）改为整段落到行下方并 `white-space: pre-wrap`，单行消息仍在行尾 | 用户截图反馈判题用例里编译错误是乱码 |
-| 2026-12-04 | 演示题「参考答案」补齐完整代码并写成规范：新增「题库题面规范（提示与参考答案）」——提示只给思路不给代码，参考答案必须是 **一句思路 + python/java/javascript 三份完整源码**（含 import 与 main、Java 类名 `Main` 无 `package`）、代码块必须带语言围栏、且必须在判题链路上按全部用例实跑 AC，否则算不合格；落到 Flyway `V102__problem_solutions_with_code.sql`，把 11 道演示题的 `solution_md` 从一句话思路改成带代码块的完整答案（`hint_md` 保持「仅思路」不动）；两个入口的面板标题改为「参考答案 · 完整代码」 | 用户截图指出参考答案只有一句思路，要求「提供完整代码」，并要求在 README 里规范这个 |
-| 2026-12-04 | 提示 / 参考答案两个折叠面板补语义图标与展开箭头：`<summary>` 改为 `display:flex` 三件式（左图标 · 标题 · 右箭头），提示用灯泡、参考答案用代码尖括号（16px 内联 SVG，`stroke: currentColor`），原生三角标记隐藏（否则图标与三角两个指示器并存）；图标收起态 `--muted`、展开态 `--brand-ink`，箭头展开时旋转 90°；补 `prefers-reduced-motion` 降级；练习沙箱原来写「提示（仅思路）」的标题统一成「提示 · 仅思路不给代码」。README「题库题面规范」补「面板外观与交互」一段（点标题展开、不做弹窗、不引图标库） | 用户截图要求给这两块新增图标并点击展开 |
-| 2026-12-04 | 提示 / 参考答案改为**工具栏图标 + 浮层**：删掉左栏整块 `.help-block`（两个 `<details>`）与工具栏右侧的「已存草稿」`<span>`，原位置换成两个 32×32 图标按钮（`--muted` → hover `--surface-soft` → 展开态 `--brand-soft` + `--brand-ink`，`aria-expanded` / `aria-haspopup="dialog"`，`focus-visible` 描边）；「登录后可提交」提示一并删掉，信息并入按钮标签（`登录后提交` / `提交代码` / `提交中…`）并把 `.help-btns + .submit` 的 `margin-left` 归零，工具栏由两行（barH=105，「提交代码」掉行）恢复单行（barH=59）。浮层用 `Teleport to="body"` + `fixed`（编辑器卡片有层叠上下文，留在里面会被 Monaco 盖住），宽 `min(560, vw-32)`、高 `min(62vh, 620px)`、头/体两段，头里图标 + 标题 + 关闭按钮，体复用 `.prose-md` 渲染（代码块仍是 `pre.md-code`）；`placeHelp()` 先按按钮下方摆，量高后不够就翻到上方；四种关闭路径——Esc、外部 `pointerdown`、滚动 / 缩放（`scroll` 用 capture 抓所有容器）、点同一个按钮再点一次；打开后焦点移到浮层（`preventScroll`）便于读屏与 Esc | 用户截图圈出「已存草稿」位置，要求「去掉这个，将 icon 图标放这里」；经确认取「提示/参考答案两个图标（浮层）」方案 |
-| 2026-12-04 | 提示 / 参考答案浮窗改为「可拖动玻璃窗」：`.hp-pop` 底色由 `--panel` 实底换成窗口档玻璃令牌（`--glass-window-bg` + `--glass-blur-window` + `--glass-hairline` + `--glass-elev-3`），深色下掺 5% 白、α 叠乘 0.74（实测 `color(srgb … / 0.6675)` + `blur(22px) saturate(1.2) brightness(.94)`、边框 14% 白），并补 `prefers-reduced-transparency` 回落实底、`prefers-reduced-motion` 跳过登场过渡；头栏 `pointerdown` 拖动（3px 阈值、监听挂 `window`、视口 8px 夹取、`pointercancel` 解绑、`cursor: grab` / 拖动中 `grabbing`、头栏 `touch-action: none`），位置记在 `dragPos`、关窗清零；摆位改为「优先下摆 + 按可用空间收高」——参考答案正文 536px、视口 807px 时旧逻辑翻到上方并盖住触发按钮（实测 `gapBelow=-125`），现在 `maxHeight` 取「按钮下方剩余空间」（实测 367px、`gapBelow=8`、`overlapTrigger=false`），超出部分由体部自滚；去掉「页面一滚就关」（capture 监听会连 `.hp-pop__body` 的内部滚动一起捕获，正文滚一下窗口就没了），改为只做视口夹取；`placeHelp` 补一帧二次测量（代码块晚一帧定高、首帧 h 偏小会让窗口往下压住工具栏）；`helpHtml` 由 `computed` 改 `ref` + `watch`，离场 140ms 里不再先清空正文。README 新增「可拖动浮窗规范」五条纪律，玻璃层级章节把 `.hp-pop` 并入浮动窗一档 | 用户截图指出提示浮窗是死黑板，要求「窗口改为可移动，样式为玻璃，透明，并加入到 readme 文件规范」 |
-| 2026-12-04 | 提示 / 参考答案按「当前沙箱语言」定位：新增 `utils/markLang.ts` 的 `markCurrentLang()`，在渲染好的题面 DOM 里按 `pre.md-code > code.lang-<id>` 找当前语言那段，插「当前语言 · Java 17」胶囊标签并给 `pre` 加 `is-cur`（左侧 2px 品牌竖线 + 品牌色描边），开头先清旧标记所以换语言重标不会越插越多；题目页浮窗把它滚到正文顶部（对齐标签而非代码块，并把标签上方的小标题一起带上；当前语言本来就是第一份、整段已可见时不滚，保住开头那句思路）；练习沙箱在 `<details>` 的 `toggle` 与语言变化时重标、不滚动；当前语言无答案（题库只有 python/java/javascript）时显示「参考答案暂未提供 C++ 版本…」且不打标签。README「题库题面规范」新增「按当前语言定位答案」一段 | 用户截图问「当前选择哪个沙箱，显示哪个答案」——选 Java 却先看到 Python 的答案 |
-| 2026-12-04 | 参考答案改为**只渲染当前沙箱语言那一份**（取代同日早些的「标记 + 滚动」）：新增 `utils/solution.ts` 的 `splitSolution()`，按行首围栏把 `solution_md` 拆成「一句思路 + 每种语言一段」，第一段再把紧邻思路的短标签（`**Python**`）剥出来；两个入口只渲染命中当前语言的那段，前面配「当前语言 · Java 17」胶囊说明为什么只有一份；当前语言无答案时显示说明条并列出全部已提供语言（兜底，此时不挂胶囊）。**不能靠 CSS 隐藏其余代码块**——代码块藏了、上一种语言的标签会孤零零留下，必须真切分。删掉 `utils/markLang.ts` 与 `is-cur` 竖线样式。README 原「按当前语言定位答案」整段改写为「只显示当前语言那一份」 | 用户截图圈出 Python 与 Java 两块，要求「只显示当前沙箱语言」 |
-| 2026-12-04 | 集训营列表页去掉场景筛选 chip：删除「ERP / WMS / AI 客服 / 外卖 / CRM」五个按钮，同时把配套逻辑一并清掉——`CampFilter` 联合类型收窄为 `all` / `official` / `mine` / `active`、删除 `SCENARIO_FILTERS` 常量、`parseFilter()` 不再接受这些值、`visibleCamps` 去掉按 `category` 过滤的分支。只删按钮不清逻辑会留下死状态：带 `?filter=erp` 的旧链接进来后一个 chip 都不高亮、列表却仍是筛过的。卡面上的场景标签（`.tag` 里的「外卖 / ERP …」）是内容元信息，保留 | 用户截图圈出这五个 chip，要求「去掉这些」 |
-| 2026-12-04 | 修复「正确答案判 RE」：`test_case.input_data` / `expected_output` 里的换行被写成字面量。种子脚本按 MySQL 习惯写 `'1 2\n'`，但开发库 H2（`MODE=MySQL`）不解析反斜杠转义，落库的是「反斜杠 + n」（实测 `LENGTH=5`），程序读到 `1 2\n` 四个字符后 `split()` 抛 `ValueError`，全部用例必然 RE——这才是演示题长期只有 mock 判题能「全 AC」的真正原因。V103 用 `CONCAT(CHAR(92),'n')` 拼搜索串（不能直接写 `'\n'`，那在 MySQL 上已是换行、替换等于空操作）把历史数据里的 `\r\n`/`\n`/`\t` 统一修正；README 补「测试用例的换行必须是真实换行」一条 | 复验「错答案是否还判 AC」时发现对答案反而 RE |
-| 2026-12-04 | 修复后端无法打包：`codepath-api/src/test/java/com/codepath/api/LiveKitTokenServiceTest.java` 文件头带 UTF-8 BOM，`javac` 报「非法字符: '\ufeff'」导致 `mvn -DskipTests package` 直接失败（`scripts/dev-api.ps1` 第一步就是它，等于开箱起不来）。剥离 BOM；全仓扫描确认只有这一个文件受影响 | 启动后端应用 V103 时构建失败 |
+| 2026-12-04 | 将 `docs/prompts/project-spec-prompt.md` 纳入项目规范：README 新增「项目定义与开发规范」（七份文档 + 接口契约硬原则 + 执行顺序）；`.cursor/rules/project-spec.mdc`；`docs/prompts/README.md` 索引；与集训营「业务场景项目方案规范」分工标明 | 用户要求把 project-spec-prompt.md 添加到项目规范 |
+| 2026-12-04 | 官方五营均升为完整可跑项目：ERP / WMS / AI 客服 / 完整外卖系统 / CRM（线索去重·跟进·漏斗）；物料与 ZIP 同源；`CampAssetBundleTest` 覆盖各营 | 用户要求按规范将集训营逐个改为完整项目 |

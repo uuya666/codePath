@@ -2,7 +2,7 @@
 
 > 供后续对话 / Agent 接续使用。产品边界以根目录 `README.md` 为准；本文件只记录**实现进度与运行事实**，不新增产品需求。
 >
-> 更新日期：2026-12-04（CONTEXT 表内待办已清空）
+> 更新日期：2026-12-04（官方营 ERP 升为完整进销存项目）
 
 ---
 
@@ -20,7 +20,7 @@
 | 语言白名单 | `JudgeLanguages.java` |
 | 已移除（明确不做，勿恢复） | 比赛（表自 V19 删除）；微信 / uni-app / 小程序端 |
 | 集训营迁移 | V81 表结构 / V82 AI 归属 / V83 业务场景官方营 / V84 guide_md TEXT / V85 可选物料包 / V86 plan_json |
-| 官方营 | ERP / WMS / AI 客服 / 外卖 / CRM（旧算法营已 ARCHIVED）；营详情物料可在线预览、勾选获取、单包下载或组合打包可运行脚手架 ZIP |
+| 官方营 | ERP / WMS / AI 客服 / 外卖 / CRM（五营均完整）；旧算法营 ARCHIVED；物料预览与 ZIP 同源自 `ProjectCampScaffoldService` |
 | LiveKit | 已落地（默认关）；`dev-livekit.ps1` + `CODEPATH_LIVEKIT_*`；未启用回退本机信令 |
 
 ---
@@ -70,6 +70,8 @@
 - V60–V80：Spring/SQL·JPA/Redis、部署运维四门、测试质量三门、接口与前端四门展开为完整课；V79 清空章节
 - 现状：短课扩容已收口（Vue/TS/AI/面试 → V89–V99）；V100 清理无课时空章节；微信 / 比赛已移除且明确不做；LiveKit 已收口为可启用能力（默认关）
 - LiveKit 语音面试收口：`scripts/dev-livekit.ps1`、ops-stack 专节、`LiveKitTokenServiceTest`、面试页 RTC 通道提示；未启用回退本机信令
+- 项目规范：`docs/prompts/project-spec-prompt.md` 摘要写入 README「项目定义与开发规范」；新增 `.cursor/rules/project-spec.mdc` 与 `docs/prompts/README.md` 索引；与「业务场景项目方案规范」（集训营 11 章）分工写清
+- 官方营完整化（按规范逐个）：**五营均已完成**——ERP 进销存；WMS 仓配；AI 客服；外卖完整系统；CRM（线索去重/分配/跟进/推进·丢单/漏斗）
 - 明确不做微信 / 比赛：运行事实「已移除、勿恢复」（代码与入口此前已删）
 - 合并 `origin/backed`（01ab058）到 `feat/frontend`：9 处冲突。课时页采用上游新版（笔记/问答拆成两个独立浮窗，`two-triangles` 图标，已含本分支的语言白名单与 `fromCamp`）；首页、练习页、图标库、README 与本文取上游；简历页以「AI 工坊浮窗」为准，重新包住上游新增的体检/导入导出/A4 预览内容。**迁移撞号**：上游删掉 V36/V37（恢复比赛 / 再次删比赛），并把集训营脚本编号为 V81~V86，本分支此前重命名出的 V83__restore_contest / V84__drop_contest_again 必须一并删除，否则 V83/V84 重复。
 - 坑：`block_type` 勿写成语言名；`Migrate.java` 与 yml 均需 `placeholderReplacement(false)`；代码块 `language` 须在前端白名单内
@@ -107,10 +109,19 @@
 | 2 | `dev-livekit.ps1` + ops-stack 专节 | DONE |
 | 3 | Token 单测 + 面试页 RTC 通道提示 | DONE |
 
-**表内待办：无。**  
+### 4.5 官方营完整化（进行中）
+
+| # | 营 | 状态 | 说明 |
+| --- | --- | --- | --- |
+| 1 | `erp-inventory-camp` | DONE | 商品+客户+流水+鉴权+分页；ZIP/预览同源 |
+| 2 | `wms-fulfillment-camp` | DONE | 库位 Cache-Aside、移库流水、Mock 通知、鉴权 |
+| 3 | `ai-customer-service-camp` | DONE | FAQ + 会话留痕 + 护栏 + SSE + 鉴权 |
+| 4 | `food-delivery-camp` | DONE | 完整外卖：店铺/菜品/地址下单/支付幂等/骑手派单 |
+| 5 | `crm-lead-camp` | DONE | 线索去重/分配/跟进/推进·丢单/漏斗/鉴权 |
+
 **明确不做（已删代码，勿恢复）：** 微信 / uni-app / 小程序；比赛（contest）。  
 **暂缓：无。**
 
 README 标 **后续** 且未进本表的项（勿当 CONTEXT 待办）：对象存储大包版本化、简历多模板/证件照、语义检索增强、多面试官角色等。
 
-**接续：`README.md` → 本文件 → `docs/ops-stack.md`。**
+**接续：官方五营完整化已收口；`README.md` → 本文件 → `docs/ops-stack.md`。**
