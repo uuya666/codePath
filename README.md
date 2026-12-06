@@ -42,11 +42,9 @@ MVP 默认决策见 `docs/mvp-defaults.yaml`。
 - [资料来源与内容约束](#十资料来源与内容约束)
 - [变更记录](#十一变更记录)
 
-**项目导览（技术栈 / 模块分工 / 启动 / 测试 / 文档地图）：** [`docs/README.md`](docs/README.md) —— 新读者从这里进；本文件是产品与规格全量。
+**项目导览与提示词（技术栈 / 模块分工 / 启动 / 测试 / 文档地图 / 可复用提示词）：** [`docs/prompts/提示词文档.md`](docs/prompts/提示词文档.md) —— 新读者从这里进；本文件是产品与规格全量。
 
 **实现进度上下文（接续开发）：** [`docs/CONTEXT.md`](docs/CONTEXT.md)
-
-**提示词文档索引：** [`docs/prompts/提示词文档.md`](docs/prompts/提示词文档.md)（四份可复用 Agent 提示词 + Cursor 规则入口）
 
 **工作产物归档（不进仓库）：** 截图、课程数据生成脚本、图示生成器、roadmap 的 UX/视觉规格、视觉校对工具等开发期产物已移出仓库，位于与本仓库同级的 `../codePath-workbuddy/`（约 92 MB，自带 README 说明分档）。仓库内 `.workbuddy/` 只保留会话记忆 `memory/`，并已加入 `.gitignore`。归档目录是「能不能重做」的底稿：删掉它就得重写图示生成器与各门课的种子数据脚本。
 
@@ -1177,3 +1175,4 @@ codepath/
 | 2026-12-06 | 轮换 JWT 签名密钥：`codepath.jwt.secret` 改为 `${CODEPATH_JWT_SECRET:codepath-dev-secret-change-me-32bytes!!}`，新密钥只写进仓库根 `.env`（已 gitignore），`JwtService` 补「≥32 字节」显式校验与「命中默认开发密钥」启动 WARN；`docs/ops-stack.md` 新增「JWT 密钥与轮换」（生成 → 写 `.env` → 重启 → 旧 token 立即失效、无吊销表），`docs/README.md` 环境变量表补 `CODEPATH_JWT_SECRET`。验证：旧 `.admintoken` 调 `/admin/feedback`、`/admin/audit` 均 403，用 `admin/admin123` 重新登录拿到的新 token 调 `/admin/feedback` 200；启动日志无默认密钥 WARN，证明 `.env` 已生效 | `.admintoken`（真实 admin JWT）曾随提交进入公开仓库 `4870d91`，取消跟踪不能止损，只能轮换 |
 | 2026-12-06 | 修 `MvpApiTest` 两个判题用例在无 Docker 环境下必失败：原提交 `// progress smoke`（注释-only 源码），local 执行器 `javac Main.java` 产出空 class 后 `java -cp . Main` 报「找不到或无法加载主类 Main」判 RE，而断言期望 WA；改为可编译的空 `public class Main`（正常跑完、无输出 → 真 WA）后 `judgeSubmitAndTrainingDashboard`、`problemProgressReflectsAttempts` 恢复通过 | 轮换密钥时跑全量 `mvn test` 暴露：53 个用例中这 2 个失败，与本机未装 Docker、沙箱回落 local 有关 |
 | 2026-12-06 | `.cursor/rules/project-spec.mdc` 移出版本库（目录已 gitignore，本地保留），GitHub 目录页不再出现 `.cursor`；README 与提示词文档改为「本地自建」口径，CONTEXT 同步 | 用户要求移除仓库里的 `.cursor` 目录 |
+| 2026-12-06 | `docs/README.md` 项目导览并入 `docs/prompts/提示词文档.md`（一～九节导览 + 十、可复用提示词 + 十一、三处 README 导航），原文件删除；内链全部按新位置改写（`../images/`、`../../README.md`、`../CONTEXT.md` 等 16 处实测可达）；根 README 两处重复入口合并为一处「项目导览与提示词」 | 用户要求把导航 README 放入提示词文档 |
