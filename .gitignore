@@ -21,3 +21,7 @@ tools/DockerDesktopInstaller.exe
 
 # 工作台产物：截图/生成脚本/规格已迁至仓库外 ../codePath-workbuddy，仓库只留会话记忆
 .workbuddy/
+
+# 临时产物与 IDE 个人配置（本地保留，不入库）
+tmp-problems.json
+.openidea/
