@@ -42,6 +42,8 @@ MVP 默认决策见 `docs/mvp-defaults.yaml`。
 - [资料来源与内容约束](#十资料来源与内容约束)
 - [变更记录](#十一变更记录)
 
+**项目导览（技术栈 / 模块分工 / 启动 / 测试 / 文档地图）：** [`docs/README.md`](docs/README.md) —— 新读者从这里进；本文件是产品与规格全量。
+
 **实现进度上下文（接续开发）：** [`docs/CONTEXT.md`](docs/CONTEXT.md)
 
 **提示词文档索引：** [`docs/prompts/提示词文档.md`](docs/prompts/提示词文档.md)（四份可复用 Agent 提示词 + Cursor 规则入口）
