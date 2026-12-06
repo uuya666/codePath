@@ -231,7 +231,7 @@
 /**
  * /path「学习路线总览」。
  *
- * 三条不能破的约束（详见 .workbuddy/design/roadmap-ux-spec.md）：
+ * 三条不能破的约束（详见 README「工作产物归档」中的 roadmap-ux-spec.md）：
  * ① 页内滚动与 hash 全部绕开 router —— 全局 scrollBehavior 是 { top: 0 }，
  *    走 router 会被强行顶回页首，与「条件性归位」冲突；
  * ② 左栏 is-active 绑「正在查看的路线」（currentId），不是「已选」（me.learningPathId）；
