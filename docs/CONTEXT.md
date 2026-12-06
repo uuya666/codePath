@@ -1,6 +1,6 @@
 # CodePath 开发上下文
 
-> 供后续对话 / Agent 接续使用。产品边界以根目录 `README.md` 为准；本文件只记录**实现进度与运行事实**，不新增产品需求。
+> 供后续对话 / Agent 接续使用。产品边界以 [`docs/README.md`](./README.md) 为准；本文件只记录**实现进度与运行事实**，不新增产品需求。
 >
 > 更新日期：2026-12-05（提交记录删除 + 批量删除）
 
@@ -72,7 +72,7 @@
 - V60–V80：Spring/SQL·JPA/Redis、部署运维四门、测试质量三门、接口与前端四门展开为完整课；V79 清空章节
 - 现状：短课扩容已收口（Vue/TS/AI/面试 → V89–V99）；V100 清理无课时空章节；微信 / 比赛已移除且明确不做；LiveKit 已收口为可启用能力（默认关）
 - LiveKit 语音面试收口：`scripts/dev-livekit.ps1`、ops-stack 专节、`LiveKitTokenServiceTest`、面试页 RTC 通道提示；未启用回退本机信令
-- 项目规范：`docs/prompts/project-spec-prompt.md` 摘要写入 README「项目定义与开发规范」；`docs/prompts/提示词文档.md` 作为提示词索引入口（原名 README.md），`docs/README.md` 作项目导览；与「业务场景项目方案规范」（集训营 11 章）分工写清。`.cursor/` 属个人编辑器配置，已移出版本库（2026-12-06）
+- 项目规范：`docs/prompts/project-spec-prompt.md` 摘要写入 `docs/README.md`「项目定义与开发规范」；`docs/prompts/提示词文档.md` 作为提示词索引入口（原名 README.md）；仓库首页 `README.md` 为项目导览（2026-12-07 与主文档互换位置）；与「业务场景项目方案规范」（集训营 11 章）分工写清。`.cursor/` 属个人编辑器配置，已移出版本库（2026-12-06）
 - 官方营完整化（按规范逐个）：**五营均已完成**——ERP 进销存；WMS 仓配；AI 客服；外卖完整系统；CRM（线索去重/分配/跟进/推进·丢单/漏斗）
 - 明确不做微信 / 比赛：运行事实「已移除、勿恢复」（代码与入口此前已删）
 - 合并 `origin/backed`（01ab058）到 `feat/frontend`：9 处冲突。课时页采用上游新版（笔记/问答拆成两个独立浮窗，`two-triangles` 图标，已含本分支的语言白名单与 `fromCamp`）；首页、练习页、图标库、README 与本文取上游；简历页以「AI 工坊浮窗」为准，重新包住上游新增的体检/导入导出/A4 预览内容。**迁移撞号**：上游删掉 V36/V37（恢复比赛 / 再次删比赛），并把集训营脚本编号为 V81~V86，本分支此前重命名出的 V83__restore_contest / V84__drop_contest_again 必须一并删除，否则 V83/V84 重复。
@@ -126,4 +126,4 @@
 
 README 标 **后续** 且未进本表的项（勿当 CONTEXT 待办）：对象存储大包版本化、简历多模板/证件照、语义检索增强、多面试官角色等。
 
-**接续：官方五营完整化已收口；`README.md` → 本文件 → `docs/ops-stack.md`。**
+**接续：官方五营完整化已收口；`../README.md`（导览）→ `README.md`（主文档）→ 本文件 → `ops-stack.md`。**
