@@ -8,9 +8,11 @@ import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
 /**
- * 启动完成后在控制台打印访问入口：前端界面、接口地址、接口文档、健康检查，
+ * 启动完成后在控制台打印访问入口：接口地址、接口文档、健康检查、前端界面、运营后台，
  * 以及当前生效的 AI 模型（是真实 Provider 还是模板降级）。
- * 前端地址取 {@code codepath.web.frontend-url}，可用环境变量 CODEPATH_FRONTEND_URL 覆盖。
+ * 前端地址取 {@code codepath.web.frontend-url}，可用环境变量 CODEPATH_FRONTEND_URL 覆盖；
+ * 运营后台取 {@code codepath.web.admin-url}，可用 CODEPATH_ADMIN_URL 覆盖。
+ * 这两行只是给人看的提示，不代表后台可免鉴权访问（后台接口仍限 ADMIN / CONTENT_OPS）。
  */
 @Component
 @RequiredArgsConstructor
@@ -32,6 +34,7 @@ public class StartupInfoPrinter implements ApplicationListener<ApplicationReadyE
         String docPath = environment.getProperty("springdoc.swagger-ui.path", "/swagger-ui.html");
         String actuatorPath = environment.getProperty("management.endpoints.web.base-path", "/actuator");
         String frontendUrl = properties.getWeb().getFrontendUrl();
+        String adminUrl = properties.getWeb().getAdminUrl();
 
         StringBuilder sb = new StringBuilder();
         sb.append(System.lineSeparator()).append(RULE).append(System.lineSeparator());
@@ -42,6 +45,10 @@ public class StartupInfoPrinter implements ApplicationListener<ApplicationReadyE
         if (frontendUrl != null && !frontendUrl.isBlank()) {
             sb.append("  前端界面  ").append(frontendUrl)
                     .append("   （未启动请执行 .\\scripts\\dev-web.ps1）").append(System.lineSeparator());
+        }
+        if (adminUrl != null && !adminUrl.isBlank()) {
+            sb.append("  运营后台  ").append(adminUrl)
+                    .append("   （未启动请执行 .\\scripts\\dev-admin.ps1）").append(System.lineSeparator());
         }
         AiProviderStatusService.StatusView ai = aiProviderStatus.status();
         sb.append("  AI 模型   ").append(ai.getModel()).append(" @ ").append(ai.getBaseUrl());

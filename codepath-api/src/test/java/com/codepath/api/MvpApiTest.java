@@ -362,6 +362,71 @@ class MvpApiTest {
     }
 
     @Test
+    void adminCanListFeedbackAndNormalUserCannot() throws Exception {
+        String userToken = login("demo", "demo123");
+        mockMvc.perform(post("/api/v1/feedback")
+                        .header("Authorization", "Bearer " + userToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"category\":\"BUG\",\"title\":\"冒烟反馈：后台列表\",\"body\":\"管理员应该能在后台看到这一条\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0));
+
+        String adminToken = login("admin", "admin123");
+        mockMvc.perform(get("/api/v1/admin/feedback").header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items", hasSize(greaterThanOrEqualTo(1))))
+                .andExpect(jsonPath("$.data.items[0].title").isNotEmpty())
+                .andExpect(jsonPath("$.data.counts.all").value(greaterThanOrEqualTo(1)));
+
+        // 状态筛选只回 OPEN
+        mockMvc.perform(get("/api/v1/admin/feedback")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .param("status", "OPEN"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[*].status",
+                        org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.is("OPEN"))));
+
+        // 关键词命中标题
+        mockMvc.perform(get("/api/v1/admin/feedback")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .param("q", "冒烟反馈"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items", hasSize(greaterThanOrEqualTo(1))));
+
+        // 非法状态给 40000，不静默当成「不筛」
+        mockMvc.perform(get("/api/v1/admin/feedback")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .param("status", "WHATEVER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(40000));
+
+        // 普通用户拿不到后台列表
+        mockMvc.perform(get("/api/v1/admin/feedback").header("Authorization", "Bearer " + userToken))
+                .andExpect(status().isForbidden());
+    }
+
+    /**
+     * 8080 根路径的引导页除了前端地址，也要给出运营后台入口（与启动日志同一份配置）；
+     * 后台仍受 /api/v1/admin/** 的 ADMIN 限制，这里只断言「有提示」，不是「能访问」。
+     */
+    @Test
+    void rootGuidePageMentionsAdminConsole() throws Exception {
+        MvcResult page = mockMvc.perform(get("/").accept(MediaType.TEXT_HTML))
+                .andExpect(status().isOk())
+                .andReturn();
+        // 未显式声明 charset 时 MockHttpServletResponse 默认按 ISO-8859-1 取，中文会乱码，必须指定 UTF-8
+        String html = page.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        org.junit.jupiter.api.Assertions.assertTrue(html.contains("http://localhost:5174"),
+                "引导页缺少运营后台地址");
+        org.junit.jupiter.api.Assertions.assertTrue(html.contains("运营后台"),
+                "引导页缺少运营后台说明");
+
+        mockMvc.perform(get("/").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.admin").value("http://localhost:5174"));
+    }
+
+    @Test
     void lessonBlocksReplaceAndPublishedProblems() throws Exception {
         String adminToken = login("admin", "admin123");
 

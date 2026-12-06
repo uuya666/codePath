@@ -3177,9 +3177,9 @@ body：`{"visible": true}`。
 
 ### `GET /api/v1/admin/feedback`
 
-**全部用户反馈列表**
+**全部用户反馈列表（带状态筛选与统计）**
 
-`limit` 默认 100。
+`limit` 默认 100，上限 200；`status` / `category` / `q` 均可选，非法枚举值返回 `40000`（不静默当成不筛选）。`q` 同时匹配标题、正文与提交人用户名（忽略大小写）。
 
 - 鉴权：需登录（ADMIN / CONTENT_OPS）
 
@@ -3187,7 +3187,18 @@ body：`{"visible": true}`。
 
 | 参数 | 类型 | 必填 | 约束 | 说明 |
 | --- | --- | --- | --- | --- |
-| `limit` | integer(int32) | 否 | 默认 `100` | — |
+| `limit` | integer(int32) | 否 | 默认 `100`，上限 `200` | 返回条数 |
+| `status` | string | 否 | `OPEN` / `DONE` / `IGNORED` | 按处理状态筛选 |
+| `category` | string | 否 | `BUG` / `FEATURE` / `CONTENT` / `ACCOUNT` / `OTHER` | 按分类筛选 |
+| `q` | string | 否 | — | 关键词，匹配标题 / 正文 / 用户名 |
+
+**响应** `data`：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `items` | array | 反馈数组（`id` / `userId` / `username` / `displayName` / `category` / `title` / `bodyMd` / `contact` / `status` / `createdAt`），按 `id` 倒序 |
+| `counts.all` | integer | 反馈总数（始终是全库口径，不随筛选变化） |
+| `counts.open` / `counts.done` / `counts.ignored` | integer | 各状态条数 |
 
 **响应**
 

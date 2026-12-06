@@ -263,8 +263,13 @@ public class AdminController {
     }
 
     @GetMapping("/feedback")
-    public ApiResponse<?> feedbackList(@RequestParam(defaultValue = "100") int limit) {
-        return ApiResponse.ok(feedbackService.listAll(limit));
+    public ApiResponse<?> feedbackList(@RequestParam(defaultValue = "100") int limit,
+                                       @RequestParam(required = false) String status,
+                                       @RequestParam(required = false) String category,
+                                       @RequestParam(required = false) String q) {
+        return ApiResponse.ok(Map.of(
+                "items", feedbackService.listAll(limit, status, category, q),
+                "counts", feedbackService.counts()));
     }
 
     @PostMapping("/feedback/{id}/status")

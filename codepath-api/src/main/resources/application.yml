@@ -53,6 +53,8 @@ codepath:
   web:
     # 启动日志与 8080 根路径引导页展示的前端地址；换端口或部署到其他域名时用环境变量覆盖
     frontend-url: ${CODEPATH_FRONTEND_URL:http://localhost:5173}
+    # 运营后台（apps/admin）地址，同样只用于启动日志与引导页提示，不参与鉴权
+    admin-url: ${CODEPATH_ADMIN_URL:http://localhost:5174}
   jwt:
     secret: codepath-dev-secret-change-me-32bytes!!
     expire-seconds: 604800

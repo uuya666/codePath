@@ -22,6 +22,8 @@ public class CodepathProperties {
     public static class Web {
         /** 启动日志与 8080 根路径引导页展示的前端地址，可用 CODEPATH_FRONTEND_URL 覆盖 */
         private String frontendUrl = "http://localhost:5173";
+        /** 运营后台（apps/admin）地址，只用于启动日志与引导页提示，可用 CODEPATH_ADMIN_URL 覆盖 */
+        private String adminUrl = "http://localhost:5174";
     }
 
     @Data

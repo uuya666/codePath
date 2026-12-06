@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { isLoggedIn } from './api'
+import { isAdmin, isLoggedIn, logout } from './api'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -30,8 +30,14 @@ const router = createRouter({
 })
 
 router.beforeEach((to) => {
+  /* 三道门：没 token → 登录页；有 token 但角色不是 ADMIN / CONTENT_OPS（比如把主站普通账号的
+     token 塞进来）→ 清掉会话回登录页；已登录再访问登录页 → 回看板 */
   if (to.path !== '/login' && !isLoggedIn()) return '/login'
-  if (to.path === '/login' && isLoggedIn()) return '/dashboard'
+  if (to.path !== '/login' && !isAdmin()) {
+    logout()
+    return '/login'
+  }
+  if (to.path === '/login' && isLoggedIn() && isAdmin()) return '/dashboard'
 })
 
 export default router

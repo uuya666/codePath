@@ -74,6 +74,17 @@ for (const t of targets) {
   await send('Emulation.setEmulatedMedia', {
     features: [{ name: 'prefers-color-scheme', value: t.theme || 'light' }],
   })
+  /* 任意 localStorage 键值：后台（apps/admin）用的是 cp_admin_token / cp_admin_role，和主站不同前缀 */
+  if (t.storage) {
+    const origin = new URL(t.url).origin
+    await send('Page.navigate', { url: `${origin}/` })
+    await sleep(1500)
+    const pairs = Object.entries(t.storage)
+      .map(([k, v]) => `localStorage.setItem(${JSON.stringify(k)}, ${JSON.stringify(v)});`)
+      .join('')
+    await ev(`${pairs} 1`)
+    await sleep(200)
+  }
   /* 需要登录态的页面：先在同源下写 localStorage，再进目标地址，store 初始化时就能读到 */
   if (t.login) {
     const origin = new URL(t.url).origin

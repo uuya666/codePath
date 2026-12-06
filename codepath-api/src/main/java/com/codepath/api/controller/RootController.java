@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.Map;
 
 /**
- * 浏览器直接打开 :8080 时不再 403，引导去前端。
+ * 浏览器直接打开 :8080 时不再 403，引导去前端（以及仅管理员可用的运营后台）。
  */
 @RestController
 @RequiredArgsConstructor
@@ -20,6 +20,8 @@ public class RootController {
     @GetMapping(value = "/", produces = MediaType.TEXT_HTML_VALUE)
     public String indexHtml() {
         String frontendUrl = properties.getWeb().getFrontendUrl();
+        // 与启动日志同一份配置：codepath.web.admin-url / CODEPATH_ADMIN_URL
+        String adminUrl = properties.getWeb().getAdminUrl();
         return """
                 <!doctype html>
                 <html lang="zh-CN">
@@ -34,6 +36,7 @@ public class RootController {
                     p{color:#86909c;line-height:1.6}
                     a.btn{display:inline-block;margin-top:1rem;padding:.55rem 1rem;background:#1677ff;color:#fff;
                       border-radius:8px;text-decoration:none;font-weight:600}
+                    a.btn.alt{background:#f2f3f5;color:#1d2129;margin-left:.5rem}
                     code{background:#f2f3f5;padding:.1rem .35rem;border-radius:4px}
                   </style>
                 </head>
@@ -41,20 +44,24 @@ public class RootController {
                   <div class="box">
                     <h1>这里是 CodePath API（8080）</h1>
                     <p>界面请打开前端开发服务器 <code>__FRONTEND__</code>，不要直接浏览本端口。</p>
+                    <p>运营后台（仅管理员，需 ADMIN 账号）：<a href="__ADMIN__">__ADMIN__</a></p>
                     <p>健康检查：<a href="/actuator/health">/actuator/health</a></p>
                     <a class="btn" href="__FRONTEND__">打开前端</a>
+                    <a class="btn alt" href="__ADMIN__">打开运营后台</a>
                   </div>
                 </body>
                 </html>
-                """.replace("__FRONTEND__", frontendUrl);
+                """.replace("__FRONTEND__", frontendUrl)
+                .replace("__ADMIN__", adminUrl);
     }
 
     @GetMapping(value = "/", produces = MediaType.APPLICATION_JSON_VALUE)
     public Map<String, Object> indexJson() {
-        return Map.of(
-                "service", "codepath-api",
-                "hint", "Open UI at " + properties.getWeb().getFrontendUrl(),
-                "health", "/actuator/health"
-        );
+        Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("service", "codepath-api");
+        body.put("hint", "Open UI at " + properties.getWeb().getFrontendUrl());
+        body.put("admin", properties.getWeb().getAdminUrl());
+        body.put("health", "/actuator/health");
+        return body;
     }
 }
