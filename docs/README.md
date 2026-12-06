@@ -78,6 +78,7 @@ CodePath · 码路 —— 面向求职的编程训练平台：课程 → 练习 
 | --- | --- | --- |
 | `CODEPATH_FRONTEND_URL` | `http://localhost:5173` | 邮件 / 回调里的用户端地址 |
 | `CODEPATH_ADMIN_URL` | `http://localhost:5174` | 引导页与启动 banner 展示的后台地址 |
+| `CODEPATH_JWT_SECRET` | 仓库默认开发密钥 | 登录态签名密钥（≥32 字节）。本地写进仓库根 `.env`，轮换后所有旧 token 立即失效，见 [ops-stack.md「JWT 密钥与轮换」](./ops-stack.md#jwt-密钥与轮换) |
 | `CODEPATH_JUDGE_QUEUE_MODE` | `in-memory` | 改 `rocketmq` 切换分布式队列派发 |
 | `CODEPATH_SANDBOX_IMAGE` | `codepath/sandbox:0.1` | 判题容器镜像 |
 | `CODEPATH_OPENAI_BASE_URL` / `_MODEL` | OpenAI / `gpt-4o-mini` | 不配 key 时 AI 功能降级而非报错 |

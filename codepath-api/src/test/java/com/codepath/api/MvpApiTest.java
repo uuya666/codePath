@@ -116,7 +116,7 @@ class MvpApiTest {
         MvcResult submit = mockMvc.perform(post("/api/v1/submissions")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"problemId\":1,\"language\":\"java\",\"code\":\"// progress smoke\"}"))
+                        .content("{\"problemId\":1,\"language\":\"java\",\"code\":\"public class Main { public static void main(String[] args) { } }\"}"))
                 .andExpect(status().isOk())
                 .andReturn();
         long submissionId = extractLong(submit.getResponse().getContentAsString(), "submissionId");
@@ -174,7 +174,7 @@ class MvpApiTest {
         MvcResult submit = mockMvc.perform(post("/api/v1/submissions")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"problemId\":1,\"language\":\"java\",\"code\":\"// wrong answer intentionally\"}"))
+                        .content("{\"problemId\":1,\"language\":\"java\",\"code\":\"public class Main { public static void main(String[] args) { } }\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.submissionId").isNumber())
                 .andReturn();

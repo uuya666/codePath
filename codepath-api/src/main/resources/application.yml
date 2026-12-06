@@ -56,7 +56,9 @@ codepath:
     # 运营后台（apps/admin）地址，同样只用于启动日志与引导页提示，不参与鉴权
     admin-url: ${CODEPATH_ADMIN_URL:http://localhost:5174}
   jwt:
-    secret: codepath-dev-secret-change-me-32bytes!!
+    # 必须 ≥32 字节（HS256 下限）。默认串只用于本机开发且已知泄露：
+    # 本地在仓库根 .env 写 CODEPATH_JWT_SECRET=…（已 gitignore），生产必须由环境变量注入。
+    secret: ${CODEPATH_JWT_SECRET:codepath-dev-secret-change-me-32bytes!!}
     expire-seconds: 604800
   anonymous:
     rate-limit-enabled: true

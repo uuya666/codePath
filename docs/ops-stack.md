@@ -79,3 +79,29 @@ $env:CODEPATH_LIVEKIT_API_SECRET = 'codepath_livekit_dev_secret_32b!!'  # ≥32 
 ## 对象存储
 
 默认本地目录；MinIO：`.\scripts\dev-minio.ps1` 后设 `CODEPATH_STORAGE_ENABLED=true`、`CODEPATH_STORAGE_TYPE=minio`。
+
+## JWT 密钥与轮换
+
+登录态签名走 HS256，密钥来自 `codepath.jwt.secret`，实际取值链是：**环境变量 `CODEPATH_JWT_SECRET` > 仓库根 `.env`（已 gitignore）> 仓库里的默认开发密钥**。
+
+默认串 `codepath-dev-secret-change-me-32bytes!!` 是公开的：凡拿到本仓库的人都能自己签发 ADMIN token，所以它只能在纯本地开发用。命中默认串时 `JwtService` 启动会打一条 WARN，生产环境看到这条日志说明密钥没注入。
+
+轮换步骤（不需要改代码）：
+
+```powershell
+# 1) 生成 ≥32 字节随机串（base64 / url-safe 都行）
+python -c "import secrets;print(secrets.token_urlsafe(36))"
+
+# 2) 写入仓库根 .env（已 gitignore，IDE 与 scripts/dev-api.ps1 都会读到）
+#    CODEPATH_JWT_SECRET=<上一步的输出>
+
+# 3) 重启 API
+.\scripts\dev-api.ps1
+```
+
+生效范围与代价：
+
+- 轮换后**所有旧 token 立即失效**（签名校验不过），用户与后台需要重新登录；JWT 本身无状态，服务端不存吊销表，所以这是唯一手段。
+- 密钥短于 32 字节时启动直接失败，报错会指明用 `CODEPATH_JWT_SECRET` 覆盖（JJWT 的 HS256 下限）。
+- 生产通过容器/密钥管理注入环境变量，**不要把生产密钥写进 `.env` 或仓库**；`.env` 只服务本地开发。
+- 怀疑泄露就轮换：一次性把所有已签发 token 作废，比逐个清理更彻底。2026-12-06 因 `.admintoken` 曾随提交进入公开仓库，做过一次轮换。
