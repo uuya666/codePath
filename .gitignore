@@ -25,3 +25,6 @@ tools/DockerDesktopInstaller.exe
 # 临时产物与 IDE 个人配置（本地保留，不入库）
 tmp-problems.json
 .openidea/
+
+# Cursor 编辑器个人规则（本地保留，不入库）
+.cursor/

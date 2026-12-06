@@ -271,7 +271,9 @@ LiveKit 语音面试为**已落地可选组件**（默认关闭，见 `docs/ops-
 
 ### 项目定义与开发规范
 
-为**仓库级立项 / 补规范 / 接手无文档项目**时使用：产出可判定的工程定义文档，而不是提案 PPT。与上节「业务场景项目方案规范」分工不同——上节定「集训营业务方案 11 章」；本节定「代码库怎么立规矩」。完整 Agent 提示词见 [`docs/prompts/project-spec-prompt.md`](docs/prompts/project-spec-prompt.md)（可整段作 system prompt）；Cursor 规则见 [`.cursor/rules/project-spec.mdc`](.cursor/rules/project-spec.mdc)。
+为**仓库级立项 / 补规范 / 接手无文档项目**时使用：产出可判定的工程定义文档，而不是提案 PPT。与上节「业务场景项目方案规范」分工不同——上节定「集训营业务方案 11 章」；本节定「代码库怎么立规矩」。完整 Agent 提示词见 [`docs/prompts/project-spec-prompt.md`](docs/prompts/project-spec-prompt.md)（可整段作 system prompt）。
+
+> 用 Cursor 的同事可在本地自建 `.cursor/rules/project-spec.mdc` 引用这份提示词触发条件；该目录属个人编辑器配置，不入库。
 
 **铁律：**
 
@@ -1174,3 +1176,4 @@ codepath/
 | 2026-12-06 | 开发期产物迁出仓库：`.workbuddy/`（478 个文件 / 92 MB，含各版本截图、`pgshots`/`preview`、`data_*.py` 课程数据模块、`dg/` 图示生成器、`pgshot.mjs` 校对工具、`design/` 规格）整体移动到仓库外同级目录 `../codePath-workbuddy/`，`git rm -r --cached .workbuddy` 取消跟踪并加入 `.gitignore`，仓库内只保留 `memory/`（会话记忆）；归档目录自带 README 说明工具/数据源/中间产物三档；`dg/build.py` 的 `ROOT` 改为默认回退 `../codePath` 并支持 `CODEPATH_ROOT` 覆盖；README 与 `docs/CONTEXT.md` 内 10 处路径引用同步改为 `../codePath-workbuddy/`，`RoadmapView.vue` 注释改指 README「工作产物归档」；`.admintoken`（真实 admin JWT）随之移出，但历史提交 `4870d91` 仍在，`uuya666/codePath` 若保持公开需轮换 JWT secret 或改 admin 密码 | 版本库被截图撑到 92 MB 且 478 个开发产物文件被跟踪，`.admintoken` 属敏感文件；归档保留「能不能重做」的底稿 |
 | 2026-12-06 | 轮换 JWT 签名密钥：`codepath.jwt.secret` 改为 `${CODEPATH_JWT_SECRET:codepath-dev-secret-change-me-32bytes!!}`，新密钥只写进仓库根 `.env`（已 gitignore），`JwtService` 补「≥32 字节」显式校验与「命中默认开发密钥」启动 WARN；`docs/ops-stack.md` 新增「JWT 密钥与轮换」（生成 → 写 `.env` → 重启 → 旧 token 立即失效、无吊销表），`docs/README.md` 环境变量表补 `CODEPATH_JWT_SECRET`。验证：旧 `.admintoken` 调 `/admin/feedback`、`/admin/audit` 均 403，用 `admin/admin123` 重新登录拿到的新 token 调 `/admin/feedback` 200；启动日志无默认密钥 WARN，证明 `.env` 已生效 | `.admintoken`（真实 admin JWT）曾随提交进入公开仓库 `4870d91`，取消跟踪不能止损，只能轮换 |
 | 2026-12-06 | 修 `MvpApiTest` 两个判题用例在无 Docker 环境下必失败：原提交 `// progress smoke`（注释-only 源码），local 执行器 `javac Main.java` 产出空 class 后 `java -cp . Main` 报「找不到或无法加载主类 Main」判 RE，而断言期望 WA；改为可编译的空 `public class Main`（正常跑完、无输出 → 真 WA）后 `judgeSubmitAndTrainingDashboard`、`problemProgressReflectsAttempts` 恢复通过 | 轮换密钥时跑全量 `mvn test` 暴露：53 个用例中这 2 个失败，与本机未装 Docker、沙箱回落 local 有关 |
+| 2026-12-06 | `.cursor/rules/project-spec.mdc` 移出版本库（目录已 gitignore，本地保留），GitHub 目录页不再出现 `.cursor`；README 与提示词文档改为「本地自建」口径，CONTEXT 同步 | 用户要求移除仓库里的 `.cursor` 目录 |
