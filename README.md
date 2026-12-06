@@ -44,6 +44,8 @@ MVP 默认决策见 `docs/mvp-defaults.yaml`。
 
 **实现进度上下文（接续开发）：** [`docs/CONTEXT.md`](docs/CONTEXT.md)
 
+**提示词文档索引：** [`docs/prompts/提示词文档.md`](docs/prompts/提示词文档.md)（四份可复用 Agent 提示词 + Cursor 规则入口）
+
 **工作产物归档（不进仓库）：** 截图、课程数据生成脚本、图示生成器、roadmap 的 UX/视觉规格、视觉校对工具等开发期产物已移出仓库，位于与本仓库同级的 `../codePath-workbuddy/`（约 92 MB，自带 README 说明分档）。仓库内 `.workbuddy/` 只保留会话记忆 `memory/`，并已加入 `.gitignore`。归档目录是「能不能重做」的底稿：删掉它就得重写图示生成器与各门课的种子数据脚本。
 
 ---
