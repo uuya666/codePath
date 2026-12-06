@@ -9,7 +9,7 @@
     <p v-if="error" class="err">{{ error }}</p>
     <p v-if="loading" class="muted">加载中…</p>
     <p v-if="report" class="muted">
-      上次：{{ report.checkedAt }} · 共 {{ report.total }} · 通过 {{ report.ok }} · 失败 {{ report.fail }}
+      上次：{{ fmtTime(report.checkedAt) }} · 共 {{ report.total }} · 通过 {{ report.ok }} · 失败 {{ report.fail }}
     </p>
     <table v-if="!loading" class="table">
       <thead>
@@ -24,7 +24,7 @@
           <td>{{ (r.ok === true || r.ok === 1) ? 'Y' : 'N' }}</td>
           <td class="url">{{ r.url }}</td>
           <td>{{ r.message }}</td>
-          <td>{{ r.checked_at || r.checkedAt }}</td>
+          <td class="nowrap">{{ fmtTime(r.checked_at || r.checkedAt) }}</td>
         </tr>
         <tr v-if="!rows.length">
           <td colspan="8" class="muted">暂无巡检记录，可点「立即巡检」</td>
@@ -37,6 +37,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { http } from '../api'
+import { fmtTime } from '../utils/time'
 
 const rows = ref<any[]>([])
 const report = ref<any>(null)

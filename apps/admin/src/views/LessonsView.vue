@@ -71,11 +71,11 @@
 
     <div v-if="editId" class="panel">
       <h3 style="margin-top:0">编辑章节 #{{ editId }}</h3>
-      <div class="toolbar" style="flex-direction:column;align-items:stretch;max-width:720px">
-        <input class="input" v-model="editForm.title" placeholder="标题" />
-        <input class="input" v-model="editForm.sourceUrl" placeholder="来源 URL" />
-        <input class="input" v-model="editForm.licenseInfo" placeholder="授权信息" />
-        <input class="input" v-model="editForm.contentVersion" placeholder="内容版本" />
+      <div class="form-col wide">
+        <label class="field"><span>标题</span><input class="input" v-model="editForm.title" placeholder="章节标题" /></label>
+        <label class="field"><span>来源 URL</span><input class="input" v-model="editForm.sourceUrl" placeholder="https://…" /></label>
+        <label class="field"><span>授权信息</span><input class="input" v-model="editForm.licenseInfo" placeholder="如 CC BY-NC 4.0 / 自撰" /></label>
+        <label class="field"><span>内容版本</span><input class="input" v-model="editForm.contentVersion" placeholder="如 0.1.0" /></label>
 
         <div class="toolbar" style="justify-content:space-between;margin-top:0.5rem">
           <strong>内容块</strong>
@@ -119,13 +119,13 @@
 
     <div class="panel">
       <h3 style="margin-top:0">新建草稿章节</h3>
-      <div class="toolbar" style="flex-direction:column;align-items:stretch;max-width:560px">
-        <input class="input" v-model.number="draft.courseId" type="number" placeholder="课程 ID（如 1）" />
-        <input class="input" v-model="draft.slug" placeholder="slug" />
-        <input class="input" v-model="draft.title" placeholder="标题" />
-        <input class="input" v-model="draft.sourceUrl" placeholder="来源 URL" />
-        <input class="input" v-model="draft.licenseInfo" placeholder="授权信息" />
-        <textarea class="textarea" v-model="draft.bodyMd" placeholder="正文段落" rows="4" />
+      <div class="form-col">
+        <label class="field"><span>课程 ID</span><input class="input" v-model.number="draft.courseId" type="number" placeholder="如 1" /></label>
+        <label class="field"><span>slug</span><input class="input" v-model="draft.slug" placeholder="英文短横线，如 maven-basics" /></label>
+        <label class="field"><span>标题</span><input class="input" v-model="draft.title" placeholder="章节标题" /></label>
+        <label class="field"><span>来源 URL</span><input class="input" v-model="draft.sourceUrl" placeholder="https://…" /></label>
+        <label class="field"><span>授权信息</span><input class="input" v-model="draft.licenseInfo" placeholder="如 CC BY-NC 4.0 / 自撰" /></label>
+        <label class="field"><span>正文段落</span><textarea class="textarea" v-model="draft.bodyMd" placeholder="首段正文（Markdown）" rows="4" /></label>
         <button class="btn" :disabled="creating" @click="create">创建草稿</button>
       </div>
     </div>

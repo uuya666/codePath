@@ -68,6 +68,7 @@ public class SandboxExecutorConfig {
             status.setActive("mock");
             status.setDegraded(false);
             status.setReason("显式使用 mock");
+            status.setSummary("配置为 mock：不执行真实代码，仅回放固定结果");
             SandboxRuntimeStatusHolder.set(status);
             log.info("judge sandbox: mock (configured)");
             return wrap(mock, status);
@@ -79,10 +80,12 @@ public class SandboxExecutorConfig {
             if (runtimes.isEmpty()) {
                 status.setDegraded(true);
                 status.setReason("显式 local，但本机未发现 python/node/java 运行时；题库判题将返回 SYSTEM_ERROR");
+                status.setSummary("本机没有可用的 python / node / java 运行时");
                 log.warn("judge sandbox: local configured but no runtime found");
             } else {
                 status.setDegraded(false);
                 status.setReason("显式使用本机运行时：" + String.join("/", runtimes) + "（无隔离，仅限本机开发）");
+                status.setSummary("使用本机运行时 " + String.join(" / ", runtimes) + "（无隔离）");
                 log.info("judge sandbox: local runtimes={}", runtimes);
             }
             SandboxRuntimeStatusHolder.set(status);
@@ -93,6 +96,7 @@ public class SandboxExecutorConfig {
             status.setActive("docker");
             status.setDegraded(!probe.available());
             status.setReason(probe.reason());
+            status.setSummary(probe.summary());
             status.setDockerAvailable(probe.available());
             SandboxRuntimeStatusHolder.set(status);
             if (!probe.available()) {
@@ -110,6 +114,7 @@ public class SandboxExecutorConfig {
             status.setActive("docker");
             status.setDegraded(false);
             status.setReason("auto：Docker 可用");
+            status.setSummary("检测到 Docker，使用容器沙箱");
             SandboxRuntimeStatusHolder.set(status);
             log.info("judge sandbox: auto → docker ({})", image);
             return wrap(docker, status);
@@ -120,6 +125,8 @@ public class SandboxExecutorConfig {
             status.setDegraded(true);
             status.setReason("auto：未发现 Docker（" + probe.reason()
                     + "），改用本机运行时（" + String.join("/", runtimes) + "）");
+            status.setSummary(probe.summary() + "，已回落到本机运行时 "
+                    + String.join(" / ", runtimes));
             SandboxRuntimeStatusHolder.set(status);
             log.warn("judge sandbox: auto → local ({})", runtimes);
             return wrap(local, status);
@@ -127,6 +134,7 @@ public class SandboxExecutorConfig {
         status.setActive("mock");
         status.setDegraded(true);
         status.setReason("auto 降级 mock：未发现 Docker 与本机运行时（python/node/java）；" + probe.reason());
+        status.setSummary(probe.summary() + "，且本机没有 python / node / java 运行时");
         SandboxRuntimeStatusHolder.set(status);
         log.warn("judge sandbox: auto → mock ({})", probe.reason());
         return wrap(mock, status);
@@ -170,6 +178,7 @@ public class SandboxExecutorConfig {
             m.put("degraded", s.isDegraded());
             m.put("dockerAvailable", s.isDockerAvailable());
             m.put("image", s.getImage());
+            m.put("summary", s.getSummary());
             m.put("reason", s.getReason());
             return m;
         }
@@ -182,6 +191,7 @@ public class SandboxExecutorConfig {
         private boolean dockerAvailable;
         private String image = "";
         private String reason = "";
+        private String summary = "";
 
         public String getConfigured() {
             return configured;
@@ -229,6 +239,14 @@ public class SandboxExecutorConfig {
 
         public void setReason(String reason) {
             this.reason = reason;
+        }
+
+        public String getSummary() {
+            return summary;
+        }
+
+        public void setSummary(String summary) {
+            this.summary = summary;
         }
     }
 }

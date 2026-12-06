@@ -23,7 +23,7 @@
         </thead>
         <tbody>
           <tr v-for="(r, i) in rows" :key="r.traceId + '-' + i">
-            <td class="muted">{{ r.createdAt }}</td>
+            <td class="muted nowrap">{{ fmtTime(r.createdAt) }}</td>
             <td>{{ r.scene }}</td>
             <td>{{ r.provider }}{{ r.degraded ? ' · 降级' : '' }}</td>
             <td class="muted" style="font-size:0.75rem;max-width:120px;overflow:hidden;text-overflow:ellipsis">{{ r.traceId }}</td>
@@ -52,6 +52,7 @@ import { onMounted, ref } from 'vue'
 import { createApiClient } from '@codepath/api'
 import { StatusTag } from '@codepath/ui'
 import { http } from '../api'
+import { fmtTime } from '../utils/time'
 
 const TOKEN_KEY = 'cp_admin_token'
 const api = createApiClient({

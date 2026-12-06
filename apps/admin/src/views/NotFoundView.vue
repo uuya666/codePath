@@ -9,5 +9,5 @@
 <style scoped>
 .wrap { padding: 32px 24px; }
 h1 { margin: 0 0 8px; font-size: 20px; }
-p { margin: 0 0 14px; color: #666; }
+p { margin: 0 0 14px; color: var(--muted); }
 </style>

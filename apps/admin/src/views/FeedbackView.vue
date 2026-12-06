@@ -76,7 +76,7 @@
             <td>
               <span class="tag" :class="statusClass(f.status)">{{ statusLabel(f.status) }}</span>
             </td>
-            <td class="muted small nowrap">{{ time(f.createdAt) }}</td>
+            <td class="muted small nowrap">{{ fmtTime(f.createdAt) }}</td>
             <td class="acts">
               <button
                 type="button"
@@ -116,6 +116,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { http } from '../api'
+import { fmtTime } from '../utils/time'
 
 type Row = {
   id: number
@@ -251,10 +252,6 @@ function statusClass(s: string) {
 function who(f: Row) {
   return f.displayName || f.username || (f.userId ? `用户 ${f.userId}` : '匿名')
 }
-/* 库里存的是 LocalDateTime.toString()，带微秒（22:58:03.735455）；列表里只到分钟就够了 */
-function time(s: string) {
-  return (s || '').replace('T', ' ').replace(/\.\d+/, '').slice(0, 16)
-}
 function isEmail(s: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)
 }
@@ -375,35 +372,44 @@ onMounted(() => {
   padding: 0.25rem 0.5rem;
   font-size: 0.8rem;
 }
+/* 标签自己带语义底色，边框统一去掉灰线；待处理跟暖色软底配套用暖调描边 */
 .tag.cat-BUG {
+  border-color: transparent;
   background: color-mix(in srgb, var(--danger) 14%, var(--panel));
   color: var(--danger);
 }
 .tag.cat-FEATURE {
+  border-color: transparent;
   background: color-mix(in srgb, var(--brand) 14%, var(--panel));
   color: var(--brand);
 }
 .tag.cat-CONTENT {
+  border-color: transparent;
   background: color-mix(in srgb, var(--warn) 16%, var(--panel));
   color: var(--warn);
 }
 .tag.cat-ACCOUNT {
+  border-color: transparent;
   background: var(--tag-bg);
   color: var(--ink);
 }
 .tag.cat-OTHER {
+  border-color: transparent;
   background: var(--tag-bg);
   color: var(--muted);
 }
 .tag.is-open {
+  border-color: var(--card-warn-border);
   background: var(--tag-draft-bg);
   color: var(--warn);
 }
 .tag.is-done {
+  border-color: transparent;
   background: var(--tag-pub-bg);
   color: var(--ok);
 }
 .tag.is-ignored {
+  border-color: transparent;
   background: var(--tag-bg);
   color: var(--muted);
 }

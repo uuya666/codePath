@@ -1,5 +1,10 @@
 <template>
   <form class="panel form" @submit.prevent="submit">
+    <div class="login-brand">
+      <img class="brand-mark" src="/favicon.svg" alt="" width="26" height="26" aria-hidden="true" />
+      <span class="login-brand__name">CodePath</span>
+      <span class="brand-sub">运营</span>
+    </div>
     <div class="head">
       <h2 style="font-family:var(--serif);margin:0">运营后台登录</h2>
       <button

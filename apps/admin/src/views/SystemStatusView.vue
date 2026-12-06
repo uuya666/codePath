@@ -42,22 +42,35 @@
         <p class="muted">{{ s.judgeQueue?.note }}</p>
       </div>
       <div class="panel">
-        <h3 style="margin-top:0">判题沙箱</h3>
-        <p>
-          生效：{{ s.sandbox?.active || s.sandbox?.executor }}
-          · 配置 {{ s.sandbox?.configured }}
-          <span v-if="s.sandbox?.degraded" class="err"> · 已降级</span>
-        </p>
-        <p class="muted">image：{{ s.sandbox?.image }} · dockerAvailable={{ s.sandbox?.dockerAvailable }}</p>
-        <p class="muted">
-          配额：cpus={{ s.sandbox?.cpus ?? '-' }}
-          · pids={{ s.sandbox?.pidsLimit ?? '-' }}
-          · tmpfs={{ s.sandbox?.tmpfsSizeMb ?? '-' }}MB
-          · compileTimeout={{ s.sandbox?.compileTimeoutMs ?? '-' }}ms
-        </p>
-        <p class="muted">语言：{{ (s.sandbox?.languages || []).join(', ') || '-' }}</p>
-        <p class="muted">{{ s.sandbox?.reason }}</p>
-        <p class="muted">{{ s.sandbox?.note }}</p>
+        <div class="panel-head">
+          <h3>判题沙箱</h3>
+          <span class="tag" :class="sandboxDegraded ? 'draft' : 'pub'">
+            {{ sandboxDegraded ? '已降级' : '正常' }}
+          </span>
+        </div>
+        <p class="sandbox-line">{{ sandboxSummary }}</p>
+        <dl class="kv">
+          <dt>执行模式</dt>
+          <dd>{{ sandboxMode }}<span class="kv-sub">配置 {{ s.sandbox?.configured || '-' }}</span></dd>
+          <dt>Docker</dt>
+          <dd>{{ s.sandbox?.dockerAvailable ? '可用' : '未检测到' }}</dd>
+          <dt>沙箱镜像</dt>
+          <dd class="mono">{{ s.sandbox?.image || '-' }}</dd>
+          <dt>资源配额</dt>
+          <dd>
+            CPU {{ s.sandbox?.cpus ?? '-' }}
+            · pids {{ s.sandbox?.pidsLimit ?? '-' }}
+            · tmpfs {{ sandboxTmpfs }}
+            · 编译超时 {{ sandboxCompileSec }}
+          </dd>
+          <dt>支持语言</dt>
+          <dd>{{ (s.sandbox?.languages || []).join(' · ') || '-' }}</dd>
+        </dl>
+        <p class="kv-note">{{ s.sandbox?.note }}</p>
+        <details v-if="sandboxDetail" class="kv-detail">
+          <summary>探测详情</summary>
+          <p>{{ sandboxDetail }}</p>
+        </details>
       </div>
       <div class="panel">
         <h3 style="margin-top:0">访客限流</h3>
@@ -123,6 +136,49 @@ const smokeMsg = ref('')
 const canEsReindex = computed(() => {
   const backend = String(s.value?.search?.backend || '')
   return !!s.value?.search?.ready || backend === 'elasticsearch'
+})
+
+/* —— 判题沙箱：模式名翻成中文、配额单位收成人能读的写法 ——
+   summary 是后端给的一句话结论（未检测到 docker 命令 / 镜像未构建…），
+   reason 是探测原文（可能带 Java 的 CreateProcess 报错），只放进「探测详情」，
+   两者不再重复展示，也不再拼进 note。 */
+const SANDBOX_MODES: Record<string, string> = {
+  docker: 'Docker 容器',
+  local: '本机进程',
+  mock: 'Mock 模拟',
+}
+
+const sandboxMode = computed(() => {
+  const active = String(s.value?.sandbox?.active || s.value?.sandbox?.executor || '').toLowerCase()
+  return SANDBOX_MODES[active] || active || '-'
+})
+
+const sandboxDegraded = computed(() => !!s.value?.sandbox?.degraded)
+
+const sandboxSummary = computed(() => {
+  const box = s.value?.sandbox || {}
+  if (box.summary) return box.summary
+  // 旧版接口没有 summary，退回一句不啰嗦的模式说明
+  if (sandboxDegraded.value) return '当前执行模式已降级'
+  return '执行环境正常'
+})
+
+const sandboxCompileSec = computed(() => {
+  const ms = Number(s.value?.sandbox?.compileTimeoutMs)
+  if (!Number.isFinite(ms) || ms <= 0) return '-'
+  const sec = ms / 1000
+  // 数字和单位用不换行空格连在一起，窄屏下不会出现「90」换行「s」
+  return `${Number.isInteger(sec) ? sec : sec.toFixed(1)}\u00A0秒`
+})
+
+const sandboxTmpfs = computed(() => {
+  const mb = Number(s.value?.sandbox?.tmpfsSizeMb)
+  return Number.isFinite(mb) && mb > 0 ? `${mb}\u00A0MB` : '-'
+})
+
+const sandboxDetail = computed(() => {
+  const reason = String(s.value?.sandbox?.reason || '').trim()
+  return reason && reason !== 'ok' ? reason : ''
 })
 
 async function load() {
@@ -197,7 +253,65 @@ onMounted(load)
 <style scoped>
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
   gap: 0.85rem;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.panel-head h3 { margin: 0; }
+
+.sandbox-line {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+/* 键值行：左列标签定宽，右列可换行；比一串「a=1 · b=2」好扫 */
+.kv {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 5px 12px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.kv dt { color: var(--muted); white-space: nowrap; }
+.kv dd { margin: 0; color: var(--ink2); overflow-wrap: anywhere; }
+.kv-sub { margin-left: 6px; color: var(--muted); font-size: 12px; }
+.mono { font-family: var(--font-mono); font-size: 12.5px; }
+
+.kv-note {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.kv-detail { margin-top: 8px; }
+.kv-detail summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  color: var(--muted);
+  width: fit-content;
+}
+.kv-detail summary:hover { color: var(--ink2); }
+.kv-detail p {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.7;
+  color: var(--muted);
+  word-break: break-all;
 }
 </style>

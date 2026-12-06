@@ -427,6 +427,26 @@ class MvpApiTest {
     }
 
     @Test
+    void sandboxStatusSeparatesSummaryFromRawProbeDetail() throws Exception {
+        String adminToken = login("admin", "admin123");
+        MvcResult res = mockMvc.perform(get("/api/v1/admin/system-status")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.sandbox.summary").isNotEmpty())
+                .andExpect(jsonPath("$.data.sandbox.note").isNotEmpty())
+                // note 只讲模式含义，不能再把 docker 的探测原文（CreateProcess 那种）重复拼进来
+                .andExpect(jsonPath("$.data.sandbox.note",
+                        org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("CreateProcess"))))
+                .andExpect(jsonPath("$.data.sandbox.note",
+                        org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("无法执行 docker"))))
+                .andReturn();
+        String body = res.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        String summary = com.jayway.jsonpath.JsonPath.read(body, "$.data.sandbox.summary");
+        org.junit.jupiter.api.Assertions.assertFalse(summary.contains("CreateProcess"),
+                "summary 里不该出现原始异常文本：" + summary);
+    }
+
+    @Test
     void lessonBlocksReplaceAndPublishedProblems() throws Exception {
         String adminToken = login("admin", "admin123");
 

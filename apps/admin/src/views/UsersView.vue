@@ -16,7 +16,7 @@
             <td>{{ u.role }}</td>
             <td>{{ u.target_role || u.targetRole || '-' }}</td>
             <td>{{ u.learning_path_id || u.learningPathId || '-' }}</td>
-            <td class="muted">{{ u.created_at || u.createdAt }}</td>
+            <td class="muted nowrap">{{ fmtTime(u.created_at || u.createdAt) }}</td>
           </tr>
           <tr v-if="!users.length">
             <td colspan="7" class="muted">暂无用户</td>
@@ -30,6 +30,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { http } from '../api'
+import { fmtTime } from '../utils/time'
 const users = ref<any[]>([])
 const error = ref('')
 const loading = ref(true)

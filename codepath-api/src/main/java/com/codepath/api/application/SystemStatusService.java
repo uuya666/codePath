@@ -112,16 +112,16 @@ public class SystemStatusService {
         m.put("languages", new ArrayList<>(JudgeLanguages.SUPPORTED));
         String active = String.valueOf(m.getOrDefault("active", judgeService.sandboxName()));
         boolean degraded = Boolean.TRUE.equals(m.get("degraded"));
+        // note 只放「这套执行模式意味着什么」，探测细节统一走 summary / reason，
+        // 否则同一段 Docker 异常会在面板里重复出现两遍
         if ("docker".equalsIgnoreCase(active) && !degraded) {
             m.put("note", "Docker Linux 沙箱：无网络 / 内存与 CPU 限制 / 只读 rootfs");
         } else if ("local".equalsIgnoreCase(active)) {
-            m.put("note", "本机进程执行（开发/演示）：无网络与资源隔离，生产请使用 Docker 沙箱"
-                    + (degraded ? "；" + m.getOrDefault("reason", "缺少运行时") : ""));
+            m.put("note", "本机进程执行（开发/演示）：无网络与资源隔离，生产请使用 Docker 沙箱");
         } else if (degraded) {
-            m.put("note", "已降级 mock：" + m.getOrDefault("reason", "Docker 不可用")
-                    + "。构建镜像：deploy/docker/sandbox");
+            m.put("note", "已降级 mock：不执行真实代码，构建镜像见 deploy/docker/sandbox");
         } else {
-            m.put("note", "显式 mock；可用 CODEPATH_JUDGE_EXECUTOR=auto|docker");
+            m.put("note", "显式 mock：不执行真实代码；可用 CODEPATH_JUDGE_EXECUTOR=auto|docker");
         }
         return m;
     }

@@ -24,15 +24,18 @@ public final class DockerSandboxProbe {
             boolean ok = version.waitFor(8, TimeUnit.SECONDS);
             if (!ok) {
                 version.destroyForcibly();
-                return ProbeResult.unavailable(bin, img, "docker version 超时（守护进程未响应）");
+                return ProbeResult.unavailable(bin, img,
+                        "docker version 超时（守护进程未响应）", "Docker 守护进程无响应（探测超时）");
             }
             if (version.exitValue() != 0) {
                 String out = new String(version.getInputStream().readAllBytes()).trim();
                 return ProbeResult.unavailable(bin, img,
-                        "docker 不可用: " + (out.isBlank() ? ("exit=" + version.exitValue()) : clip(out)));
+                        "docker 不可用: " + (out.isBlank() ? ("exit=" + version.exitValue()) : clip(out)),
+                        "Docker 已安装但守护进程未启动");
             }
         } catch (Exception ex) {
-            return ProbeResult.unavailable(bin, img, "无法执行 docker: " + ex.getMessage());
+            return ProbeResult.unavailable(bin, img, "无法执行 docker: " + ex.getMessage(),
+                    "未检测到 docker 命令（未安装或不在 PATH）");
         }
         try {
             Process inspect = new ProcessBuilder(bin, "image", "inspect", img)
@@ -41,16 +44,18 @@ public final class DockerSandboxProbe {
             boolean ok = inspect.waitFor(8, TimeUnit.SECONDS);
             if (!ok) {
                 inspect.destroyForcibly();
-                return ProbeResult.unavailable(bin, img, "镜像检查超时");
+                return ProbeResult.unavailable(bin, img, "镜像检查超时", "沙箱镜像检查超时");
             }
             if (inspect.exitValue() != 0) {
                 return ProbeResult.unavailable(bin, img,
-                        "镜像不存在，请构建: deploy/docker/sandbox → " + img);
+                        "镜像不存在，请构建: deploy/docker/sandbox → " + img,
+                        "沙箱镜像未构建（" + img + "）");
             }
             return ProbeResult.available(bin, img);
         } catch (Exception ex) {
             log.debug("docker image inspect failed: {}", ex.getMessage());
-            return ProbeResult.unavailable(bin, img, "镜像检查失败: " + ex.getMessage());
+            return ProbeResult.unavailable(bin, img, "镜像检查失败: " + ex.getMessage(),
+                    "沙箱镜像检查失败");
         }
     }
 
@@ -58,13 +63,17 @@ public final class DockerSandboxProbe {
         return s.length() <= 160 ? s : s.substring(0, 160) + "…";
     }
 
-    public record ProbeResult(boolean available, String dockerBin, String image, String reason) {
+    /**
+     * @param reason  原始探测输出（含异常原文），只用于「查看详情」
+     * @param summary 一句话结论（给人看的那行）
+     */
+    public record ProbeResult(boolean available, String dockerBin, String image, String reason, String summary) {
         static ProbeResult available(String bin, String image) {
-            return new ProbeResult(true, bin, image, "ok");
+            return new ProbeResult(true, bin, image, "ok", "Docker 可用");
         }
 
-        static ProbeResult unavailable(String bin, String image, String reason) {
-            return new ProbeResult(false, bin, image, reason);
+        static ProbeResult unavailable(String bin, String image, String reason, String summary) {
+            return new ProbeResult(false, bin, image, reason, summary);
         }
     }
 }

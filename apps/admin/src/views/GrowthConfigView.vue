@@ -35,7 +35,7 @@
             </select>
           </td>
           <td><input type="checkbox" v-model="row.enabled" /></td>
-          <td><button class="btn" :disabled="saving === row.actionCode" @click="save(row)">保存</button></td>
+          <td><button class="btn ghost sm" :disabled="saving === row.actionCode" @click="save(row)">保存</button></td>
         </tr>
         <tr v-if="!rows.length">
           <td colspan="6" class="muted">暂无成长动作配置</td>

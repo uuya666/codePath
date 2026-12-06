@@ -138,5 +138,5 @@ onMounted(load)
 .row { display: flex; flex-wrap: wrap; gap: 8px; }
 .row .input { flex: 1; min-width: 140px; }
 .acts { display: flex; flex-wrap: wrap; gap: 6px; }
-.ok { color: #1b7a4e; }
+.ok { color: var(--ok); }
 </style>

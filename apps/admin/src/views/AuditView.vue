@@ -12,7 +12,7 @@
         </thead>
         <tbody>
           <tr v-for="a in logs" :key="a.id">
-            <td class="muted">{{ a.created_at || a.CREATED_AT }}</td>
+            <td class="muted nowrap">{{ fmtTime(a.created_at || a.CREATED_AT) }}</td>
             <td>{{ a.actor_name || a.ACTOR_NAME || a.actor_id }}</td>
             <td>{{ a.action || a.ACTION }}</td>
             <td>{{ a.target_type || a.TARGET_TYPE }} #{{ a.target_id || a.TARGET_ID }}</td>
@@ -30,6 +30,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { http } from '../api'
+import { fmtTime } from '../utils/time'
 const logs = ref<any[]>([])
 const error = ref('')
 const loading = ref(false)
